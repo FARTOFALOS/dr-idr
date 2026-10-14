@@ -1,6 +1,8 @@
 {
- "version": "FOM-1.2",
- "status": "PASS_IN_DECLARED_SCOPE",
+ "status": "PASS",
+ "checks": 134,
+ "failures": [],
+ "screens": 10,
  "sources": {
   "catalog_sha256": "6dab44e5578e536ab062cff9744976cd9bebd7380005fb6bbc191f0ef69069b7",
   "fom_version": "1.2.0",
@@ -21,11 +23,11 @@
    "lab/q1/README.md": "f3054f68ca0d3b346cc13858b5ee5e4cb8fbee03a9257eb67adc9742913ca676",
    "lab/semtrace.py": "78fb3a30777c1d9d2c0d20cadbd5b337246aa001cee2a9edcc96e22c25c07ba7",
    "meaning/03-dokazatelstva.md": "ee6327f3983c31ea17b7896cd688907fe50affbe470d54e27c87368de955ca57",
-   "meaning/07-cepochka-reshenij.md": "4a601c5208cb8f849eff1b2def33e1d30a70f62bb3a845bba130ac24ce9002a9",
+   "meaning/07-cepochka-reshenij.md": "28b734c204e71ca15d5b5e5c464c8aa1454a789f2b21c04b89581923d8cb3eea",
    "meaning/10-dizajn-24.md": "a71f8bc64ef903bbe74b208c96e768fb77864626a68e074ad18cdf9367da5b2b",
    "meaning/11-glavnyj-klaster.md": "627717e1c3c26ec40ce76f13fb7cd573fa465ebb67f860189e5922137d00bd5a",
    "meaning/12-karta-zon.md": "afa9aea1dd10669bb7dc1848eb7727c21be377c8f14de786519883b4dce5e85f",
-   "meaning/13-zhurnal-vizualizacii.md": "f335b08bfca55209dfdb667513822f021b735121c52c7e9d669fa6b2c5184579",
+   "meaning/13-zhurnal-vizualizacii.md": "d169136a20333c2611c1e3ece75310cbfa4b0c5935f1e4d4f76004992d183795",
    "meaning/15-sloj-seichas.md": "0150c0cd8a4566567417ee6526723a0f9a5dc27adb9a2a6a01a40eff7f1663b7",
    "meaning/17-rabota-treidera.md": "bedb326a5dfe61722bee1458986c0ed380e273f32efc69d935f4615c3a7496d0",
    "meaning/lens/2026-10-13-semantic-architecture/01-DR-LAB-SEMANTIC-ARCHITECTURE-0.1.md": "ce986e332f4ad0a036e5d4181809e7ce1578ca5042920d94a2b4930e23c7ccd6",
@@ -58,7 +60,7 @@
    "studies/zone_map_3_2026_10_01/README.md": "92887b5e183edbc4857bc3537e1e08cd960b243f4d7eca40128b245883d442c4",
    "tests/fom_map.py": "45f2b01f0a498eedb28f1fffc574669a4d4c8953247dc575685579568e15027e",
    "tests/swpc11.py": "4dd1fbf864a8f50bd039004447adf73fb446fde8a78d648763dfd7f496d82a8c",
-   "tests/trace_page.mjs": "effaec7dc1cee6e71c36697efc519109457b1dc40a26bbbe4b11e80bdc3d9bc2",
+   "tests/trace_page.mjs": "88221cfd52dfd73117c45f7ef7b4d3f12d885bb1d85dc3b3da50f80b64de84a9",
    "trace/README.md": "8f6cae77de68c4964c4059379c2d9e9c40fe1cf2c4e86ef3969ad748b0696a21",
    "trace/catalog/00-standing.yaml": "d85637878ffd1cf72495d95d832e45e166ea88b580f142fc8c1cdf2687e514b0",
    "trace/catalog/10-architecture.yaml": "c4b9eca1352b6455db17839629f090f65e6e8e0bde526dc228a06102a393bfd6",
@@ -79,35 +81,916 @@
   },
   "trace_version": "dr-lab-trace-1"
  },
- "fom_checks": 134,
- "rendered_states": 10,
- "fom_mutants_detected": 14,
- "question_before": {
-  "YES": 6,
-  "PARTIAL": 11,
-  "NO": 12
- },
- "question_after": {
-  "YES": 26,
-  "PARTIAL": 3,
-  "NO": 0
- },
- "semantic_trace": {
-  "status": "PASS",
-  "scenes": 4,
-  "negative_controls_detected": 28,
-  "q1_files_unchanged": 195,
-  "accepted_base_now_bundle_identity": true
- },
- "linkml_catalog": "PASS_CLOSED_WORLD",
- "source_rebuild": "IN_SYNC",
- "trace_report_validation": "PASS_STDLIB; dedicated LinkML report check not run in isolated checkout",
- "smoke": "PASS; live cache absent",
- "protected_files_unchanged": 89,
- "main_worktree": "CLEAN",
- "raw_evidence": "lab/.runtime/fom (ignored, local only)",
- "scope": "NQ RDR 2025-12-17 and sequential 2025-12-10; no 2026; machine relationships, no human perception",
- "human_perception": "NOT_ESTABLISHED",
- "C2_C3": "NOT_ADMITTED",
- "cold_pc_reboot": "NOT_RUN"
+ "results": [
+  {
+   "test": "source stamps current",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "REF-RESOLVE",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "CODE-REFS",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "CHECK-REFS",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "ID-UNIQUE",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "ESTIMAND-CHAIN",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "CLAIM-PROFILE",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "BINDING-COVERAGE",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "STANDING",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "EDITION-ADDITIVE",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "CATALOG-COVERAGE",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "FOUNDATION-REACH",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "ENUM-BINDING-COMPLETE",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "EDGE-TYPE",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "IMPACT-EXPECTED",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "FOM-REFS",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "TERM-COLLISION",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "MISREADING-GUARD",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "FACET-BASIS",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "FACET-PERMANENCE",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "RESEARCH-COVERAGE",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "NEGATIVE-SCOPE",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "NO-PROMOTION",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "PRESENTATION-RELATIONS",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "PROTECTED-IDENTITY",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "CQ-PREREG",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "method rule reaches DR with a typed path",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "confirmation frame reaches ARRIVE without merging estimands",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "PRE has its own un-directed anchor; only the shared IDR unit spans all 59 estimands",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "closed FomCatalog structure validates in stdlib",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "compiled catalog mutation is stale even when source files did not change",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "the two extended accepted SC lines are listed for semantic review, never ratified by a textual PASS",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "trader pullback question keeps the registered C0 level-rest answer",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "context distinguishes the three meanings of place",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "facet query excludes PRE/retrospective false positives",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "prespecified held-out questions answered within their boundaries",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "FX-01: missing foundation",
+   "outcome": "PASS",
+   "evidence": [
+    {
+     "code": "FOUNDATION-REACH",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "RULE:DRIDR-24-1#box_rule",
+     "message": "no dependent estimand",
+     "severity": "BLOCKING"
+    },
+    {
+     "code": "FOUNDATION-REACH",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "RULE:DRIDR-24-1#confirmation_rule",
+     "message": "no dependent estimand",
+     "severity": "BLOCKING"
+    },
+    {
+     "code": "FOUNDATION-REACH",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "RULE:DRIDR-24-1#break_rule",
+     "message": "no dependent estimand",
+     "severity": "BLOCKING"
+    },
+    {
+     "code": "FOUNDATION-REACH",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "RULE:DRIDR-24-1#blocks",
+     "message": "no dependent estimand",
+     "severity": "BLOCKING"
+    },
+    {
+     "code": "FOUNDATION-REACH",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "RULE:DRIDR-24-1#weekend_rule",
+     "message": "no dependent estimand",
+     "severity": "BLOCKING"
+    },
+    {
+     "code": "FOUNDATION-REACH",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "FND:COORDINATE",
+     "message": "no dependent estimand",
+     "severity": "BLOCKING"
+    },
+    {
+     "code": "FOUNDATION-REACH",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "FND:ACTIVATION-WINDOW",
+     "message": "no dependent estimand",
+     "severity": "BLOCKING"
+    },
+    {
+     "code": "FOUNDATION-REACH",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "FND:BREAK-WINDOW",
+     "message": "no dependent estimand",
+     "severity": "BLOCKING"
+    },
+    {
+     "code": "FOUNDATION-REACH",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "FND:PRE-COORDINATE",
+     "message": "no dependent estimand",
+     "severity": "BLOCKING"
+    },
+    {
+     "code": "FOUNDATION-REACH",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "FND:IDR-UNIT",
+     "message": "no dependent estimand",
+     "severity": "BLOCKING"
+    }
+   ]
+  },
+  {
+   "test": "FX-02: break bound to confirmation",
+   "outcome": "PASS",
+   "evidence": [
+    {
+     "code": "EDGE-TYPE",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "FB:02",
+     "message": "activation bound to wrong rule clause",
+     "severity": "BLOCKING"
+    }
+   ]
+  },
+  {
+   "test": "FX-03: wrong dependency type",
+   "outcome": "PASS",
+   "evidence": [
+    {
+     "code": "EDGE-TYPE",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "FB:10",
+     "message": "wrong dependency type; expected COMPUTATIONAL",
+     "severity": "BLOCKING"
+    }
+   ]
+  },
+  {
+   "test": "FX-04: place equals zone",
+   "outcome": "PASS",
+   "evidence": [
+    {
+     "code": "MISREADING-GUARD",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "TM:05",
+     "message": "exact mapping substitutes different objects",
+     "severity": "BLOCKING"
+    }
+   ]
+  },
+  {
+   "test": "FX-05: removed false equivalence guard",
+   "outcome": "PASS",
+   "evidence": [
+    {
+     "code": "MISREADING-GUARD",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "TM:05",
+     "message": "missing or unresolved misreading guard",
+     "severity": "BLOCKING"
+    }
+   ]
+  },
+  {
+   "test": "FX-06: acceptance used as a facet",
+   "outcome": "PASS",
+   "evidence": [
+    {
+     "code": "FACET-BASIS",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "FACET:PRICE",
+     "message": "mixed, mutable status, unused or unknown projection",
+     "severity": "BLOCKING"
+    },
+    {
+     "code": "FACET-BASIS",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "FACET:PRICE",
+     "message": "standing is not a facet",
+     "severity": "BLOCKING"
+    }
+   ]
+  },
+  {
+   "test": "FX-07: absence of effect from non-significance",
+   "outcome": "PASS",
+   "evidence": [
+    {
+     "code": "NEGATIVE-SCOPE",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "RS:NOW-PATH",
+     "message": "absence of meaningful effect requires justified SESOI and dependence-aware equivalence evidence",
+     "severity": "BLOCKING"
+    }
+   ]
+  },
+  {
+   "test": "FX-08: correctness promoted to prediction",
+   "outcome": "PASS",
+   "evidence": [
+    {
+     "code": "NO-PROMOTION",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "RS:Q1",
+     "message": "structural/correctness evidence promoted to statistical transfer or policy",
+     "severity": "BLOCKING"
+    }
+   ]
+  },
+  {
+   "test": "FX-09: hypothesis creates acceptance",
+   "outcome": "PASS",
+   "evidence": [
+    {
+     "code": "NO-PROMOTION",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "RS:DR-HOLD",
+     "message": "research record mints acceptance",
+     "severity": "BLOCKING"
+    }
+   ]
+  },
+  {
+   "test": "FX-10: unknown presentation obligation",
+   "outcome": "PASS",
+   "evidence": [
+    {
+     "code": "PRESENTATION-RELATIONS",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "PO:FAMILY",
+     "message": "unresolved transformation test or work distinction",
+     "severity": "BLOCKING"
+    }
+   ]
+  },
+  {
+   "test": "FX-11: false foreign numerical dependency",
+   "outcome": "PASS",
+   "evidence": [
+    {
+     "code": "IMPACT-EXPECTED",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "CQ-01",
+     "message": "false positive=['EST:P-X']; missing=[]; forbidden=['EST:P-X']",
+     "severity": "BLOCKING"
+    }
+   ]
+  },
+  {
+   "test": "FX-12: future input admitted by an annotation",
+   "outcome": "PASS",
+   "evidence": [
+    {
+     "code": "EDGE-TYPE",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "FB:01",
+     "message": "a definition dependency cannot admit future case data into selection",
+     "severity": "BLOCKING"
+    }
+   ]
+  },
+  {
+   "test": "FX-13: hypothesis presented as measured",
+   "outcome": "PASS",
+   "evidence": [
+    {
+     "code": "NO-PROMOTION",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "RS:DR-HOLD",
+     "message": "a hypothesis is presented as an established result",
+     "severity": "BLOCKING"
+    }
+   ]
+  },
+  {
+   "test": "FX-14: legacy numerical input",
+   "outcome": "PASS",
+   "evidence": [
+    {
+     "code": "EDGE-TYPE",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "FB:01",
+     "message": "unresolved foundation EST:LEGACY-PLACE-22",
+     "severity": "BLOCKING"
+    },
+    {
+     "code": "EDGE-TYPE",
+     "arch_ref": [
+      "FOM-1.2"
+     ],
+     "where": "FB:01",
+     "message": "activation bound to wrong rule clause",
+     "severity": "BLOCKING"
+    }
+   ]
+  },
+  {
+   "test": "MT-01: permutation input and transformed input both pass the production reference",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-01: permutation preserves family, points, distributions, zones and denominators",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: sequential closed-M5 states are reference-conformant",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: every fixed family measurement survives the observed pullback",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: prefix/cut/reachability change while the historical mass does not",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now at closed cut 665 passes its own reference",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now snapshot names its own knowledge cut 665",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now at 665 creates no C2/C3",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive at closed cut 665 passes its own reference",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive snapshot names its own knowledge cut 665",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive at 665 creates no C2/C3",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now at closed cut 670 passes its own reference",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now snapshot names its own knowledge cut 670",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now at 670 creates no C2/C3",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive at closed cut 670 passes its own reference",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive snapshot names its own knowledge cut 670",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive at 670 creates no C2/C3",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now at closed cut 675 passes its own reference",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now snapshot names its own knowledge cut 675",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now at 675 creates no C2/C3",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive at closed cut 675 passes its own reference",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive snapshot names its own knowledge cut 675",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive at 675 creates no C2/C3",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now at closed cut 680 passes its own reference",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now snapshot names its own knowledge cut 680",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now at 680 creates no C2/C3",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive at closed cut 680 passes its own reference",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive snapshot names its own knowledge cut 680",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive at 680 creates no C2/C3",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now at closed cut 685 passes its own reference",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now snapshot names its own knowledge cut 685",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now at 685 creates no C2/C3",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive at closed cut 685 passes its own reference",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive snapshot names its own knowledge cut 685",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive at 685 creates no C2/C3",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now at closed cut 690 passes its own reference",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now snapshot names its own knowledge cut 690",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now at 690 creates no C2/C3",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive at closed cut 690 passes its own reference",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive snapshot names its own knowledge cut 690",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive at 690 creates no C2/C3",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now at closed cut 695 passes its own reference",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now snapshot names its own knowledge cut 695",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/now at 695 creates no C2/C3",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive at closed cut 695 passes its own reference",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive snapshot names its own knowledge cut 695",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02: /api/d24/arrive at 695 creates no C2/C3",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-03: reached-place transition has valid primary and derived inputs",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-03: arrival resolves each formerly open question at the next close",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-03: reached places carry facts, no old future-arrival percentages",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-04: break and explicit original-family return pass the reference",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-04: break changes family identity and orientation explicitly",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-04: explicit return recovers the original snapshot and values",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-05: insufficient support is an absence with its own counts, never a zero probability",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-05: future OHLC mutation keeps observation invariants and rederives DR break; invalid moved prefix is rejected",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "UI: relationship/source identity #date=2025-12-17&inst=NQ&session=RDR&at=11:10&scope=all",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "UI: every shown passport checked by the reference #date=2025-12-17&inst=NQ&session=RDR&at=11:10&scope=all",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "UI: relationship/source identity #date=2025-12-10&inst=NQ&session=RDR&at=11:00&scope=all",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "UI: every shown passport checked by the reference #date=2025-12-10&inst=NQ&session=RDR&at=11:00&scope=all",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "UI: relationship/source identity #date=2025-12-10&inst=NQ&session=RDR&at=11:05&scope=all",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "UI: every shown passport checked by the reference #date=2025-12-10&inst=NQ&session=RDR&at=11:05&scope=all",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "UI: relationship/source identity #date=2025-12-10&inst=NQ&session=RDR&at=11:10&scope=all",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "UI: every shown passport checked by the reference #date=2025-12-10&inst=NQ&session=RDR&at=11:10&scope=all",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "UI: relationship/source identity #date=2025-12-10&inst=NQ&session=RDR&at=11:15&scope=all",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "UI: every shown passport checked by the reference #date=2025-12-10&inst=NQ&session=RDR&at=11:15&scope=all",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "UI: relationship/source identity #date=2025-12-10&inst=NQ&session=RDR&at=11:20&scope=all",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "UI: every shown passport checked by the reference #date=2025-12-10&inst=NQ&session=RDR&at=11:20&scope=all",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "UI: relationship/source identity #date=2025-12-10&inst=NQ&session=RDR&at=14:05&scope=all",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "UI: every shown passport checked by the reference #date=2025-12-10&inst=NQ&session=RDR&at=14:05&scope=all",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "UI: relationship/source identity #date=2025-12-10&inst=NQ&session=RDR&at=14:10&scope=all",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "UI: every shown passport checked by the reference #date=2025-12-10&inst=NQ&session=RDR&at=14:10&scope=all",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "UI: relationship/source identity #date=2025-12-17&inst=NQ&session=RDR&at=11:10",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "UI: every shown passport checked by the reference #date=2025-12-17&inst=NQ&session=RDR&at=11:10",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "UI: relationship/source identity #date=2025-12-17&inst=NQ&session=RDR&at=11:10&scope=all|PERMUTED_MEMBERS",
+   "outcome": "PASS",
+   "evidence": []
+  },
+  {
+   "test": "UI: every shown passport checked by the reference #date=2025-12-17&inst=NQ&session=RDR&at=11:10&scope=all|PERMUTED_MEMBERS",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-01 UI: reordered cases preserve actual rendered meaning, coordinates, membership and support",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02 UI: unchanged historical distributions in actual sequential rendering",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-02 UI: new closed observation remains visibly bound to its prefix",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-03 UI: reached place presents a fact and removes its future share",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-04 UI: family switch and orientation are bound to the new context",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-04 UI: ARRIVE does not carry its old percentage across the DR break",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "MT-05 UI: few sessions are not zeros or retained percentages",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "FX-UI: every number kept correct, false relationship placement is detected",
+   "outcome": "PASS",
+   "evidence": null
+  },
+  {
+   "test": "FX-CUT: correct old answer cannot acquire the next M5 time",
+   "outcome": "PASS",
+   "evidence": null
+  }
+ ],
+ "scope": "NQ RDR 2025-12-17 and sequential 2025-12-10; no 2026; machine relationships, no human perception"
 }

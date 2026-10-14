@@ -15,6 +15,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => { const i = argv.indexOf(name); if (i < 0) return dflt; const v = argv[i + 1]; argv.splice(i, 2); return v; };
@@ -65,8 +66,8 @@ async function startChrome() {
   return { cdp, close: async () => { cdp.close(); proc.kill(); for (let i = 0; i < 20; i++) { try { fs.rmSync(prof, { recursive: true, force: true }); break; } catch (e) { await sleep(250); } } } };
 }
 
-const evaluate = async (cdp, fn) => {
-  const r = await cdp.send('Runtime.evaluate', { expression: '(' + fn + ')()', returnByValue: true, awaitPromise: true });
+const evaluate = async (cdp, fn, ...args) => {
+  const r = await cdp.send('Runtime.evaluate', { expression: '(' + fn + ')(' + args.map(x => JSON.stringify(x)).join(',') + ')', returnByValue: true, awaitPromise: true });
   if (r.exceptionDetails) throw new Error('page: ' + (r.exceptionDetails.exception && r.exceptionDetails.exception.description || r.exceptionDetails.text));
   return r.result.value;
 };
@@ -209,4 +210,7 @@ async function main() {
   if (OUT) fs.writeFileSync(OUT, text); else process.stdout.write(text);
 }
 
-main().catch(e => { console.error('  FAIL ' + (e.stack || e)); process.exit(1); });
+export { startChrome, evaluate, COLLECT };
+if (path.resolve(process.argv[1] || '') === fileURLToPath(import.meta.url)) {
+  main().catch(e => { console.error('  FAIL ' + (e.stack || e)); process.exit(1); });
+}
