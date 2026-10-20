@@ -290,7 +290,10 @@
   // open t, ties), DR outcome, order, the path per common clock M5 (directed low, high, close). The page maps a member's
   // u = v / w to today's price through today's IDR (spec §9.1: a coordinate transfer, not a forecast of prices).
   const wantView = s => s.failed && st.view !== 'conf' ? 'brk' : 'conf';
-  const famKey = (D, s, view) => D.d + '|' + s.k + '|' + s.conf + '|' + s.side + '|' + view + '|' + (view === 'brk' ? s.failed : '') + '|' + st.scope;
+  // the family is fixed at its activation: its key is the trading day, never the moment the live candles were fetched
+  // (D.d changes with every minute's refresh; keyed by it, the page asked for the same family again each minute and
+  // showed «Собираю семью…» until the server answered — operator 2026-10-20)
+  const famKey = (D, s, view) => A.inst + '|' + (D.iso || D.d) + '|' + s.k + '|' + s.conf + '|' + s.side + '|' + view + '|' + (view === 'brk' ? s.failed : '') + '|' + st.scope;
   const sliceOf = ctx => ctx.live ? Math.floor(NOW / 5) * 5 : ctx.obs;      // the last closed M5 (AGENTS.md rule 6)
   function requestFamily(fk, s, view) {
     if (ICFG.enabled) { requestScene(); return; }
@@ -578,7 +581,7 @@
     const own = !SC11 ? null : id.startsWith('FF:') ? SC11.facts[id] : SC11.forms[id];
     // FF:PHASE-RULE exists only in the candidate edition (08.10); the candidate words of the accepted «Сейчас» forms are
     // never reached from here (tests/integration_faults.mjs), only by reviewLbl for the trial «nowmarks»
-    const candidateId=id.startsWith('EST:P-')||id.startsWith('EST:C-')||id==='EST:K-ARRIVE'||['FF:K-TARGET','FF:PRE-STATE','FF:FEW-SESSIONS','FF:PHASE-RULE','FF:CANDIDATE-STATUS'].includes(id);
+    const candidateId=id.startsWith('EST:P-')||id.startsWith('EST:C-')||id==='EST:K-ARRIVE'||['FF:K-TARGET','FF:PRE-STATE','FF:FEW-SESSIONS','FF:PHASE-RULE','FF:CANDIDATE-STATUS','FF:TODAY-Z-PASSED'].includes(id);
     const extra = candidateId && REVIEW && (id.startsWith('FF:') ? REVIEW.facts[id] : REVIEW.forms[id]);
     const box = own && own.labels[key] ? own : extra || own;
     const set = box && box.labels[key], t = set && (view && set[view] != null ? set[view] : set.ANY);
@@ -2573,6 +2576,23 @@
     }
     return out;
   }
+  // operator 2026-10-20: a zone today's price traded through inside its window is not «невозможна» like one the price never
+  // reached — the trader takes it as worked out and stops watching it. The first closed M5 after the activation that
+  // touched one of the zone's own cells (its exact mask: 0.1 SD price cell × 15-minute cell): a fact of today's prefix,
+  // no share; the status itself (IMPOSSIBLE, checked against the server) is unchanged
+  function zonePassed(F, ctx, z) {
+    const w = F.w0t, cells = new Map();
+    for (const [k, b] of z.cell_mask) { if (!cells.has(b)) cells.set(b, []); cells.get(b).push(k); }
+    for (const r of todayRows(F, ctx)) {
+      const ks = cells.get(Math.floor((r.T - 5 - F.f) / 15));
+      if (ks && ks.some(k => 10 * r.lo < (k + 1) * w && 10 * r.hi >= k * w)) return r.T;
+    }
+    return null;
+  }
+  function zstOf(F, ctx, z, s) {
+    const t = s === 'IMPOSSIBLE' && ctx ? zonePassed(F, ctx, z) : null;
+    return t == null ? zst(s) : '<span style="color:' + cfg.doneC + '" title="' + esc(lbl('FF:TODAY-Z-PASSED', 'title', { time: clk(t) })) + '">' + lbl('FF:TODAY-Z-PASSED', 'passed', { time: clk(t) }) + '</span>';
+  }
   function zoneLook(F, ctx, ev) {
     const S = zoneStatus(F, ctx, ev), K = zoneClock(F, ctx, ev);
     return S.map((st_, i) => st_ === 'POSSIBLE' && K[i] !== 'FUTURE_PRESENT' ? 'QUIET' : st_);
@@ -2641,7 +2661,7 @@
     const q0 = F.u2p(z.price_low / 10), q1 = F.u2p(z.price_high / 10);
     const lkz = ctx ? peakAhead(F, ctx, F.ev[h.ev].pts.filter(q => F.zcell[h.ev].get(q.k + '|' + q.b) === h.i), h.ev) : null;
     const pk = lkz && !lkz.past && s !== 'IMPOSSIBLE' ? peakPass(F, h.ev, { zone_id: z.zone_id }, lkz.b, false, sliceOf(ctx), lkz.n) : null;
-    return '<div class="ih"><span style="color:' + cfg[h.ev] + '">' + z.label + '</span> · ' + F.names[h.ev].toLowerCase() + ' · ' + clk(z.time_start) + '–' + clk(z.time_end) + '<span class="zs zs-' + s + '">' + zst(s) + '</span></div>' +
+    return '<div class="ih"><span style="color:' + cfg[h.ev] + '">' + z.label + '</span> · ' + F.names[h.ev].toLowerCase() + ' · ' + clk(z.time_start) + '–' + clk(z.time_end) + '<span class="zs zs-' + s + '">' + zstOf(F, ctx, z, s) + '</span></div>' +
       '<div class="is">' + band(z.price_low, z.price_high) + ' SD · ' + px(Math.min(q0, q1)) + '–' + px(Math.max(q0, q1)) + '</div>' +
       '<div class="ibig" style="color:' + cfg[h.ev] + '">' + ppTxt(p) + '<span>' + lbl('EST:B-ZONE-' + h.ev, 'share') + '</span></div>' +
       winLine(F, ctx, h.ev, s, F.f + 15 * b0, F.f + 15 * b1, ctx ? zoneClock(F, ctx, h.ev)[h.i] : null) +
@@ -3078,8 +3098,12 @@
       if (first) { fitSession(st.session); if (st.session === 'RDR' && st.rp == null) { st.v0 = 545; st.v1 = rightEdge(); } }
     }
   }
+  // the scene (family, «Сейчас», candidates) is asked again only when what it is built from changed: another day, or
+  // another closed prefix up to the cut; a minute's refresh inside the same M5 keeps it (operator 2026-10-20)
+  function prefixSig() { const D = day(), cut = Math.floor((A.src === 'hist' ? 1020 : NOW) / 5) * 5; return A.inst + '|' + (D.iso || '') + '|' + D.bars.filter(b => b.t + 5 <= cut).map(b => [b.t, b.o, b.h, b.l, b.c].join(',')).join(';'); }
+  function freshScene() { if (!ICFG.enabled) return; const g = prefixSig(); if (g === IS.sig) return; IS.sig = g; IS.epoch++; IS.key = null; IS.packet = null; IS.error = null; }
   async function loadDay(refresh) {
-    if (ICFG.enabled && (refresh || !A.day)) { IS.epoch++; IS.key = null; IS.packet = null; IS.error = null; }
+    if (ICFG.enabled && !A.day) { IS.epoch++; IS.key = null; IS.packet = null; IS.error = null; IS.sig = null; }
     // DR-LAB-SWPC-1.1 M02 (W01): only the answer to the latest request may become the day on screen — a late answer for
     // the day, instrument or minute asked before is dropped, never drawn under the new name
     const seq = A.daySeq = (A.daySeq || 0) + 1;
@@ -3113,6 +3137,7 @@
       }
     } catch (e) { if (seq !== A.daySeq) return; A.error = 'Локальный сервер не ответил'; }
     A.busy = false;
+    freshScene();
     render(true);
     if (A.src === 'live') alCheck();
     schedule();

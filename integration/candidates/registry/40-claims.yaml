@@ -1197,6 +1197,18 @@ fact_forms:
     forbidden_readings_ru: ["доли надёжны", "набор расширен"]
     acceptance: PROPOSED_BY_EXECUTOR
     note: "Operator 2026-10-08 (meaning/17 §7): before the confirmation «честно писать «мало»» for n < 20 (his option «показать «мало сессий: n=…»»); after a DR break the same answer, where the threshold 20 is applied by the executor (to be confirmed at acceptance); the title is the executor's"
+  - id: FF:TODAY-Z-PASSED
+    version: "1"
+    sc_ref: ["E1", "§12.4/TODAY-Z"]
+    grounds: OPERATOR_REQUIREMENT
+    record_class: PrefixState
+    statement_ru: "Сегодня закрытая M5 {time} после активации прошла через собственную клетку зоны (цена × 15 минут) внутри её окна; окончательный экстремум дня сюда уже не ляжет — сегодняшний уже дальше. Факт сегодняшнего дня, не доля и не прогноз."
+    labels:
+      - {surface: PANEL, view: ANY, key: passed, text_ru: "пройдена в {time}"}
+      - {surface: TOOLTIP, view: ANY, key: title, text_ru: "Сегодня цена прошла эту зону в её окне: закрытая M5 {time} вошла в её клетки. Окончательный экстремум дня здесь уже не будет — сегодняшний ушёл дальше. Зона отработана, следить за ней не нужно. Кандидат 23.5 · приёмка не проведена."}
+    forbidden_readings_ru: ["процент", "прогноз", "сигнал"]
+    acceptance: PROPOSED_BY_EXECUTOR
+    note: "Operator 2026-10-20 on the live NQ ODR: X1 «полностью отработал… почему этот кластер ещё светится как первоначальный?… чтобы я понимал, что это тоже уже реализовано… на него не обращать внимания». A refinement of the word for the accepted status IMPOSSIBLE (FF:TODAY-Z), which stays as it is and is still checked against the server; only the zones today's price traded through inside their window say «пройдена», those it never reached keep «невозможна»"
   - id: FF:CANDIDATE-STATUS
     version: "1"
     sc_ref: ["§14.1", "§14.3", "K33"]
