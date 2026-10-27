@@ -1,5 +1,25 @@
 # DR IDR — entry for agents
 
+## Working 23.5 · 2026-10-27: SEM-1.0 on top of the 26.10 build
+
+Read [DR-LAB-23-5-SEM-1.0](docs/DR-LAB-23-5-SEM-1.0.md) first: its status, the precedence of the operator's decisions
+over the spec's text, and the observability table (existence / final-horizon / negative-terminal statements have
+different truth conditions).
+- **O25 is decided** (operator 27.10, «Оставить день недели»): the weekday family stays the default. Do not re-ask
+  without new evidence.
+- **23.5 words** come from the candidate forms `FF:SEM235-*` (`integration/candidates/registry/40-claims.yaml`;
+  rebuild with `integration/build_candidates.py`, then the 23.5 page, then restart the 23.5 launcher). The accepted
+  FF:TODAY-Z keeps screen 24's words.
+- **Zone window** (`sem235.js`): the exact mask by window (runs with holes) and what decided today's facts. The cells
+  are never drawn on hover or over the candles (operator 06.10).
+- **Witnesses.** Every witness of a point is reachable: `hit` lists [event, session], and a click walks them.
+- **«Съёмы лоу».** NO_PERIOD is apart from NONE and UNKNOWN keeps its reason. The rule for a late missing M5 is the
+  operator's open decision; do not change it.
+- **Checks:**
+  - `tests/sem235.py` (synthetic F1–F3, F6), `tests/sem235_page.mjs` (127 invariants on any scene);
+  - `tests/sweeps235.py`, `tests/sweeps235_page.mjs`, `tests/profile235_bindings.py` (map vs registries);
+  - `continuations235_page.mjs http://127.0.0.1:8735`.
+
 ## Working 23.5 · 2026-10-26 (supersedes the time × SD section below)
 
 Start with [DR-LAB-23-5-SWEEPS](docs/DR-LAB-23-5-SWEEPS.md) and the 26.10 node of `meaning/07-cepochka-reshenij.md`.

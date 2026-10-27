@@ -13491,6 +13491,253 @@
    {
     "acceptance": "PROPOSED_BY_EXECUTOR",
     "forbidden_readings_ru": [
+     "зона держит цену",
+     "зона отработала",
+     "цена сюда не придёт",
+     "HOLDS — гарантия итога",
+     "цель закрыта",
+     "статус — вероятность"
+    ],
+    "grounds": "OPERATOR_REQUIREMENT",
+    "id": "FF:SEM235-TODAY-Z",
+    "labels": [
+     {
+      "key": "HOLDS",
+      "surface": "PANEL",
+      "text_ru": "сегодняшний {ev} пока в зоне",
+      "view": "ANY"
+     },
+     {
+      "key": "POSSIBLE",
+      "surface": "PANEL",
+      "text_ru": "итоговый {ev} здесь ещё возможен",
+      "view": "ANY"
+     },
+     {
+      "key": "IMPOSSIBLE",
+      "surface": "PANEL",
+      "text_ru": "итоговый {ev} здесь уже исключён",
+      "view": "ANY"
+     },
+     {
+      "key": "STATUS_UNKNOWN",
+      "surface": "PANEL",
+      "text_ru": "статус итогового {ev} неизвестен",
+      "view": "ANY"
+     },
+     {
+      "key": "win_holds",
+      "surface": "INSPECTOR",
+      "text_ru": "окно зоны {window}{passed} · сегодняшний {ev} пока в зоне",
+      "view": "ANY"
+     },
+     {
+      "key": "win_dead",
+      "surface": "INSPECTOR",
+      "text_ru": "окно зоны {window} · итоговый {ev} здесь уже исключён",
+      "view": "ANY"
+     },
+     {
+      "key": "band_dead",
+      "surface": "INSPECTOR",
+      "text_ru": "сегодня итоговый {ev} здесь уже исключён: {why}",
+      "view": "ANY"
+     },
+     {
+      "key": "row_why",
+      "surface": "WINDOW",
+      "text_ru": "что решило",
+      "view": "ANY"
+     },
+     {
+      "key": "why_holds",
+      "surface": "WINDOW",
+      "text_ru": "сегодняшний {ev} пока в клетке {cell}",
+      "view": "ANY"
+     },
+     {
+      "key": "why_possible",
+      "surface": "WINDOW",
+      "text_ru": "ещё допустимы {n} из {total} клеток: {cells}",
+      "view": "ANY"
+     },
+     {
+      "key": "why_impossible",
+      "surface": "WINDOW",
+      "text_ru": "допустимых клеток не осталось: {reasons}",
+      "view": "ANY"
+     },
+     {
+      "key": "reason_price_R",
+      "surface": "WINDOW",
+      "text_ru": "{n} — сегодняшний R уже глубже",
+      "view": "ANY"
+     },
+     {
+      "key": "reason_price_X",
+      "surface": "WINDOW",
+      "text_ru": "{n} — сегодняшний X уже дальше",
+      "view": "ANY"
+     },
+     {
+      "key": "reason_time",
+      "surface": "WINDOW",
+      "text_ru": "{n} — их окна уже прошли",
+      "view": "ANY"
+     },
+     {
+      "key": "reason_block",
+      "surface": "WINDOW",
+      "text_ru": "блок закончился",
+      "view": "ANY"
+     },
+     {
+      "key": "why_unknown",
+      "surface": "WINDOW",
+      "text_ru": "в сегодняшних свечах после {act} нет целой M5",
+      "view": "ANY"
+     },
+     {
+      "key": "study",
+      "surface": "WINDOW",
+      "text_ru": "исследование 2018–2025 (разведка, не шанс на сегодня; карты по дню недели): «пока в зоне» сбывалась в {holds} %, «ещё возможен» — в {possible} %, «уже исключён» — ни разу (через 30 / 60 / 120 минут после подтверждения)",
+      "view": "ANY"
+     }
+    ],
+    "note": "DR-LAB-23.5-SEM-1.0 §12 and §14, passed by the operator 2026-10-27 as the implementation target for 23.5 (docs/DR-LAB-23-5-SEM-1.0.md); the same machine states as the accepted FF:TODAY-Z, which screen 24 keeps; the words and the «what decided it» rows are the executor's. IMPOSSIBLE is a property of the set of cells (price, time, block end), never of one cell",
+    "record_class": "ReachabilityAssessment",
+    "sc_ref": [
+     "E3",
+     "§12.4/TODAY-Z"
+    ],
+    "statement_ru": "Сегодняшний итоговый {ev} и зона {label}: {status} — логический статус по сегодняшнему экстремуму после активации и оставшимся M5 (те же правила E3, что у принятого статуса); не действие зоны, не процент и не вероятность.",
+    "version": "1"
+   },
+   {
+    "acceptance": "PROPOSED_BY_EXECUTOR",
+    "forbidden_readings_ru": [
+     "дымка — граница зоны",
+     "рамка — маска",
+     "клетка касания — вероятность",
+     "номер зоны — порядок движения"
+    ],
+    "grounds": "OPERATOR_REQUIREMENT",
+    "id": "FF:SEM235-MASK",
+    "labels": [
+     {
+      "key": "cells",
+      "surface": "WINDOW",
+      "text_ru": "клетки",
+      "view": "ANY"
+     },
+     {
+      "key": "cells_k",
+      "surface": "WINDOW",
+      "text_ru": "точная маска по окнам; между отрезками зоны нет; рамка и дымка — не маска",
+      "view": "ANY"
+     },
+     {
+      "key": "visit_cell",
+      "surface": "WINDOW",
+      "text_ru": "клетка касания {cell}",
+      "view": "ANY"
+     },
+     {
+      "key": "number",
+      "surface": "WINDOW",
+      "text_ru": "номер",
+      "view": "ANY"
+     },
+     {
+      "key": "number_v",
+      "surface": "WINDOW",
+      "text_ru": "{label} — порядок зон на карте: по началу окна, затем по размеру, затем по близости к нулю; не стадия движения и не номер цели",
+      "view": "ANY"
+     },
+     {
+      "key": "time",
+      "surface": "WINDOW",
+      "text_ru": "время зоны",
+      "view": "ANY"
+     },
+     {
+      "key": "time_v",
+      "surface": "WINDOW",
+      "text_ru": "первые M5, на которых прошлые сессии достигли своего итогового {ev}; не обещанное время сегодняшнего события",
+      "view": "ANY"
+     }
+    ],
+    "note": "DR-LAB-23.5-SEM-1.0 §8, §10, §14 and the reviewer's corrections of 2026-10-27: the exact cells of the mask (not a min–max band per window) and the cell of a visit; shown in the zone's details window only, never on hover or over the candles (operator 2026-10-06)",
+    "record_class": "DensityRegion",
+    "sc_ref": [
+     "P3",
+     "E1",
+     "§12.4/TODAY-Z"
+    ],
+    "statement_ru": "Точная область зоны {label}: клетки 0,1 SD × 15 минут её маски zone-map-3 по 15-минутным окнам, соседние клетки свёрнуты в отрезки, дыры остаются дырами; клетка, на которой стоит сегодняшний факт. Описание вычисления, а не рисунок дымки.",
+    "version": "1"
+   },
+   {
+    "acceptance": "PROPOSED_BY_EXECUTOR",
+    "forbidden_readings_ru": [
+     "в момент события итог был известен",
+     "звезда — эпизод отката",
+     "X — цель сделки",
+     "точка — одна сессия"
+    ],
+    "grounds": "OPERATOR_REQUIREMENT",
+    "id": "FF:SEM235-STAR",
+    "labels": [
+     {
+      "key": "ident",
+      "surface": "INSPECTOR",
+      "text_ru": "итоговый {ev} ({name})",
+      "view": "ANY"
+     },
+     {
+      "key": "short",
+      "surface": "CANVAS",
+      "text_ru": "итоговый {ev}",
+      "view": "ANY"
+     },
+     {
+      "key": "toolbar",
+      "surface": "PANEL",
+      "text_ru": "итоговый ({name})",
+      "view": "ANY"
+     },
+     {
+      "key": "first",
+      "surface": "INSPECTOR",
+      "text_ru": "цена впервые достигнута {t}",
+      "view": "ANY"
+     },
+     {
+      "key": "final",
+      "surface": "INSPECTOR",
+      "text_ru": "итог по всему горизонту {from} до {end}",
+      "view": "ANY"
+     },
+     {
+      "key": "stack",
+      "surface": "INSPECTOR",
+      "text_ru": "сессия {k} из {n} в этой точке · клик — следующая",
+      "view": "ANY"
+     }
+    ],
+    "note": "DR-LAB-23.5-SEM-1.0 §5, §6 and §9: the event time (the first M5 at the final price) and the time finality is established (the whole horizon) are named apart; «итоговый» is the object's identity and «откат / продолжение» stay its gloss; every witness of a point is reachable, one click each",
+    "record_class": "OutcomeRecord",
+    "sc_ref": [
+     "P0.1",
+     "P1",
+     "H0"
+    ],
+    "statement_ru": "Звезда — одна завершённая сессия семьи: её итоговый {ev} — {name}; цена впервые достигнута на M5 {t}; что глубже (дальше) не было, установлено по всему горизонту от {from} до {end}.",
+    "version": "1"
+   },
+   {
+    "acceptance": "PROPOSED_BY_EXECUTOR",
+    "forbidden_readings_ru": [
      "цена была в области — откат завершён",
      "окно прошло — созвездие невозможно",
      "сегодняшний более глубокий минимум запрещает откат"
@@ -16918,7 +17165,7 @@
   "document_sha256_lf": "783064fc5c1445b149300cf4b2d610ec1b9f4ef7bb58cd5311c89c20c0cb450a",
   "edition": "DR-LAB-CANDIDATES-1",
   "linkml": "1.11.1",
-  "registry_sha256": "2fc179a49f34ef60eae450ba935973e505bf6d33914d20bfdc330977308c6d82",
+  "registry_sha256": "a542b0ef6fe65e6e868e4de397714b75471ee048474ad530419de12526483b43",
   "runtime_spec_sha256": "c5b7168c45693d03bd9d82b22a0077ef214090c9eb52244e23735843be01d36a",
   "schema_sha256_lf": "1184ad1ff20af64c1876a1eb4f70061d21649fd92b1aac180511e5861603d5c0",
   "sources": {
@@ -16928,7 +17175,7 @@
    "integration/candidates/registry/10-observation-strategy-measurement.yaml": "017dff6cc6ea9ef2340a78aa633fa44306a27d27875f856165a6e6d586a0cb27",
    "integration/candidates/registry/20-cases-outcomes.yaml": "5f6535e69d557fee9d05c6de7ffbb0b206aeec11362259454d5b4c6bc456afcd",
    "integration/candidates/registry/30-questions-estimands.yaml": "a2325bf90b17d7d742853609a92dc1f29de0099ec5a3e3c3d479a6425929b699",
-   "integration/candidates/registry/40-claims.yaml": "7faf6d266b6fd94e75961f4d253279105931196179c8c5227b369a4822d31627",
+   "integration/candidates/registry/40-claims.yaml": "e0f0a602e3c5f9c34e5e34cf04d06c0ed81c7df214f72d840e3d72f66a0003a5",
    "integration/candidates/registry/50-validation.yaml": "c64d992d9eb01bece7a11ee3578eae3aad68d25e62e0befb0a2232cb484e3a53",
    "integration/candidates/registry/60-surfaces.yaml": "974b6786f3f0eaead74bb0133667e6ecff7f72127da8bcff9e8e629fc6e5a605",
    "integration/candidates/registry/70-obligations.yaml": "222c8ef1523ddad91d930b98c44ca360679257460f305b56d5bcad86eef2ae90",

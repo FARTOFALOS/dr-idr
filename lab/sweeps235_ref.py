@@ -8,7 +8,9 @@ Definition: docs/DR-LAB-23-5-SWEEPS.md. Stdlib only; reads a family as /api/inte
                the next M5 does not go below it;
   sweep      : a later M5 goes below the latest held low by at least one tick (a wick counts);
   bottom     : the deepest point from the sweep until the first new high of the session (a continuation);
-  unknown    : a missing M5 after the activation, or an M5 that is both a new low and a new high (order unknown, no M1).
+  unknown    : a missing M5 after the activation, or an M5 that is both a new low and a new high (order unknown, no M1);
+               the two reasons are kept apart;
+  no period  : no M5 after the activation (27.10, DR-LAB-23.5-SEM-1.0 §24) — never «not swept».
 """
 from __future__ import annotations
 import json
@@ -17,20 +19,21 @@ import sys
 import urllib.parse
 import urllib.request
 
-CATS = ("CONT", "NOCONT", "NONE", "UNKNOWN")
+CATS = ("CONT", "NOCONT", "NONE", "UNKNOWN", "NO_PERIOD")
 
 
 def session(grid, m):
-    """One historical session -> (status, events). An event: swing (v, t), bottom (v, t), continuation open or None."""
+    """One historical session -> (status, events, reason). An event: swing (v, t), bottom (v, t), continuation open or
+    None; reason is "missing" or "order" for an unknown session, else None."""
     bars = []
     for T, q in zip(grid, m["path"]):
         if T <= m["act"]:
             continue
         if q is None:
-            return "UNKNOWN", []
+            return "UNKNOWN", [], "missing"
         bars.append((T, q[0], q[1]))
     if not bars:
-        return "NONE", []
+        return "NO_PERIOD", [], None
     # first pass: every held low, keyed by the index of the M5 from which it is known (the confirming M5)
     lows, low_so_far = {}, math.inf
     for i, (T, lo, _) in enumerate(bars):
@@ -64,8 +67,8 @@ def session(grid, m):
     if episode is not None:
         events.append(episode)
     if unclear:                     # an M5 whose order decides the result: the session is unknown, as a missing M5
-        return "UNKNOWN", []
-    return "KNOWN", events
+        return "UNKNOWN", [], "order"
+    return "KNOWN", events, None
 
 
 def regions(cells_by_case, b_lo, b_hi):
@@ -114,11 +117,14 @@ def model(fam):
     grid, N, formed = fam["grid"], fam["N"], fam["schedule"]["formed"]
     end, w0 = fam["schedule"]["end"], fam["key"]["window"][0]
     cats = dict.fromkeys(CATS, 0)
+    unk = dict(missing=0, order=0)
     stars, by_case = [], {}
     for m in fam["members"]:
-        status, events = session(grid, m)
+        status, events, reason = session(grid, m)
         if status != "KNOWN":
             cats[status] += 1
+            if status == "UNKNOWN":
+                unk[reason] += 1
             continue
         cont = [e for e in events if e["cont"] is not None]
         cats["CONT" if cont else "NOCONT" if events else "NONE"] += 1
@@ -143,7 +149,7 @@ def model(fam):
     for i, z in enumerate(zones):
         z["label"] = "С" + str(i + 1)
     assert sum(cats.values()) == N, "the categories must split the family"
-    return dict(N=N, need=need, cats=cats, stars=len(stars), zones=zones)
+    return dict(N=N, need=need, cats=cats, unk=unk, stars=len(stars), zones=zones)
 
 
 def fetch(base, **params):

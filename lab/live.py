@@ -79,13 +79,21 @@ def fetch(inst):
     out = dict(instrument=inst, symbol=SYMBOLS[inst], feed=d.get("feed"), switched=bool(d.get("switched")), source_interval=interval,
                fetched_at=pd.Timestamp.now(tz="UTC").isoformat(), bars=bars)
     LIVE.mkdir(parents=True, exist_ok=True)
-    (LIVE / f"{inst.lower()}.json").write_text(json.dumps(out), encoding="utf-8")
+    # written whole or not at all: an interrupted write once left an empty nq.json that broke every NQ scene (27.10)
+    tmp = LIVE / f"{inst.lower()}.json.tmp"
+    tmp.write_text(json.dumps(out), encoding="utf-8")
+    tmp.replace(LIVE / f"{inst.lower()}.json")
     return out
 
 
 def _load(inst):
+    """The saved live candles, or None when there are none or the file is unreadable (an empty or cut file means no
+    live data, never a broken scene)."""
     p = LIVE / f"{inst.lower()}.json"
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+    try:
+        return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+    except (ValueError, OSError):
+        return None
 
 
 def _session_bars(raw, session):

@@ -31,7 +31,7 @@ if __name__ == "__main__":
         grid = fam["grid"]
         cnt = {"NONE": [0, 0, 0], "NOCONT": [0, 0, 0], "CONT": [0, 0, 0]}
         for m in fam["members"]:
-            st, ev = R.session(grid, m)
+            st, ev, _ = R.session(grid, m)
             if st != "KNOWN": continue
             cat = "CONT" if any(e["cont"] is not None for e in ev) else "NOCONT" if ev else "NONE"
             bars = [(T, q[0], q[1]) for T, q in zip(grid, m["path"]) if T > m["act"]]

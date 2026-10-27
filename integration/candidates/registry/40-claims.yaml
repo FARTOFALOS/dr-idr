@@ -1276,3 +1276,63 @@ fact_forms:
     statement_ru: "{block} {date}: DR {dr_low}–{dr_high}, IDR {idr_low}–{idr_high}; {activation} на закрытии {time}."
     forbidden_readings_ru: ["сигнал входа"]
     acceptance: INHERITED_FROM_ACCEPTED_SCREEN
+  - id: FF:SEM235-TODAY-Z
+    version: "1"
+    sc_ref: ["E3", "§12.4/TODAY-Z"]
+    grounds: OPERATOR_REQUIREMENT
+    record_class: ReachabilityAssessment
+    statement_ru: "Сегодняшний итоговый {ev} и зона {label}: {status} — логический статус по сегодняшнему экстремуму после активации и оставшимся M5 (те же правила E3, что у принятого статуса); не действие зоны, не процент и не вероятность."
+    labels:
+      - {surface: PANEL, view: ANY, key: HOLDS, text_ru: "сегодняшний {ev} пока в зоне"}
+      - {surface: PANEL, view: ANY, key: POSSIBLE, text_ru: "итоговый {ev} здесь ещё возможен"}
+      - {surface: PANEL, view: ANY, key: IMPOSSIBLE, text_ru: "итоговый {ev} здесь уже исключён"}
+      - {surface: PANEL, view: ANY, key: STATUS_UNKNOWN, text_ru: "статус итогового {ev} неизвестен"}
+      - {surface: INSPECTOR, view: ANY, key: win_holds, text_ru: "окно зоны {window}{passed} · сегодняшний {ev} пока в зоне"}
+      - {surface: INSPECTOR, view: ANY, key: win_dead, text_ru: "окно зоны {window} · итоговый {ev} здесь уже исключён"}
+      - {surface: INSPECTOR, view: ANY, key: band_dead, text_ru: "сегодня итоговый {ev} здесь уже исключён: {why}"}
+      - {surface: WINDOW, view: ANY, key: row_why, text_ru: "что решило"}
+      - {surface: WINDOW, view: ANY, key: why_holds, text_ru: "сегодняшний {ev} пока в клетке {cell}"}
+      - {surface: WINDOW, view: ANY, key: why_possible, text_ru: "ещё допустимы {n} из {total} клеток: {cells}"}
+      - {surface: WINDOW, view: ANY, key: why_impossible, text_ru: "допустимых клеток не осталось: {reasons}"}
+      - {surface: WINDOW, view: ANY, key: reason_price_R, text_ru: "{n} — сегодняшний R уже глубже"}
+      - {surface: WINDOW, view: ANY, key: reason_price_X, text_ru: "{n} — сегодняшний X уже дальше"}
+      - {surface: WINDOW, view: ANY, key: reason_time, text_ru: "{n} — их окна уже прошли"}
+      - {surface: WINDOW, view: ANY, key: reason_block, text_ru: "блок закончился"}
+      - {surface: WINDOW, view: ANY, key: why_unknown, text_ru: "в сегодняшних свечах после {act} нет целой M5"}
+      - {surface: WINDOW, view: ANY, key: study, text_ru: "исследование 2018–2025 (разведка, не шанс на сегодня; карты по дню недели): «пока в зоне» сбывалась в {holds} %, «ещё возможен» — в {possible} %, «уже исключён» — ни разу (через 30 / 60 / 120 минут после подтверждения)"}
+    forbidden_readings_ru: ["зона держит цену", "зона отработала", "цена сюда не придёт", "HOLDS — гарантия итога", "цель закрыта", "статус — вероятность"]
+    acceptance: PROPOSED_BY_EXECUTOR
+    note: "DR-LAB-23.5-SEM-1.0 §12 and §14, passed by the operator 2026-10-27 as the implementation target for 23.5 (docs/DR-LAB-23-5-SEM-1.0.md); the same machine states as the accepted FF:TODAY-Z, which screen 24 keeps; the words and the «what decided it» rows are the executor's. IMPOSSIBLE is a property of the set of cells (price, time, block end), never of one cell"
+  - id: FF:SEM235-MASK
+    version: "1"
+    sc_ref: ["P3", "E1", "§12.4/TODAY-Z"]
+    grounds: OPERATOR_REQUIREMENT
+    record_class: DensityRegion
+    statement_ru: "Точная область зоны {label}: клетки 0,1 SD × 15 минут её маски zone-map-3 по 15-минутным окнам, соседние клетки свёрнуты в отрезки, дыры остаются дырами; клетка, на которой стоит сегодняшний факт. Описание вычисления, а не рисунок дымки."
+    labels:
+      - {surface: WINDOW, view: ANY, key: cells, text_ru: "клетки"}
+      - {surface: WINDOW, view: ANY, key: cells_k, text_ru: "точная маска по окнам; между отрезками зоны нет; рамка и дымка — не маска"}
+      - {surface: WINDOW, view: ANY, key: visit_cell, text_ru: "клетка касания {cell}"}
+      - {surface: WINDOW, view: ANY, key: number, text_ru: "номер"}
+      - {surface: WINDOW, view: ANY, key: number_v, text_ru: "{label} — порядок зон на карте: по началу окна, затем по размеру, затем по близости к нулю; не стадия движения и не номер цели"}
+      - {surface: WINDOW, view: ANY, key: time, text_ru: "время зоны"}
+      - {surface: WINDOW, view: ANY, key: time_v, text_ru: "первые M5, на которых прошлые сессии достигли своего итогового {ev}; не обещанное время сегодняшнего события"}
+    forbidden_readings_ru: ["дымка — граница зоны", "рамка — маска", "клетка касания — вероятность", "номер зоны — порядок движения"]
+    acceptance: PROPOSED_BY_EXECUTOR
+    note: "DR-LAB-23.5-SEM-1.0 §8, §10, §14 and the reviewer's corrections of 2026-10-27: the exact cells of the mask (not a min–max band per window) and the cell of a visit; shown in the zone's details window only, never on hover or over the candles (operator 2026-10-06)"
+  - id: FF:SEM235-STAR
+    version: "1"
+    sc_ref: ["P0.1", "P1", "H0"]
+    grounds: OPERATOR_REQUIREMENT
+    record_class: OutcomeRecord
+    statement_ru: "Звезда — одна завершённая сессия семьи: её итоговый {ev} — {name}; цена впервые достигнута на M5 {t}; что глубже (дальше) не было, установлено по всему горизонту от {from} до {end}."
+    labels:
+      - {surface: INSPECTOR, view: ANY, key: ident, text_ru: "итоговый {ev} ({name})"}
+      - {surface: CANVAS, view: ANY, key: short, text_ru: "итоговый {ev}"}
+      - {surface: PANEL, view: ANY, key: toolbar, text_ru: "итоговый ({name})"}
+      - {surface: INSPECTOR, view: ANY, key: first, text_ru: "цена впервые достигнута {t}"}
+      - {surface: INSPECTOR, view: ANY, key: final, text_ru: "итог по всему горизонту {from} до {end}"}
+      - {surface: INSPECTOR, view: ANY, key: stack, text_ru: "сессия {k} из {n} в этой точке · клик — следующая"}
+    forbidden_readings_ru: ["в момент события итог был известен", "звезда — эпизод отката", "X — цель сделки", "точка — одна сессия"]
+    acceptance: PROPOSED_BY_EXECUTOR
+    note: "DR-LAB-23.5-SEM-1.0 §5, §6 and §9: the event time (the first M5 at the final price) and the time finality is established (the whole horizon) are named apart; «итоговый» is the object's identity and «откат / продолжение» stay its gloss; every witness of a point is reachable, one click each"

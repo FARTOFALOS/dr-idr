@@ -1,8 +1,14 @@
 {
   "kind": "implementation mapping; not a normative registry",
-  "date": "2026-10-23",
+  "date": "2026-10-27",
   "surface": "/23-5/",
-  "source": "docs/DR-LAB-23-5-TIME-SD.md",
+  "source": "docs/DR-LAB-23-5-SEM-1.0.md",
+  "statuses": {
+    "active": "drawn or shown by the page now",
+    "off_by_default": "a trial switched off unless the operator turns it on",
+    "historical": "a former 23.5 profile; not requested and not drawn",
+    "unformalized": "shown by the page without passports of its own"
+  },
   "facets": [
     "FACET:CATEGORY",
     "FACET:PHASE",
@@ -17,24 +23,25 @@
   ],
   "bindings": [
     {
-      "carrier": "R finite constellation",
-      "event": "PB_L",
+      "carrier": "R constellation (final R)",
+      "status": "active",
+      "event": "FINAL_R",
       "estimands": [
-        "EST:TS-CORE-R"
+        "EST:B-ZONE-R"
       ],
-      "profile": "PROFILE:TIME-SD-235",
+      "profile": "PROFILE:BASE-24",
       "set_role": "F",
-      "horizon": "own activation -> block end; exact declared ET window",
+      "horizon": "own activation -> block end",
       "claim_class": "DescriptiveClaim",
-      "note": "exact 0.3 IDR x 15 minute core, with known/possible members",
+      "note": "zone-map-3 exact cell mask of the final R of every session; the main map of 23.5 since 2026-10-26 (screen 24's zones)",
       "outcomes": [
-        "OUT:PB-L-1"
+        "OUT:ZONE-MEMBERSHIP-1"
       ],
       "denominators": {
-        "EST:TS-CORE-R": "N_BASE_UNIQUE_MEMBERS"
+        "EST:B-ZONE-R": "N_BASE_UNIQUE_MEMBERS"
       },
       "case_sets": {
-        "EST:TS-CORE-R": [
+        "EST:B-ZONE-R": [
           "CS:F-CONF-1",
           "CS:F-CONF-ALL-1",
           "CS:F-BREAK-1",
@@ -43,102 +50,25 @@
       }
     },
     {
-      "carrier": "R price and time peaks",
-      "event": "PB_L",
-      "estimands": [
-        "EST:TS-PEAK-R"
-      ],
-      "profile": "PROFILE:TIME-SD-235",
-      "set_role": "F",
-      "horizon": "own activation -> block end; exact declared ET window",
-      "claim_class": "DescriptiveClaim",
-      "note": "MAX of joint cell support, original second coordinate retained; not full-band union",
-      "outcomes": [
-        "OUT:PB-L-1"
-      ],
-      "denominators": {
-        "EST:TS-PEAK-R": "N_BASE_UNIQUE_MEMBERS"
-      },
-      "case_sets": {
-        "EST:TS-PEAK-R": [
-          "CS:F-CONF-1",
-          "CS:F-CONF-ALL-1",
-          "CS:F-BREAK-1",
-          "CS:F-BREAK-ALL-1"
-        ]
-      }
-    },
-    {
-      "carrier": "R selected area and off-frame mass",
-      "event": "PB_L",
-      "estimands": [
-        "EST:TS-REGION-R"
-      ],
-      "profile": "PROFILE:TIME-SD-235",
-      "set_role": "F",
-      "horizon": "own activation -> block end; exact declared ET window",
-      "claim_class": "DescriptiveClaim",
-      "note": "unique-case union in the explicitly named region; not peak concentration",
-      "outcomes": [
-        "OUT:PB-L-1"
-      ],
-      "denominators": {
-        "EST:TS-REGION-R": "N_BASE_UNIQUE_MEMBERS"
-      },
-      "case_sets": {
-        "EST:TS-REGION-R": [
-          "CS:F-CONF-1",
-          "CS:F-CONF-ALL-1",
-          "CS:F-BREAK-1",
-          "CS:F-BREAK-ALL-1"
-        ]
-      }
-    },
-    {
-      "carrier": "R residual categories",
-      "event": "PB_L",
-      "estimands": [
-        "EST:TS-SESSIONS-R"
-      ],
-      "profile": "PROFILE:TIME-SD-235",
-      "set_role": "F",
-      "horizon": "own activation -> block end; exact declared ET window",
-      "claim_class": "DescriptiveClaim",
-      "note": "four disjoint categories of the full family; unknown remains unknown",
-      "outcomes": [
-        "OUT:PB-L-1"
-      ],
-      "denominators": {
-        "EST:TS-SESSIONS-R": "N_BASE_UNIQUE_MEMBERS"
-      },
-      "case_sets": {
-        "EST:TS-SESSIONS-R": [
-          "CS:F-CONF-1",
-          "CS:F-CONF-ALL-1",
-          "CS:F-BREAK-1",
-          "CS:F-BREAK-ALL-1"
-        ]
-      }
-    },
-    {
-      "carrier": "X finite constellation",
+      "carrier": "X constellation (final X)",
+      "status": "active",
       "event": "FINAL_X",
       "estimands": [
-        "EST:TS-CORE-X"
+        "EST:B-ZONE-X"
       ],
-      "profile": "PROFILE:TIME-SD-235",
+      "profile": "PROFILE:BASE-24",
       "set_role": "F",
-      "horizon": "own activation -> block end; exact declared ET window",
+      "horizon": "own activation -> block end",
       "claim_class": "DescriptiveClaim",
-      "note": "exact 0.3 IDR x 15 minute core, with known/possible members",
+      "note": "zone-map-3 exact cell mask of the final X of every session",
       "outcomes": [
-        "OUT:FINAL-X-1"
+        "OUT:ZONE-MEMBERSHIP-1"
       ],
       "denominators": {
-        "EST:TS-CORE-X": "N_BASE_UNIQUE_MEMBERS"
+        "EST:B-ZONE-X": "N_BASE_UNIQUE_MEMBERS"
       },
       "case_sets": {
-        "EST:TS-CORE-X": [
+        "EST:B-ZONE-X": [
           "CS:F-CONF-1",
           "CS:F-CONF-ALL-1",
           "CS:F-BREAK-1",
@@ -147,102 +77,52 @@
       }
     },
     {
-      "carrier": "X price and time peaks",
+      "carrier": "R outside the zones",
+      "status": "active",
+      "event": "FINAL_R",
+      "estimands": [
+        "EST:B-ZONE-RESIDUAL-R"
+      ],
+      "profile": "PROFILE:BASE-24",
+      "set_role": "F",
+      "horizon": "own activation -> block end",
+      "claim_class": "DescriptiveClaim",
+      "note": "known final R outside every zone's mask; history, not noise",
+      "outcomes": [
+        "OUT:ZONE-MEMBERSHIP-1"
+      ],
+      "denominators": {
+        "EST:B-ZONE-RESIDUAL-R": "N_BASE_UNIQUE_MEMBERS"
+      },
+      "case_sets": {
+        "EST:B-ZONE-RESIDUAL-R": [
+          "CS:F-CONF-1",
+          "CS:F-CONF-ALL-1",
+          "CS:F-BREAK-1",
+          "CS:F-BREAK-ALL-1"
+        ]
+      }
+    },
+    {
+      "carrier": "X outside the zones",
+      "status": "active",
       "event": "FINAL_X",
       "estimands": [
-        "EST:TS-PEAK-X"
+        "EST:B-ZONE-RESIDUAL-X"
       ],
-      "profile": "PROFILE:TIME-SD-235",
+      "profile": "PROFILE:BASE-24",
       "set_role": "F",
-      "horizon": "own activation -> block end; exact declared ET window",
+      "horizon": "own activation -> block end",
       "claim_class": "DescriptiveClaim",
-      "note": "MAX of joint cell support, original second coordinate retained; not full-band union",
+      "note": "known final X outside every zone's mask; history, not noise",
       "outcomes": [
-        "OUT:FINAL-X-1"
+        "OUT:ZONE-MEMBERSHIP-1"
       ],
       "denominators": {
-        "EST:TS-PEAK-X": "N_BASE_UNIQUE_MEMBERS"
+        "EST:B-ZONE-RESIDUAL-X": "N_BASE_UNIQUE_MEMBERS"
       },
       "case_sets": {
-        "EST:TS-PEAK-X": [
-          "CS:F-CONF-1",
-          "CS:F-CONF-ALL-1",
-          "CS:F-BREAK-1",
-          "CS:F-BREAK-ALL-1"
-        ]
-      }
-    },
-    {
-      "carrier": "X selected area and off-frame mass",
-      "event": "FINAL_X",
-      "estimands": [
-        "EST:TS-REGION-X"
-      ],
-      "profile": "PROFILE:TIME-SD-235",
-      "set_role": "F",
-      "horizon": "own activation -> block end; exact declared ET window",
-      "claim_class": "DescriptiveClaim",
-      "note": "unique-case union in the explicitly named region; not peak concentration",
-      "outcomes": [
-        "OUT:FINAL-X-1"
-      ],
-      "denominators": {
-        "EST:TS-REGION-X": "N_BASE_UNIQUE_MEMBERS"
-      },
-      "case_sets": {
-        "EST:TS-REGION-X": [
-          "CS:F-CONF-1",
-          "CS:F-CONF-ALL-1",
-          "CS:F-BREAK-1",
-          "CS:F-BREAK-ALL-1"
-        ]
-      }
-    },
-    {
-      "carrier": "X residual categories",
-      "event": "FINAL_X",
-      "estimands": [
-        "EST:TS-SESSIONS-X"
-      ],
-      "profile": "PROFILE:TIME-SD-235",
-      "set_role": "F",
-      "horizon": "own activation -> block end; exact declared ET window",
-      "claim_class": "DescriptiveClaim",
-      "note": "four disjoint categories of the full family; unknown remains unknown",
-      "outcomes": [
-        "OUT:FINAL-X-1"
-      ],
-      "denominators": {
-        "EST:TS-SESSIONS-X": "N_BASE_UNIQUE_MEMBERS"
-      },
-      "case_sets": {
-        "EST:TS-SESSIONS-X": [
-          "CS:F-CONF-1",
-          "CS:F-CONF-ALL-1",
-          "CS:F-BREAK-1",
-          "CS:F-BREAK-ALL-1"
-        ]
-      }
-    },
-    {
-      "carrier": "same-source post-L target",
-      "event": "POST_L_WINDOW_VISIT",
-      "estimands": [
-        "EST:TS-LINK"
-      ],
-      "profile": "PROFILE:TIME-SD-235",
-      "set_role": "F",
-      "horizon": "after own source L M5 closes -> own block end, inside target window",
-      "claim_class": "DescriptiveClaim",
-      "note": "joint chain, not a conditional probability among lows; no unrelated or earlier FINAL-X",
-      "outcomes": [
-        "OUT:TS-POST-L"
-      ],
-      "denominators": {
-        "EST:TS-LINK": "N_BASE_UNIQUE_MEMBERS"
-      },
-      "case_sets": {
-        "EST:TS-LINK": [
+        "EST:B-ZONE-RESIDUAL-X": [
           "CS:F-CONF-1",
           "CS:F-CONF-ALL-1",
           "CS:F-BREAK-1",
@@ -272,7 +152,8 @@
           "CS:F-CONF-1",
           "CS:F-CONF-ALL-1"
         ]
-      }
+      },
+      "status": "active"
     },
     {
       "carrier": "Family path",
@@ -298,7 +179,8 @@
           "CS:F-BREAK-1",
           "CS:F-BREAK-ALL-1"
         ]
-      }
+      },
+      "status": "active"
     },
     {
       "carrier": "Final-R/X order",
@@ -324,7 +206,8 @@
           "CS:F-BREAK-1",
           "CS:F-BREAK-ALL-1"
         ]
-      }
+      },
+      "status": "active"
     },
     {
       "carrier": "NOW",
@@ -419,7 +302,8 @@
         "EST:N-TIME-X": [
           "CS:NOW-NEW-YES-TAU-1"
         ]
-      }
+      },
+      "status": "active"
     },
     {
       "carrier": "ARRIVE",
@@ -443,7 +327,8 @@
           "CS:K-ARRIVE-1",
           "CS:K-ARRIVE-ALL-1"
         ]
-      }
+      },
+      "status": "off_by_default"
     },
     {
       "carrier": "Fixed target continuations",
@@ -466,7 +351,8 @@
         "EST:C-WINDOW": [
           "CS:C-RISK"
         ]
-      }
+      },
+      "status": "active"
     },
     {
       "carrier": "PRE before confirmation",
@@ -513,50 +399,317 @@
         "EST:P-X": [
           "CS:P-SIDE-KNOWN-1"
         ]
-      }
+      },
+      "status": "active"
     }
   ],
+  "historical": [
+    {
+      "carrier": "R finite constellation",
+      "event": "PB_L",
+      "estimands": [
+        "EST:TS-CORE-R"
+      ],
+      "profile": "PROFILE:TIME-SD-235",
+      "set_role": "F",
+      "horizon": "own activation -> block end; exact declared ET window",
+      "claim_class": "DescriptiveClaim",
+      "note": "exact 0.3 IDR x 15 minute core, with known/possible members",
+      "outcomes": [
+        "OUT:PB-L-1"
+      ],
+      "denominators": {
+        "EST:TS-CORE-R": "N_BASE_UNIQUE_MEMBERS"
+      },
+      "case_sets": {
+        "EST:TS-CORE-R": [
+          "CS:F-CONF-1",
+          "CS:F-CONF-ALL-1",
+          "CS:F-BREAK-1",
+          "CS:F-BREAK-ALL-1"
+        ]
+      },
+      "status": "historical"
+    },
+    {
+      "carrier": "R price and time peaks",
+      "event": "PB_L",
+      "estimands": [
+        "EST:TS-PEAK-R"
+      ],
+      "profile": "PROFILE:TIME-SD-235",
+      "set_role": "F",
+      "horizon": "own activation -> block end; exact declared ET window",
+      "claim_class": "DescriptiveClaim",
+      "note": "MAX of joint cell support, original second coordinate retained; not full-band union",
+      "outcomes": [
+        "OUT:PB-L-1"
+      ],
+      "denominators": {
+        "EST:TS-PEAK-R": "N_BASE_UNIQUE_MEMBERS"
+      },
+      "case_sets": {
+        "EST:TS-PEAK-R": [
+          "CS:F-CONF-1",
+          "CS:F-CONF-ALL-1",
+          "CS:F-BREAK-1",
+          "CS:F-BREAK-ALL-1"
+        ]
+      },
+      "status": "historical"
+    },
+    {
+      "carrier": "R selected area and off-frame mass",
+      "event": "PB_L",
+      "estimands": [
+        "EST:TS-REGION-R"
+      ],
+      "profile": "PROFILE:TIME-SD-235",
+      "set_role": "F",
+      "horizon": "own activation -> block end; exact declared ET window",
+      "claim_class": "DescriptiveClaim",
+      "note": "unique-case union in the explicitly named region; not peak concentration",
+      "outcomes": [
+        "OUT:PB-L-1"
+      ],
+      "denominators": {
+        "EST:TS-REGION-R": "N_BASE_UNIQUE_MEMBERS"
+      },
+      "case_sets": {
+        "EST:TS-REGION-R": [
+          "CS:F-CONF-1",
+          "CS:F-CONF-ALL-1",
+          "CS:F-BREAK-1",
+          "CS:F-BREAK-ALL-1"
+        ]
+      },
+      "status": "historical"
+    },
+    {
+      "carrier": "R residual categories",
+      "event": "PB_L",
+      "estimands": [
+        "EST:TS-SESSIONS-R"
+      ],
+      "profile": "PROFILE:TIME-SD-235",
+      "set_role": "F",
+      "horizon": "own activation -> block end; exact declared ET window",
+      "claim_class": "DescriptiveClaim",
+      "note": "four disjoint categories of the full family; unknown remains unknown",
+      "outcomes": [
+        "OUT:PB-L-1"
+      ],
+      "denominators": {
+        "EST:TS-SESSIONS-R": "N_BASE_UNIQUE_MEMBERS"
+      },
+      "case_sets": {
+        "EST:TS-SESSIONS-R": [
+          "CS:F-CONF-1",
+          "CS:F-CONF-ALL-1",
+          "CS:F-BREAK-1",
+          "CS:F-BREAK-ALL-1"
+        ]
+      },
+      "status": "historical"
+    },
+    {
+      "carrier": "X finite constellation",
+      "event": "FINAL_X",
+      "estimands": [
+        "EST:TS-CORE-X"
+      ],
+      "profile": "PROFILE:TIME-SD-235",
+      "set_role": "F",
+      "horizon": "own activation -> block end; exact declared ET window",
+      "claim_class": "DescriptiveClaim",
+      "note": "exact 0.3 IDR x 15 minute core, with known/possible members",
+      "outcomes": [
+        "OUT:FINAL-X-1"
+      ],
+      "denominators": {
+        "EST:TS-CORE-X": "N_BASE_UNIQUE_MEMBERS"
+      },
+      "case_sets": {
+        "EST:TS-CORE-X": [
+          "CS:F-CONF-1",
+          "CS:F-CONF-ALL-1",
+          "CS:F-BREAK-1",
+          "CS:F-BREAK-ALL-1"
+        ]
+      },
+      "status": "historical"
+    },
+    {
+      "carrier": "X price and time peaks",
+      "event": "FINAL_X",
+      "estimands": [
+        "EST:TS-PEAK-X"
+      ],
+      "profile": "PROFILE:TIME-SD-235",
+      "set_role": "F",
+      "horizon": "own activation -> block end; exact declared ET window",
+      "claim_class": "DescriptiveClaim",
+      "note": "MAX of joint cell support, original second coordinate retained; not full-band union",
+      "outcomes": [
+        "OUT:FINAL-X-1"
+      ],
+      "denominators": {
+        "EST:TS-PEAK-X": "N_BASE_UNIQUE_MEMBERS"
+      },
+      "case_sets": {
+        "EST:TS-PEAK-X": [
+          "CS:F-CONF-1",
+          "CS:F-CONF-ALL-1",
+          "CS:F-BREAK-1",
+          "CS:F-BREAK-ALL-1"
+        ]
+      },
+      "status": "historical"
+    },
+    {
+      "carrier": "X selected area and off-frame mass",
+      "event": "FINAL_X",
+      "estimands": [
+        "EST:TS-REGION-X"
+      ],
+      "profile": "PROFILE:TIME-SD-235",
+      "set_role": "F",
+      "horizon": "own activation -> block end; exact declared ET window",
+      "claim_class": "DescriptiveClaim",
+      "note": "unique-case union in the explicitly named region; not peak concentration",
+      "outcomes": [
+        "OUT:FINAL-X-1"
+      ],
+      "denominators": {
+        "EST:TS-REGION-X": "N_BASE_UNIQUE_MEMBERS"
+      },
+      "case_sets": {
+        "EST:TS-REGION-X": [
+          "CS:F-CONF-1",
+          "CS:F-CONF-ALL-1",
+          "CS:F-BREAK-1",
+          "CS:F-BREAK-ALL-1"
+        ]
+      },
+      "status": "historical"
+    },
+    {
+      "carrier": "X residual categories",
+      "event": "FINAL_X",
+      "estimands": [
+        "EST:TS-SESSIONS-X"
+      ],
+      "profile": "PROFILE:TIME-SD-235",
+      "set_role": "F",
+      "horizon": "own activation -> block end; exact declared ET window",
+      "claim_class": "DescriptiveClaim",
+      "note": "four disjoint categories of the full family; unknown remains unknown",
+      "outcomes": [
+        "OUT:FINAL-X-1"
+      ],
+      "denominators": {
+        "EST:TS-SESSIONS-X": "N_BASE_UNIQUE_MEMBERS"
+      },
+      "case_sets": {
+        "EST:TS-SESSIONS-X": [
+          "CS:F-CONF-1",
+          "CS:F-CONF-ALL-1",
+          "CS:F-BREAK-1",
+          "CS:F-BREAK-ALL-1"
+        ]
+      },
+      "status": "historical"
+    },
+    {
+      "carrier": "same-source post-L target",
+      "event": "POST_L_WINDOW_VISIT",
+      "estimands": [
+        "EST:TS-LINK"
+      ],
+      "profile": "PROFILE:TIME-SD-235",
+      "set_role": "F",
+      "horizon": "after own source L M5 closes -> own block end, inside target window",
+      "claim_class": "DescriptiveClaim",
+      "note": "joint chain, not a conditional probability among lows; no unrelated or earlier FINAL-X",
+      "outcomes": [
+        "OUT:TS-POST-L"
+      ],
+      "denominators": {
+        "EST:TS-LINK": "N_BASE_UNIQUE_MEMBERS"
+      },
+      "case_sets": {
+        "EST:TS-LINK": [
+          "CS:F-CONF-1",
+          "CS:F-CONF-ALL-1",
+          "CS:F-BREAK-1",
+          "CS:F-BREAK-ALL-1"
+        ]
+      },
+      "status": "historical"
+    }
+  ],
+  "unformalized": [
+    {
+      "carrier": "«Съёмы самого низкого лоу» (SW-0.1)",
+      "status": "unformalized",
+      "layer": "sweep",
+      "default": "off",
+      "note": "page-computed overlay over the main map; its words and numbers have no SC passports yet (docs/DR-LAB-23-5-SWEEPS.md); reference lab/sweeps235_ref.py"
+    }
+  ],
+  "presentation_235": {
+    "fact_forms": [
+      "FF:SEM235-TODAY-Z",
+      "FF:SEM235-MASK",
+      "FF:SEM235-STAR"
+    ],
+    "note": "23.5 words over the same objects (DR-LAB-23.5-SEM-1.0); the accepted FF:TODAY-Z stays for screen 24"
+  },
   "accepted_estimands": 53,
   "proposed_estimands": 72,
   "claim_ceiling": "C1; no C2/C3",
   "perceptual_acceptance": "NOT_INFERRED_FROM_TESTS",
   "fact_bindings": [
     {
-      "carrier": "PB today and episode witness",
-      "facts": [
-        "FF:PB-TODAY",
-        "FF:PB-EPISODE"
-      ],
-      "object": "today closed prefix / own historical witness",
-      "denominator": null,
-      "note": "visit of the exact new core is not PB completion; H/L/B belongs to its same verified episode"
-    },
-    {
       "carrier": "today visits",
       "facts": [
-        "FF:TODAY-VISIT"
+        "FF:TODAY-VISIT",
+        "FF:SEM235-MASK"
       ],
-      "object": "exact selected price × own time window",
+      "object": "exact cells of the zone's mask in its own window",
       "denominator": null,
-      "note": "YES / NO / UNKNOWN; forming M5 and replay-future bars excluded"
+      "note": "VISITED / MISSED / PENDING / UNKNOWN / NO_PERIOD; the touched cell is named; forming M5 and replay-future bars excluded"
     },
     {
-      "carrier": "accepted today / phase",
+      "carrier": "today's final event and the zone",
       "facts": [
         "FF:TODAY-Z",
+        "FF:SEM235-TODAY-Z",
         "FF:TODAY-PREFIX",
         "FF:PHASE-RULE"
       ],
-      "object": "accepted final-extreme reachability and separate phase rule",
+      "object": "E3 of today's final R/X against the zone's cells; the phase rule's two facts",
       "denominator": null,
-      "note": "not PB price monotonicity; no period is separate"
+      "note": "HOLDS names the cell of today's extreme, POSSIBLE the set of admissible cells, IMPOSSIBLE why none is left (price, time, block end)"
     },
     {
-      "carrier": "PB clock and display salience",
-      "facts": [],
-      "object": "known historical coordinates and presentation policy",
-      "denominator": "N of F for shares only",
-      "note": "PAST is clock expiration, not price impossibility; glyph averaging / shading does not define membership"
+      "carrier": "history clock",
+      "facts": [
+        "FF:HISTORY-CLOCK"
+      ],
+      "object": "the zone's family events against the common clock",
+      "denominator": null,
+      "note": "FUTURE_EMPTY is never IMPOSSIBLE"
+    },
+    {
+      "carrier": "star and its session",
+      "facts": [
+        "FF:MEMBER",
+        "FF:SEM235-STAR"
+      ],
+      "object": "one finished session: its final R and X, first M5, horizon, order, path",
+      "denominator": null,
+      "note": "every session of a point reachable, one click each"
     },
     {
       "carrier": "PRE/ARRIVE state and few-session gate",
@@ -571,41 +724,37 @@
     }
   ],
   "accepted_inherited": [
-    "EST:B-RX-JOINT-R",
-    "EST:B-RX-JOINT-X",
+    "EST:B-CLOCK-PEAK-R",
+    "EST:B-CLOCK-PEAK-X",
+    "EST:B-CLOCK-R",
+    "EST:B-CLOCK-X",
+    "EST:B-CLOSE-MISSING",
+    "EST:B-CLOSE-PREACT",
+    "EST:B-CROSS-FULL",
+    "EST:B-LEVEL-FULL",
+    "EST:B-LEVEL-REST",
+    "EST:B-RANGE",
     "EST:B-RX-BAND-R",
     "EST:B-RX-BAND-X",
-    "EST:B-RX-WINDOW-R",
-    "EST:B-RX-WINDOW-X",
-    "EST:B-RX-REGION-R",
-    "EST:B-RX-REGION-X",
-    "EST:B-RX-UNDETERMINED-R",
-    "EST:B-RX-UNDETERMINED-X",
+    "EST:B-RX-DIFF",
+    "EST:B-RX-JOINT-R",
+    "EST:B-RX-JOINT-X",
     "EST:B-RX-KNOWN-R",
     "EST:B-RX-KNOWN-X",
     "EST:B-RX-OUTFRAME-R",
     "EST:B-RX-OUTFRAME-X",
-    "EST:B-RX-DIFF",
-    "EST:B-ZONE-R",
-    "EST:B-ZONE-X",
-    "EST:B-ZONE-RESIDUAL-R",
-    "EST:B-ZONE-RESIDUAL-X",
-    "EST:B-CLOSE-MISSING",
-    "EST:B-CLOSE-PREACT",
-    "EST:B-RANGE",
-    "EST:B-LEVEL-FULL",
-    "EST:B-LEVEL-REST",
-    "EST:B-CROSS-FULL",
+    "EST:B-RX-REGION-R",
+    "EST:B-RX-REGION-X",
+    "EST:B-RX-UNDETERMINED-R",
+    "EST:B-RX-UNDETERMINED-X",
+    "EST:B-RX-WINDOW-R",
+    "EST:B-RX-WINDOW-X",
     "EST:B-VISIT-FULL",
     "EST:B-VISIT-REST",
-    "EST:B-CLOCK-R",
-    "EST:B-CLOCK-X",
-    "EST:B-CLOCK-PEAK-R",
-    "EST:B-CLOCK-PEAK-X",
-    "EST:ZD-GRID-R",
-    "EST:ZD-GRID-X",
     "EST:ZD-BOOT-R",
     "EST:ZD-BOOT-X",
+    "EST:ZD-GRID-R",
+    "EST:ZD-GRID-X",
     "EST:ZD-NULL-R",
     "EST:ZD-NULL-X",
     "EST:ZM3-STUDY"

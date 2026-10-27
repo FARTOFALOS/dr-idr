@@ -37,14 +37,14 @@ try {
         const timeSd = performance.getEntriesByType('resource').some(e => e.name.includes('/api/integration/time-sd'));
         const off = d.st.L.sweep === false && !d.V.sw;
         d.st.L.sweep = true; d.render(true);
-        const M = window.__sw235(), sw = d.V.sw, panel = document.getElementById('panel').innerText;
+        const M = window.__sw235(), sw = d.V.sw, panel = document.getElementById('panel').innerText, swp = (document.querySelector('#panel .p24-sweeps') || {}).innerText || '';
         const geo = sw ? sw.geo.length : -1, zoneStars = M.zones.reduce((a, z) => a + z.stars.length, 0);
         let tip = '';
         if (sw && sw.geo.length) { d.st.hover = d.hit(sw.geo[0].x, sw.geo[0].y); d.render(true); tip = document.getElementById('insp').innerText; }
         d.st.hover = null; d.st.L.sweep = false; d.render(true);
-        return { same, timeSd, off, view: F.view, side: F.d0, at: c.s.k, model: { N: M.N, need: M.need, cats: M.cats, stars: M.stars.length,
+        return { same, timeSd, off, view: F.view, side: F.d0, at: c.s.k, model: { N: M.N, need: M.need, cats: M.cats, unk: M.unk, stars: M.stars.length,
           zones: M.zones.map(z => ({ label: z.label, n: z.n, k0: z.k0, k1: z.k1, t0: z.t0, t1: z.t1, stars: z.stars.length, depth: +z.depth.toFixed(6) })) },
-          geo, zoneStars, tip, panel, verdict: /смотрим X|откат сделан/.test(panel), rows: [...document.querySelectorAll('#panel .p24-visit')].length };
+          geo, zoneStars, tip, panel, swp, verdict: /смотрим X|откат сделан/.test(panel), rows: [...document.querySelectorAll('#panel .p24-visit')].length };
       });
       ck(s.same && !s.timeSd, tag + ': the main map is the zone map of screen 24 (same zones and shares), no time x SD request');
       ck(s.off, tag + ': the local layer is off by default');
@@ -52,13 +52,15 @@ try {
       ck(s.view === 'conf', tag + ': the confirmation family (the reference reads the same)');
       const ref = JSON.parse(execFileSync(PY, ['-B', 'lab/sweeps235_ref.py', base, inst, sess, String(minutes(at)), date], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }));
       const refZones = ref.zones.map(z => ({ label: z.label, n: z.n, k0: z.k0, k1: z.k1, t0: z.t0, t1: z.t1, stars: z.stars, depth: +z.depth.toFixed(6) }));
-      ck(JSON.stringify(s.model.cats) === JSON.stringify(ref.cats) && s.model.stars === ref.stars && s.model.N === ref.N,
+      ck(JSON.stringify(s.model.cats) === JSON.stringify(ref.cats) && JSON.stringify(s.model.unk) === JSON.stringify(ref.unk) && s.model.stars === ref.stars && s.model.N === ref.N,
         tag + `: the page's categories of N and stars equal the reference (${JSON.stringify(ref.cats)})`);
       ck(JSON.stringify(s.model.zones) === JSON.stringify(refZones), tag + `: the page's constellations equal the reference (${refZones.map(z => z.label + ' ' + z.n).join(', ') || 'none'})`);
       ck(s.geo === s.zoneStars, tag + ': only the stars of a constellation are drawn');
       ck(!s.geo || (/держался/.test(s.tip) && /Сняли до/.test(s.tip)), tag + ': a star tells its own session: the held low, how far it was taken, the new extreme');
-      const words = s.side > 0 ? ['Съёмы лоу', 'новый хай'] : ['Съёмы хай', 'новый лой'];
-      ck(words.every(w => s.panel.includes(w) || !s.geo), tag + ': the words follow the side (' + words.join(', ') + ')');
+      const words = s.side > 0 ? ['Съёмы самого низкого лоу', 'новый хай', 'самый низкий лоу после подтверждения не снимали'] : ['Съёмы самого высокого хая', 'новый лой', 'самый высокий хай после подтверждения не снимали'];
+      ck(words.every(w => s.swp.includes(w)), tag + ': the words follow the side and name only the computed object (' + words.join(', ') + ')');
+      ck(!/нет свечи M5/.test(s.swp) && (!s.model.cats.UNKNOWN || /пропуск M5 — \d+, порядок внутри одной M5 — \d+/.test(s.swp)), tag + ': «неизвестно» names its two reasons, never «нет свечи M5» for both (SEM-1.0 §24)');
+      ck(!/обычно дальше/.test(s.swp) && (!s.geo || /медиана глубины по съёмам/.test(s.swp)), tag + ': the median depth is named as a median over the sweeps');
     }
   }
   const shot = await b.cdp.send('Page.captureScreenshot', { format: 'png' });

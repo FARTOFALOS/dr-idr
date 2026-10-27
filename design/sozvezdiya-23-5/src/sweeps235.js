@@ -12,7 +12,8 @@
   // The data are the family on screen (the same F, N, own IDR scale, M5 paths the server publishes and the page checks);
   // the page computes, lab/sweeps235_ref.py recomputes for the checks. A session with a missing M5 after its
   // activation is unknown, as for R / X; so is one with an M5 that makes both a new low and a new high (no known order, no M1, operator
-  // 21.10).
+  // 21.10); the two reasons are counted apart. A session without any M5 after its activation has no period (27.10, SEM-1.0 §24).
+  // Whether an outcome already established before a later missing M5 should survive it is the operator's open decision.
   const SWC = '#B89CFF', SW = { key: null, model: null };
   function swSession(F, m) {
     const bars = [];
@@ -20,10 +21,11 @@
       const T = F.grid[j];
       if (T <= m.act) continue;
       const q = m.path[j];
-      if (!q) return { status: 'UNKNOWN', events: [] };
+      if (!q) return { status: 'UNKNOWN', reason: 'missing', events: [] };
       bars.push({ T, lo: q[0], hi: q[1] });
     }
-    if (!bars.length) return { status: 'NONE', events: [] };
+    // 27.10 (SEM-1.0 §24): no M5 after the confirmation — no period to look at, never «not swept»
+    if (!bars.length) return { status: 'NO_PERIOD', events: [] };
     let HS = -Infinity, LS = Infinity, held = null, pend = null, prevNewLow = null, ambiguous = false;
     const events = [];
     for (let i = 0; i < bars.length; i++) {
@@ -45,7 +47,7 @@
       if (newHigh) HS = b.hi;
     }
     if (pend) events.push({ ...pend, cont: null });
-    if (ambiguous) return { status: 'UNKNOWN', events: [] };   // an M5 whose order decides the result, as a missing M5
+    if (ambiguous) return { status: 'UNKNOWN', reason: 'order', events: [] };   // an M5 whose order decides the result
     return { status: 'KNOWN', events };
   }
   function swRegions(byCase, bLo, bHi) {
@@ -111,10 +113,10 @@
     const key = F && F.r && F.r.snapshot_id + '|' + F.view + '|' + F.N;
     if (!key) return null;
     if (SW.key === key) return SW.model;
-    const cats = { CONT: 0, NOCONT: 0, NONE: 0, UNKNOWN: 0 }, stars = [], byCase = new Map(), w0 = F.r.key && F.r.key.window;
+    const cats = { CONT: 0, NOCONT: 0, NONE: 0, UNKNOWN: 0, NO_PERIOD: 0 }, unk = { missing: 0, order: 0 }, stars = [], byCase = new Map(), w0 = F.r.key && F.r.key.window;
     F.M.forEach((m, mi) => {
       const s = swSession(F, m);
-      if (s.status !== 'KNOWN') { cats[s.status]++; return; }
+      if (s.status !== 'KNOWN') { cats[s.status]++; if (s.status === 'UNKNOWN') unk[s.reason]++; return; }
       const cont = s.events.filter(e => e.cont != null);
       cats[cont.length ? 'CONT' : s.events.length ? 'NOCONT' : 'NONE']++;
       for (const e of cont) {
@@ -137,11 +139,12 @@
     zones.sort((a, b) => a.t0 - b.t0 || b.n - a.n);
     zones.forEach((z, i) => { z.label = 'С' + (i + 1); });
     const used = new Set(zones.flatMap(z => z.members));
-    SW.key = key; SW.model = { cats, stars, zones, need, inZones: used.size, N: F.N };
+    SW.key = key; SW.model = { cats, unk, stars, zones, need, inZones: used.size, N: F.N };
     return SW.model;
   }
   // the words follow the side: for a short the stop is above the session's high and the continuation is a new low
-  const swW = F => F.d0 > 0 ? { low: 'лоу', high: 'хай' } : { low: 'хай', high: 'лой' };
+  // SEM-1.0 §23 (27.10): the words name only what SW-0.1 computes — the session's lowest low after the confirmation
+  const swW = F => F.d0 > 0 ? { low: 'лоу', high: 'хай', ext: 'самый низкий лоу', extGen: 'самого низкого лоу' } : { low: 'хай', high: 'лой', ext: 'самый высокий хай', extGen: 'самого высокого хая' };
   const swOn = ctx => st.L.sweep && st.mode === 'bounds' && ctx.F && ctx.F.N && !ctx.F.brk;
   function drawSweeps(c, ctx) {
     if (!swOn(ctx)) { V.sw = null; return; }
@@ -189,10 +192,10 @@
     if (h.k === 'swzone') {
       const z = M.zones[h.i];
       if (!z) return '';
-      return '<div class="ih" style="color:' + SWC + '">' + z.label + ' · съёмы ' + W.low + ' · ' + pct(100 * z.n / M.N) + '</div>' +
+      return '<div class="ih" style="color:' + SWC + '">' + z.label + ' · съёмы ' + W.extGen + ' · ' + pct(100 * z.n / M.N) + '</div>' +
         '<div class="is">' + clk(z.t0) + '–' + clk(z.t1) + ' · ' + band(z.k0, z.k1) + ' SD</div>' +
-        '<div class="is">У ' + z.n + ' из ' + M.N + ' сессий семьи здесь кончался съём ' + W.low + ', после которого был новый ' + W.high + ' сессии.</div>' +
-        '<div class="is">Обычно дальше снятого ' + W.low + ' на ' + sd(z.depth).replace('+', '') + ' SD (медиана).</div>' +
+        '<div class="is">У ' + z.n + ' из ' + M.N + ' сессий семьи здесь кончался съём ' + W.extGen + ' после подтверждения, после которого был новый ' + W.high + ' сессии.</div>' +
+        '<div class="is">Медиана глубины по зафиксированным съёмам: ' + sd(z.depth).replace('+', '') + ' SD.</div>' +
         '<div class="ifoot">История семьи, не прогноз. Локальный слой 23.5, кандидат.</div>';
     }
     const m = F.M[h.mi], q = M.stars.find(s => s.mi === h.mi && s.t === h.t);
@@ -209,11 +212,13 @@
     if (!M) return '';
     const W = swW(F), row = (t, n) => '<div class="r"><span class="t"><span>' + t + '</span></span><b>' + pct(100 * n / M.N) + '</b></div>';
     const cut = sliceOf(ctx);
-    return '<div class="p24-sweeps"><div class="p21-h second"><span style="color:' + SWC + '">Съёмы ' + W.low + ' · локальный слой' + candTag() + '</span></div>' +
-      '<div class="p21-note">' + W.low + ' сессии, который держался, сняли хотя бы на тик — доля всей семьи</div>' +
+    return '<div class="p24-sweeps"><div class="p21-h second"><span style="color:' + SWC + '">Съёмы ' + W.extGen + ' (SW-0.1) · локальный слой' + candTag() + '</span></div>' +
+      '<div class="p21-note">' + W.ext + ' после подтверждения, который держался одну M5, сняли хотя бы на тик — доля всей семьи. Свинги выше него слой не видит.</div>' +
       row('сняли и потом новый ' + W.high + ' сессии', M.cats.CONT) + row('сняли, нового ' + (W.high === 'хай' ? 'хая' : 'лоя') + ' не было', M.cats.NOCONT) +
-      row(W.low + ' не снимали', M.cats.NONE) + row('неизвестно · нет свечи M5', M.cats.UNKNOWN) +
-      M.zones.map(z => '<div class="r" style="opacity:' + (z.t1 <= cut ? .55 : 1) + '"><span class="t"><span>' + clk(z.t0) + '–' + clk(z.t1) + ' <i style="color:' + SWC + '">' + z.label + '</i><br><span class="p21-sub">' + band(z.k0, z.k1) + ' SD · обычно дальше ' + W.low + ' на ' + sd(z.depth).replace('+', '') + ' SD</span></span></span><b>' + pct(100 * z.n / M.N) + '</b></div>').join('') +
+      row(W.ext + ' после подтверждения не снимали', M.cats.NONE) +
+      (M.cats.NO_PERIOD ? row('нет периода: после подтверждения не было M5', M.cats.NO_PERIOD) : '') +
+      row('неизвестно' + (M.cats.UNKNOWN ? '<br><span class="p21-sub">пропуск M5 — ' + M.unk.missing + ', порядок внутри одной M5 — ' + M.unk.order + '</span>' : ''), M.cats.UNKNOWN) +
+      M.zones.map(z => '<div class="r" style="opacity:' + (z.t1 <= cut ? .55 : 1) + '"><span class="t"><span>' + clk(z.t0) + '–' + clk(z.t1) + ' <i style="color:' + SWC + '">' + z.label + '</i><br><span class="p21-sub">' + band(z.k0, z.k1) + ' SD · медиана глубины по съёмам ' + sd(z.depth).replace('+', '') + ' SD</span></span></span><b>' + pct(100 * z.n / M.N) + '</b></div>').join('') +
       (M.zones.length ? '' : '<div class="p21-note">сгущений съёмов нет по правилу зон</div>') + '</div>';
   }
   // for the checks (tests/sweeps235_page.mjs, the browser): the model of the family on screen

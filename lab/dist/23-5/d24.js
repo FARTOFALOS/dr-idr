@@ -139,7 +139,7 @@
     ['pts', 'Точки: одна сессия — одно событие', '#EBA06C'], ['zones', 'Созвездия: зоны R / X (карта зон)', '#72A9EC'],
     ['proj', 'Гистограммы цены справа', '#EBA06C'], ['strip', 'Лента времени снизу', '#72A9EC'], ['std', 'STD', C.stdOn],
     ['prev', 'DR и IDR прошлых сессий', C.dr], ['vib', 'VI (volume imbalance)', C.vib], ['det', 'Шесть окон семьи (снизу)', C.text2],
-    ['sweep', 'Съёмы лоу · локальный слой (кандидат)', '#B89CFF']   // 23.5 only, off by default (operator 2026-10-26; sweeps235.js)
+    ['sweep', 'Съёмы самого низкого лоу (SW-0.1) · кандидат', '#B89CFF']   // 23.5 only, off by default (operator 2026-10-26; sweeps235.js)
   ];
 
   // ---------- small helpers ----------
@@ -2738,7 +2738,7 @@
     const own = !SC11 ? null : id.startsWith('FF:') ? SC11.facts[id] : SC11.forms[id];
     // FF:PHASE-RULE exists only in the candidate edition (08.10); the candidate words of the accepted «Сейчас» forms are
     // never reached from here (tests/integration_faults.mjs), only by reviewLbl for the trial «nowmarks»
-    const candidateId=id.startsWith('EST:P-')||id.startsWith('EST:C-')||id.startsWith('EST:PB-')||id.startsWith('EST:TS-')||id==='EST:K-ARRIVE'||['FF:K-TARGET','FF:PRE-STATE','FF:FEW-SESSIONS','FF:PHASE-RULE','FF:CANDIDATE-STATUS','FF:TODAY-Z-PASSED','FF:TODAY-VISIT','FF:PB-TODAY','FF:PB-EPISODE'].includes(id);
+    const candidateId=id.startsWith('EST:P-')||id.startsWith('EST:C-')||id.startsWith('EST:PB-')||id.startsWith('EST:TS-')||id.startsWith('FF:SEM235-')||id==='EST:K-ARRIVE'||['FF:K-TARGET','FF:PRE-STATE','FF:FEW-SESSIONS','FF:PHASE-RULE','FF:CANDIDATE-STATUS','FF:TODAY-Z-PASSED','FF:TODAY-VISIT','FF:PB-TODAY','FF:PB-EPISODE'].includes(id);
     const extra = candidateId && REVIEW && (id.startsWith('FF:') ? REVIEW.facts[id] : REVIEW.forms[id]);
     const box = own && own.labels[key] ? own : extra || own;
     const set = box && box.labels[key], t = set && (view && set[view] != null ? set[view] : set.ANY);
@@ -4199,8 +4199,10 @@
     c.font = '700 11px ' + FONT; c.textBaseline = 'middle';
     if (xF - 60 > B.x) {
       c.font = '700 10px ' + FONT;
-      c.fillStyle = cfg.X; c.fillText('X ' + F.names.X.toLowerCase(), Math.max(B.x + 6, xF - 110), cy + dir.X * 9);
-      c.fillStyle = cfg.R; c.fillText('R ' + F.names.R.toLowerCase(), Math.max(B.x + 6, xF - 110), cy + dir.R * 9);
+      // 23.5 (SEM-1.0 §6): the halves are named by the object, «итоговый R / X»; «откат / продолжение» stay in the inspector
+      const half = e => REVIEW ? lbl('FF:SEM235-STAR', 'short', { ev: e }) : e + ' ' + F.names[e].toLowerCase();
+      c.fillStyle = cfg.X; c.fillText(half('X'), Math.max(B.x + 6, xF - 110), cy + dir.X * 9);
+      c.fillStyle = cfg.R; c.fillText(half('R'), Math.max(B.x + 6, xF - 110), cy + dir.R * 9);
     }
     V.stripUnk = null;
     const uX = F.ev.X.unknown + F.ev.X.none, uR = F.ev.R.unknown + F.ev.R.none;
@@ -4334,7 +4336,7 @@
     const F = ctx.F;
     if (st.mode === 'bounds') {
       const D = F.ev[st.ev];
-      return { bars: [...D.P].map(([k, n]) => ({ k, n })), unk: D.unknown, none: D.none, col: cfg[st.ev], head: st.ev + ' · ' + F.names[st.ev].toLowerCase() };
+      return { bars: [...D.P].map(([k, n]) => ({ k, n })), unk: D.unknown, none: D.none, col: cfg[st.ev], head: REVIEW ? semIdent(F, st.ev) : st.ev + ' · ' + F.names[st.ev].toLowerCase() };
     }
     const cd = colFor(ctx);
     if (!cd) return null;
@@ -4569,16 +4571,28 @@
     }
     if (st.area && V.areaHit) for (const a of V.areaHit) if (a.part !== 'frame' && x >= a.box[0] && x <= a.box[0] + a.box[2] && y >= a.box[1] && y <= a.box[1] + a.box[3]) return { k: 'area', part: a.part };
     const inBox = a => x >= a.box[0] && x <= a.box[0] + a.box[2] && y >= a.box[1] && y <= a.box[1] + a.box[3];
+    // a star of R or of X: the nearest within r px. Every session of the point, of R and of X, is in its list
+    // ([event, session]) so each witness can be opened (SEM-1.0 §9, 27.10); a point holding the pinned session answers
+    // with it, so the tooltip follows the click through the list
+    const starHit = r => {
+      if (st.mode !== 'bounds' || !st.L.pts) return null;
+      let best = null, bd = r;
+      for (const star of V.stars || []) { const d = Math.hypot(star.x - x, star.y - y); if (d < bd) { bd = d; best = star.q; } }
+      if (!best) return null;
+      const near = q => Math.hypot(V.X(q.t + 2.5) - V.X(best.t + 2.5), V.Y(q.p) - V.Y(best.p)) < 2.5;
+      const same = ['R', 'X'].flatMap(e => F.ev[e].pts.filter(q => pointZone(F, q) != null && near(q)).map(q => [e, q.i]));
+      const p = st.pin, cur = p && p.k === 'pt' && same.find(([e, i]) => e === p.ev && i === p.i);
+      return { k: 'pt', ev: cur ? cur[0] : best.ev, i: cur ? cur[1] : best.i, q: best, same };
+    };
+    // a star right under the pointer is its own session even inside a zone's label (otherwise the witness under the
+    // label could not be opened); elsewhere the label keeps its zone
+    const close = starHit(3);
+    if (close) return close;
     const zl = (V.zoneHit || []).find(inBox);
     if (zl) return { k: 'zone', ev: zl.ev, i: zl.i };
     if (st.mode === 'bounds' && st.L.pts) {
-      // a star of R or of X: the nearest within 5 px
-      let best = null, bd = 5;
-      for (const star of V.stars || []) { const d = Math.hypot(star.x - x, star.y - y); if (d < bd) { bd = d; best = star.q; } }
-      if (best) {
-        const all = F.ev[best.ev].pts.filter(q => pointZone(F,q) != null && Math.hypot(V.X(q.t + 2.5) - V.X(best.t + 2.5), V.Y(q.p) - V.Y(best.p)) < 2.5);
-        return { k: 'pt', ev: best.ev, i: best.i, q: best, same: all.map(q => q.i) };
-      }
+      const h = starHit(5);
+      if (h) return h;
     }
     if (st.mode === 'path') {
       const t = V.T(x), j = F.grid.findIndex(T => t >= T - 5 && t < T);
@@ -4619,12 +4633,18 @@
     if (h.k === 'arrive' || h.k === 'pre') return candidateTip(h, ctx);
     if (h.k === 'pt' && F) {
       const m = F.M[h.i], ev = h.ev || st.ev, e = m[ev], other = ev === 'R' ? 'X' : 'R', o = m[other], M_ = 'FF:MEMBER';
-      const lines = ['<b>' + lbl(M_, 'head', { date: memberLine(F, m) }) + '</b>' + (h.same && h.same.length > 1 ? ' <span class="k">' + lbl(M_, 'same', { n: h.same.length - 1 }) + '</span>' : '')];
-      lines.push('<span style="color:' + cfg[ev] + '">' + F.names[ev] + ' ' + ev + '</span> ' + sd(e.v / m.w) + ' SD · ' + px(F.u2p(e.v / m.w)) + ' · ' + clk(e.t) + '–' + clk(e.t + 5) + (e.ties.length > 1 ? ' <span class="k">' + lbl(M_, 'ties', { n: e.ties.length - 1 }) + '</span>' : ''));
-      lines.push('<span style="color:' + cfg[other] + '">' + F.names[other] + ' ' + other + '</span> ' + (o.s === 'known' ? sd(o.v / m.w) + ' SD · ' + px(F.u2p(o.v / m.w)) + ' · ' + clk(o.t) + '–' + clk(o.t + 5) : lbl(M_, 'unknown')));
+      // 23.5 (SEM-1.0 §5, §9): the object is the session's final event; its time is the first M5 at the final price, its
+      // finality is known from the whole horizon; every session of a point is reachable (a click opens the next)
+      const S_ = 'FF:SEM235-STAR', idx = h.same ? h.same.findIndex(([e_, i_]) => e_ === ev && i_ === h.i) : -1;
+      const stack = h.same && h.same.length > 1 ? ' <span class="k sem-stack">' + (REVIEW ? lbl(S_, 'stack', { k: idx + 1, n: h.same.length }) : lbl(M_, 'same', { n: h.same.length - 1 })) + '</span>' : '';
+      const when = x => REVIEW ? lbl(S_, 'first', { t: clk(x.t) }) : clk(x.t) + '–' + clk(x.t + 5);
+      const name = x => REVIEW ? semCap(semIdent(F, x)) : F.names[x] + ' ' + x;
+      const lines = ['<b>' + lbl(M_, 'head', { date: memberLine(F, m) }) + '</b>' + stack];
+      lines.push('<span class="sem-ident" style="color:' + cfg[ev] + '">' + name(ev) + '</span> ' + sd(e.v / m.w) + ' SD · ' + px(F.u2p(e.v / m.w)) + ' · <span class="sem-first">' + when(e) + '</span>' + (e.ties.length > 1 ? ' <span class="k">' + lbl(M_, 'ties', { n: e.ties.length - 1 }) + '</span>' : ''));
+      lines.push('<span style="color:' + cfg[other] + '">' + name(other) + '</span> ' + (o.s === 'known' ? sd(o.v / m.w) + ' SD · ' + px(F.u2p(o.v / m.w)) + ' · ' + when(o) : lbl(M_, 'unknown')));
       lines.push('<span class="k">' + orderText(F, m) + '</span>');
       if (!F.brk) lines.push(m.outcome === 'broken' ? lbl(M_, 'dr_broken', { t: m.brkKnown ? clk(m.brk) : lbl(M_, 'dr_broken_unknown_t') }) : m.outcome === 'held' ? lbl(M_, 'dr_held', { end: clk(F.end) }) : lbl(M_, 'dr_unknown'));
-      lines.push('<span class="k">' + lbl(M_, 'foot', { act: lbl('FF:PASSPORT-VIEW', 'act', null, VW(F)), t: clk(m.act), from: F.from, end: clk(F.end) }) + '</span>');
+      lines.push('<span class="k sem-final">' + (REVIEW ? lbl('FF:PASSPORT-VIEW', 'act', null, VW(F)) + ' ' + clk(m.act) + ' · ' + lbl(S_, 'final', { from: F.from, end: clk(F.end) }) : lbl(M_, 'foot', { act: lbl('FF:PASSPORT-VIEW', 'act', null, VW(F)), t: clk(m.act), from: F.from, end: clk(F.end) })) + '</span>');
       return lines.join('<br>');
     }
     if (h.k === 'pcell' && F) {
@@ -4640,7 +4660,7 @@
         (pk ? '<div class="il" style="color:' + (REVIEW ? cfg[ev] : lk.past ? '#F23645' : cfg[ev]) + '">' + lbl(pk.estimand, lk.past ? 'band_past' : 'band_ahead', { ev, window: clk(F.f + 15 * lk.b) + '–' + clk(F.f + 15 * lk.b + 15), pct: ppTxt(pk) }) + '</div>' : '') +
         (() => { const Rch = reachOf(F, ctx), gn = e => F.ev[e].pts.filter(q => q.k >= h.k0 && q.k < h.k1 && q.t + 5 <= sl).length, gX = gn('X'), gR = gn('R');
           const off = e => !Rch.okK(e, h.k0), E = 'EST:B-CLOCK-' + ev, ttl = ' title="' + esc(lbl(E, 'title')) + '"';
-          return (off(ev) ? '<div class="il" style="color:' + (REVIEW ? '#A8B5CB' : '#F23645') + '">' + lbl('FF:TODAY-Z', 'band_dead', { ev, why: lbl('FF:TODAY-Z', 'why_' + ev) }) + '</div>' : '') +
+          return (off(ev) ? '<div class="il" style="color:' + (REVIEW ? '#A8B5CB' : '#F23645') + '">' + lbl(REVIEW ? 'FF:SEM235-TODAY-Z' : 'FF:TODAY-Z', 'band_dead', { ev, why: lbl('FF:TODAY-Z', 'why_' + ev) }) + '</div>' : '') +
             (sl >= F.end ? '' : '<div class="ir"' + ttl + '>' + lbl(E, 'later', { t: clk(sl) }) + '<b><span style="color:' + cfg.R + '">R ' + ppTxt(clockPass(F, 'R', rg, 'LATER', sl, nR - gR)) + '</span> · <span style="color:' + cfg.X + '">X ' + ppTxt(clockPass(F, 'X', rg, 'LATER', sl, nX - gX)) + '</span></b></div>' +
             '<div class="ir dim"' + ttl + '>' + lbl(E, 'earlier', { t: clk(sl) }) + '<b>R ' + ppTxt(clockPass(F, 'R', rg, 'EARLIER', sl, gR)) + ' · X ' + ppTxt(clockPass(F, 'X', rg, 'EARLIER', sl, gX)) + '</b></div>'); })() +
         (REVIEW ? '<div class="p24-clock-note" style="color:' + cfg.projDoneC + '">' + lbl('FF:TODAY-VISIT', 'clock', { time: clk(sl) }) + '</div>' : '') +
@@ -4802,8 +4822,9 @@
     const paint = zonePaint(F, ctx, z.event_id, z, s);
     const words = v.state === 'PENDING' && ['FUTURE', 'OPEN'].includes(paint.state) ? lbl('FF:TODAY-VISIT', paint.state) : visitWords(v);
     // 2026-10-26: the row keeps both of today's facts, the status of the final extreme (possible / holds / impossible)
-    // and the visit of the zone's own cells in its window; they are different questions (meaning/14, spec 16 §2)
-    return zst(s) + ' · <span class="p24-visit" data-visit="' + v.state + '" style="color:' + (v.state === 'VISITED' ? cfg.visitC : v.state === 'MISSED' ? cfg.visitMissC : '#C0CBDC') + '">' + words + '</span>';
+    // and the visit of the zone's own cells in its window; they are different questions (meaning/14, spec 16 §2).
+    // 2026-10-27 (SEM-1.0 §12): the status speaks of today's final event, not of the zone acting on price
+    return '<span class="p24-status" data-status="' + s + '">' + zst235(s, z.event_id) + '</span> · <span class="p24-visit" data-visit="' + v.state + '" style="color:' + (v.state === 'VISITED' ? cfg.visitC : v.state === 'MISSED' ? cfg.visitMissC : '#C0CBDC') + '">' + words + '</span>';
   }
   // Three different questions stay distinct: immutable R/X mass; its historical clock; today's actual visit.
   // A zone uses its exact cells and window. A column band has no zone-window: its horizon is (activation, block end].
@@ -4911,7 +4932,9 @@
   // the zone's time window against the slice, in words (the inspector, not the chart)
   function winLine(F, ctx, ev, look, w0, w1, clock) {
     if (!ctx) return '';
-    const sl = sliceOf(ctx), spent = stateCol(cfg[ev], 'spent'), w = clk(w0) + '–' + clk(w1), Z = (k, v) => lbl('FF:TODAY-Z', k, Object.assign({ window: w }, v));
+    const sl = sliceOf(ctx), spent = stateCol(cfg[ev], 'spent'), w = clk(w0) + '–' + clk(w1);
+    // 23.5 (SEM-1.0 §12): «пока в зоне» / «итоговый … уже исключён» instead of the zone «держится» / «невозможна»
+    const Z = (k, v) => REVIEW && (k === 'win_holds' || k === 'win_dead') ? lbl('FF:SEM235-TODAY-Z', k, Object.assign({ window: w, ev }, v)) : lbl('FF:TODAY-Z', k, Object.assign({ window: w }, v));
     // F3: the history clock of a zone still possible today (its own line; never «невозможна»)
     const empty = look === 'POSSIBLE' && clock && clock !== 'FUTURE_PRESENT' ? '<div class="il" style="color:' + mixHex(cfg[ev], cfg.doneC, 0.5) + '">' + lbl('FF:HISTORY-CLOCK', 'empty') + '</div>' : '';
     if (look === 'POSSIBLE' && sl >= w0 && sl < w1) return '<div class="il" style="color:' + cfg[ev] + '">' + Z('win_open', { left: w1 - sl }) + '</div>' + empty;
@@ -4936,10 +4959,10 @@
     const q0 = F.u2p(z.price_low / 10), q1 = F.u2p(z.price_high / 10);
     const lkz = ctx ? peakAhead(F, ctx, F.ev[h.ev].pts.filter(q => F.zcell[h.ev].get(q.k + '|' + q.b) === h.i), h.ev) : null;
     const pk = lkz && !lkz.past && s !== 'IMPOSSIBLE' ? peakPass(F, h.ev, { zone_id: z.zone_id }, lkz.b, false, sliceOf(ctx), lkz.n) : null;
-    return '<div class="ih"><span style="color:' + cfg[h.ev] + '">' + z.label + '</span> · ' + F.names[h.ev].toLowerCase() + ' · ' + clk(z.time_start) + '–' + clk(z.time_end) + '<span class="zs zs-' + s + '">' + zstOf(F, ctx, z, s) + '</span></div>' +
+    return '<div class="ih"><span style="color:' + cfg[h.ev] + '">' + z.label + '</span> · ' + semIdent(F, h.ev) + ' · ' + clk(z.time_start) + '–' + clk(z.time_end) + '<span class="zs zs-' + s + '">' + zstOf(F, ctx, z, s) + '</span></div>' +
       '<div class="is">' + band(z.price_low, z.price_high) + ' SD · ' + px(Math.min(q0, q1)) + '–' + px(Math.max(q0, q1)) + '</div>' +
       '<div class="ibig" style="color:#F0F5FF">' + ppTxt(p) + '<span>' + lbl('EST:B-ZONE-' + h.ev, 'share') + '</span></div>' +
-      (REVIEW ? '<div class="p24-visit-note"><span>' + lbl('FF:TODAY-VISIT', 'final', { ev: h.ev, status: zst(s) }) + '</span></div>' : '') +
+      (REVIEW ? '<div class="p24-visit-note"><span>' + lbl('FF:TODAY-VISIT', 'final', { ev: h.ev, status: zst235(s, h.ev) }) + '</span></div>' : '') +
       winLine(F, ctx, h.ev, s, F.f + 15 * b0, F.f + 15 * b1, ctx ? zoneClock(F, ctx, h.ev)[h.i] : null) +
       (pk ? '<div class="il" style="color:' + cfg[h.ev] + '">' + lbl(pk.estimand, 'zone_ahead', { window: clk(F.f + 15 * lkz.b) + '–' + clk(F.f + 15 * lkz.b + 15), pct: ppTxt(pk) }) + '</div>' : '') +
       '<div class="iq">' + lbl('EST:B-RX-WINDOW-' + h.ev, 'zone_question', { window: clk(tw[0]) + '–' + clk(tw[1]) }) + '</div>' + twoBars(F, pX, pR, h.ev, { k0: null, k1: null, b0, b1 }) +
@@ -4972,7 +4995,7 @@
     const ab = dom('areab');
     if (ab) { ab.textContent = '▭ Область · ' + st.ev; ab.title = 'Выбрать область ' + st.ev + ' мышью: цена или цена × время; R/X меняется вместе с текущим фокусом'; }
     // R and X are on the chart together (operator 2026-10-01): the toolbar names them, there is no switch
-    dom('ev').innerHTML = ['R', 'X'].map(e => '<span class="evc' + (st.mode === 'path' ? ' off' : '') + '" title="' + (F ? esc(F.what[e]) : '') + '"><i style="background:' + cfg[e] + '"></i>' + e + '<span> ' + nm[e].toLowerCase() + '</span></span>').join('');
+    dom('ev').innerHTML = ['R', 'X'].map(e => '<span class="evc' + (st.mode === 'path' ? ' off' : '') + '" title="' + (F ? esc(F.what[e]) : '') + '"><i style="background:' + cfg[e] + '"></i>' + e + '<span> ' + (REVIEW ? lbl('FF:SEM235-STAR', 'toolbar', { name: nm[e].toLowerCase() }) : nm[e].toLowerCase()) + '</span></span>').join('');
     dom('areab').classList.toggle('on', st.tool);
     continuationToolbar(ctx);
     pbToolbar(F);
@@ -6414,7 +6437,8 @@
   // The data are the family on screen (the same F, N, own IDR scale, M5 paths the server publishes and the page checks);
   // the page computes, lab/sweeps235_ref.py recomputes for the checks. A session with a missing M5 after its
   // activation is unknown, as for R / X; so is one with an M5 that makes both a new low and a new high (no known order, no M1, operator
-  // 21.10).
+  // 21.10); the two reasons are counted apart. A session without any M5 after its activation has no period (27.10, SEM-1.0 §24).
+  // Whether an outcome already established before a later missing M5 should survive it is the operator's open decision.
   const SWC = '#B89CFF', SW = { key: null, model: null };
   function swSession(F, m) {
     const bars = [];
@@ -6422,10 +6446,11 @@
       const T = F.grid[j];
       if (T <= m.act) continue;
       const q = m.path[j];
-      if (!q) return { status: 'UNKNOWN', events: [] };
+      if (!q) return { status: 'UNKNOWN', reason: 'missing', events: [] };
       bars.push({ T, lo: q[0], hi: q[1] });
     }
-    if (!bars.length) return { status: 'NONE', events: [] };
+    // 27.10 (SEM-1.0 §24): no M5 after the confirmation — no period to look at, never «not swept»
+    if (!bars.length) return { status: 'NO_PERIOD', events: [] };
     let HS = -Infinity, LS = Infinity, held = null, pend = null, prevNewLow = null, ambiguous = false;
     const events = [];
     for (let i = 0; i < bars.length; i++) {
@@ -6447,7 +6472,7 @@
       if (newHigh) HS = b.hi;
     }
     if (pend) events.push({ ...pend, cont: null });
-    if (ambiguous) return { status: 'UNKNOWN', events: [] };   // an M5 whose order decides the result, as a missing M5
+    if (ambiguous) return { status: 'UNKNOWN', reason: 'order', events: [] };   // an M5 whose order decides the result
     return { status: 'KNOWN', events };
   }
   function swRegions(byCase, bLo, bHi) {
@@ -6513,10 +6538,10 @@
     const key = F && F.r && F.r.snapshot_id + '|' + F.view + '|' + F.N;
     if (!key) return null;
     if (SW.key === key) return SW.model;
-    const cats = { CONT: 0, NOCONT: 0, NONE: 0, UNKNOWN: 0 }, stars = [], byCase = new Map(), w0 = F.r.key && F.r.key.window;
+    const cats = { CONT: 0, NOCONT: 0, NONE: 0, UNKNOWN: 0, NO_PERIOD: 0 }, unk = { missing: 0, order: 0 }, stars = [], byCase = new Map(), w0 = F.r.key && F.r.key.window;
     F.M.forEach((m, mi) => {
       const s = swSession(F, m);
-      if (s.status !== 'KNOWN') { cats[s.status]++; return; }
+      if (s.status !== 'KNOWN') { cats[s.status]++; if (s.status === 'UNKNOWN') unk[s.reason]++; return; }
       const cont = s.events.filter(e => e.cont != null);
       cats[cont.length ? 'CONT' : s.events.length ? 'NOCONT' : 'NONE']++;
       for (const e of cont) {
@@ -6539,11 +6564,12 @@
     zones.sort((a, b) => a.t0 - b.t0 || b.n - a.n);
     zones.forEach((z, i) => { z.label = 'С' + (i + 1); });
     const used = new Set(zones.flatMap(z => z.members));
-    SW.key = key; SW.model = { cats, stars, zones, need, inZones: used.size, N: F.N };
+    SW.key = key; SW.model = { cats, unk, stars, zones, need, inZones: used.size, N: F.N };
     return SW.model;
   }
   // the words follow the side: for a short the stop is above the session's high and the continuation is a new low
-  const swW = F => F.d0 > 0 ? { low: 'лоу', high: 'хай' } : { low: 'хай', high: 'лой' };
+  // SEM-1.0 §23 (27.10): the words name only what SW-0.1 computes — the session's lowest low after the confirmation
+  const swW = F => F.d0 > 0 ? { low: 'лоу', high: 'хай', ext: 'самый низкий лоу', extGen: 'самого низкого лоу' } : { low: 'хай', high: 'лой', ext: 'самый высокий хай', extGen: 'самого высокого хая' };
   const swOn = ctx => st.L.sweep && st.mode === 'bounds' && ctx.F && ctx.F.N && !ctx.F.brk;
   function drawSweeps(c, ctx) {
     if (!swOn(ctx)) { V.sw = null; return; }
@@ -6591,10 +6617,10 @@
     if (h.k === 'swzone') {
       const z = M.zones[h.i];
       if (!z) return '';
-      return '<div class="ih" style="color:' + SWC + '">' + z.label + ' · съёмы ' + W.low + ' · ' + pct(100 * z.n / M.N) + '</div>' +
+      return '<div class="ih" style="color:' + SWC + '">' + z.label + ' · съёмы ' + W.extGen + ' · ' + pct(100 * z.n / M.N) + '</div>' +
         '<div class="is">' + clk(z.t0) + '–' + clk(z.t1) + ' · ' + band(z.k0, z.k1) + ' SD</div>' +
-        '<div class="is">У ' + z.n + ' из ' + M.N + ' сессий семьи здесь кончался съём ' + W.low + ', после которого был новый ' + W.high + ' сессии.</div>' +
-        '<div class="is">Обычно дальше снятого ' + W.low + ' на ' + sd(z.depth).replace('+', '') + ' SD (медиана).</div>' +
+        '<div class="is">У ' + z.n + ' из ' + M.N + ' сессий семьи здесь кончался съём ' + W.extGen + ' после подтверждения, после которого был новый ' + W.high + ' сессии.</div>' +
+        '<div class="is">Медиана глубины по зафиксированным съёмам: ' + sd(z.depth).replace('+', '') + ' SD.</div>' +
         '<div class="ifoot">История семьи, не прогноз. Локальный слой 23.5, кандидат.</div>';
     }
     const m = F.M[h.mi], q = M.stars.find(s => s.mi === h.mi && s.t === h.t);
@@ -6611,15 +6637,105 @@
     if (!M) return '';
     const W = swW(F), row = (t, n) => '<div class="r"><span class="t"><span>' + t + '</span></span><b>' + pct(100 * n / M.N) + '</b></div>';
     const cut = sliceOf(ctx);
-    return '<div class="p24-sweeps"><div class="p21-h second"><span style="color:' + SWC + '">Съёмы ' + W.low + ' · локальный слой' + candTag() + '</span></div>' +
-      '<div class="p21-note">' + W.low + ' сессии, который держался, сняли хотя бы на тик — доля всей семьи</div>' +
+    return '<div class="p24-sweeps"><div class="p21-h second"><span style="color:' + SWC + '">Съёмы ' + W.extGen + ' (SW-0.1) · локальный слой' + candTag() + '</span></div>' +
+      '<div class="p21-note">' + W.ext + ' после подтверждения, который держался одну M5, сняли хотя бы на тик — доля всей семьи. Свинги выше него слой не видит.</div>' +
       row('сняли и потом новый ' + W.high + ' сессии', M.cats.CONT) + row('сняли, нового ' + (W.high === 'хай' ? 'хая' : 'лоя') + ' не было', M.cats.NOCONT) +
-      row(W.low + ' не снимали', M.cats.NONE) + row('неизвестно · нет свечи M5', M.cats.UNKNOWN) +
-      M.zones.map(z => '<div class="r" style="opacity:' + (z.t1 <= cut ? .55 : 1) + '"><span class="t"><span>' + clk(z.t0) + '–' + clk(z.t1) + ' <i style="color:' + SWC + '">' + z.label + '</i><br><span class="p21-sub">' + band(z.k0, z.k1) + ' SD · обычно дальше ' + W.low + ' на ' + sd(z.depth).replace('+', '') + ' SD</span></span></span><b>' + pct(100 * z.n / M.N) + '</b></div>').join('') +
+      row(W.ext + ' после подтверждения не снимали', M.cats.NONE) +
+      (M.cats.NO_PERIOD ? row('нет периода: после подтверждения не было M5', M.cats.NO_PERIOD) : '') +
+      row('неизвестно' + (M.cats.UNKNOWN ? '<br><span class="p21-sub">пропуск M5 — ' + M.unk.missing + ', порядок внутри одной M5 — ' + M.unk.order + '</span>' : ''), M.cats.UNKNOWN) +
+      M.zones.map(z => '<div class="r" style="opacity:' + (z.t1 <= cut ? .55 : 1) + '"><span class="t"><span>' + clk(z.t0) + '–' + clk(z.t1) + ' <i style="color:' + SWC + '">' + z.label + '</i><br><span class="p21-sub">' + band(z.k0, z.k1) + ' SD · медиана глубины по съёмам ' + sd(z.depth).replace('+', '') + ' SD</span></span></span><b>' + pct(100 * z.n / M.N) + '</b></div>').join('') +
       (M.zones.length ? '' : '<div class="p21-note">сгущений съёмов нет по правилу зон</div>') + '</div>';
   }
   // for the checks (tests/sweeps235_page.mjs, the browser): the model of the family on screen
   window.__sw235 = () => { const c = cur(); return c.F ? swModel(c.F) : null; };
+
+  // ================= 23.5 · DR-LAB-23.5-SEM-1.0 (operator 2026-10-27, docs/DR-LAB-23-5-SEM-1.0.md) =================
+  // What a zone's facts of today rest on, so the computed area (the zone-map-3 cell mask) can be checked, not only its
+  // frame or its haze: the exact cells per 15-minute window (adjacent cells joined into runs, holes kept), the cell a visit
+  // touched, and what decided today's status — the cell of today's extreme (HOLDS), the set of cells still admissible
+  // (POSSIBLE), or why none is left (IMPOSSIBLE: price, time, the block's end — a property of the set, not of one cell).
+  // The same rules as zoneStatus and visitState; the words are FF:SEM235-* of the candidate edition. Shown in the zone's
+  // details window only, never over the candles (operator 2026-10-06).
+  function semRuns(cells) {
+    const by = new Map();
+    for (const [k, b] of cells) { if (!by.has(b)) by.set(b, []); by.get(b).push(k); }
+    return [...by].sort((a, c) => a[0] - c[0]).map(([b, ks]) => {
+      ks.sort((x, y) => x - y);
+      const runs = [];
+      for (const k of ks) { const r = runs[runs.length - 1]; if (r && r[1] === k) r[1] = k + 1; else runs.push([k, k + 1]); }
+      return { b, runs };
+    });
+  }
+  const semWin = (F, b) => clk(F.f + 15 * b) + '–' + clk(F.f + 15 * b + 15);
+  const semCellsText = (F, cells) => semRuns(cells).map(w => semWin(F, w.b) + ': ' + w.runs.map(r => band(r[0], r[1])).join('; ')).join(' · ');
+  const semCell = (F, k, b) => band(k, k + 1) + ' SD × ' + semWin(F, b);
+  // the identity of a final event: «итоговый R (откат)»; the trader's word stays its gloss (SEM-1.0 §6)
+  const semIdent = (F, ev) => REVIEW ? lbl('FF:SEM235-STAR', 'ident', { ev, name: F.names[ev].toLowerCase() }) : F.names[ev].toLowerCase();
+  const semCap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const zst235 = (s, ev) => s === 'WITHHELD' ? '—' : REVIEW ? lbl('FF:SEM235-TODAY-Z', s, { ev }) : zst(s);
+  // today's extreme and the cells of the zone sorted by what still admits today's final event there (zoneStatus's rules)
+  function semToday(F, ctx, ev, z) {
+    const i = F.zones[ev].zones.indexOf(z), s = zoneStatus(F, ctx, ev)[i];
+    const sl = sliceOf(ctx), rows = todayRows(F, ctx), w = F.w0t, last = F.end - 5;
+    let q = null, v10 = null;
+    if (rows.length) {
+      let j = 0;
+      for (let n = 1; n < rows.length; n++) if (ev === 'R' ? rows[n].lo < rows[j].lo : rows[n].hi > rows[j].hi) j = n;
+      const v = ev === 'R' ? rows[j].lo : rows[j].hi;
+      q = [fdiv(10 * v, w), Math.floor((rows[j].T - 5 - F.f) / 15)]; v10 = 10 * v;
+    }
+    const open = b => F.f + 15 * b + 10 >= sl && F.f + 15 * b <= last;
+    const further = k => q == null || (ev === 'R' ? k * w < v10 : (k + 1) * w > v10);
+    const ok = [], price = [], time = [];
+    for (const [k, b] of z.cell_mask) (further(k) ? (open(b) ? ok : time) : price).push([k, b]);
+    return { s, q, ok, price, time, over: sl > last, total: z.cell_mask.length };
+  }
+  function semWhy(F, ctx, ev, z) {
+    const T = 'FF:SEM235-TODAY-Z', d = semToday(F, ctx, ev, z);
+    if (d.s === 'HOLDS' && d.q) return lbl(T, 'why_holds', { ev, cell: semCell(F, d.q[0], d.q[1]) });
+    if (d.s === 'POSSIBLE') return lbl(T, 'why_possible', { n: d.ok.length, total: d.total, cells: semCellsText(F, d.ok) });
+    if (d.s === 'IMPOSSIBLE') {
+      const r = [];
+      if (d.over) r.push(lbl(T, 'reason_block'));
+      else {
+        if (d.price.length) r.push(lbl(T, 'reason_price_' + ev, { n: d.price.length }));
+        if (d.time.length) r.push(lbl(T, 'reason_time', { n: d.time.length }));
+      }
+      return lbl(T, 'why_impossible', { reasons: r.join(', ') });
+    }
+    if (d.s === 'STATUS_UNKNOWN') return lbl(T, 'why_unknown', { act: lbl('FF:PASSPORT-VIEW', 'act_gen', null, VW(F)) });
+    return '';
+  }
+  // the cell of the mask today's closed M5 touched first (the same cell targetMarker puts its mark on)
+  function semVisitCell(F, ctx, z) {
+    const v = visitState(F, ctx, null, null, z);
+    if (v.state !== 'VISITED') return null;
+    const row = todayRows(F, ctx).find(r => r.T === v.t), b = Math.floor((v.t - 5 - F.f) / 15), w = F.w0t;
+    const c = row && z.cell_mask.find(([k, bb]) => bb === b && 10 * row.lo < (k + 1) * w && 10 * row.hi >= k * w);
+    return c ? { k: c[0], b: c[1], t: v.t } : null;
+  }
+  // the zone's details: its number, the meaning of its time, its exact cells (SEM-1.0 §8, §10, §14)
+  function semMaskRows(F, ev, z) {
+    if (!REVIEW) return '';
+    const M = 'FF:SEM235-MASK';
+    return dRow(lbl(M, 'number'), esc(lbl(M, 'number_v', { label: z.label }))) +
+      dRow(lbl(M, 'time'), esc(lbl(M, 'time_v', { ev }))) +
+      dRow(lbl(M, 'cells'), '<span class="sem-cells">' + esc(semCellsText(F, z.cell_mask)) + '</span> <span class="k">' + lbl(M, 'cells_k') + '</span>');
+  }
+  function semWhyRow(F, ctx, ev, z) {
+    if (!REVIEW || !ctx) return '';
+    const vc = semVisitCell(F, ctx, z), why = semWhy(F, ctx, ev, z);
+    if (!why && !vc) return '';
+    return dRow(lbl('FF:SEM235-TODAY-Z', 'row_why'), '<span class="sem-why">' + esc(why) + '</span>' +
+      (vc ? ' · <span class="sem-visit-cell">' + esc(lbl('FF:SEM235-MASK', 'visit_cell', { cell: semCell(F, vc.k, vc.b) })) + '</span>' : ''));
+  }
+  // the zone-map-3 study figure (EST:ZM3-STUDY) names the same three machine states; in 23.5 with their 23.5 words. The
+  // numbers are the server's; if its sentence ever changes shape, the server's own text stays
+  const semStudy = t => {
+    const m = /сбывалась в ([\d,]+ \/ [\d,]+ \/ [\d,]+) %, «возможна» — в ([\d,]+ \/ [\d,]+ \/ [\d,]+) %/.exec(t || '');
+    return REVIEW && m ? lbl('FF:SEM235-TODAY-Z', 'study', { holds: m[1], possible: m[2] }) : t;
+  };
+  window.__sem235 = { semRuns, semCellsText, semToday, semVisitCell, semStudy };
   // ---------- the right panel: design 22's place and manner (percentages only, every line a link to the chart) ----------
   // What it holds (spec §10.3): the family and its slice; the chosen event and its unknown mass; the DR outcome of the
   // family (one 100 %); the selected area; the pinned level; the pinned history session. In «Путь семьи»: the family's
@@ -6799,9 +6915,12 @@
       '<div class="p21-note">' + esc(q.today) + '</div>';
   }
   function memberHtml(F, m) {
-    const M_ = 'FF:MEMBER', ev = e => m[e].s === 'known' ? sd(m[e].v / m.w) + ' SD · ' + px(F.u2p(m[e].v / m.w)) + ' · ' + clk(m[e].t) : lbl(M_, 'unknown');
+    // 23.5 (SEM-1.0 §5): the session's final events, each at the first M5 of its final price
+    const M_ = 'FF:MEMBER', at = t => REVIEW ? lbl('FF:SEM235-STAR', 'first', { t: clk(t) }) : clk(t);
+    const ev = e => m[e].s === 'known' ? sd(m[e].v / m.w) + ' SD · ' + px(F.u2p(m[e].v / m.w)) + ' · ' + at(m[e].t) : lbl(M_, 'unknown');
+    const nm = e => REVIEW ? semIdent(F, e) : F.names[e].toLowerCase();
     return '<div class="p21-h second p24-sel">' + lbl(M_, 'panel_head') + ' <span>' + esc(memberLine(F, m)) + ' <button class="p24-x" data-clear="pin" title="Снять (Esc)">✕</button></span></div>' +
-      '<div class="p24-mem"><div><i style="color:' + cfg.R + '">R</i> ' + F.names.R.toLowerCase() + ': ' + ev('R') + '</div><div><i style="color:' + cfg.X + '">X</i> ' + F.names.X.toLowerCase() + ': ' + ev('X') + '</div>' +
+      '<div class="p24-mem"><div><i style="color:' + cfg.R + '">R</i> ' + nm('R') + ': ' + ev('R') + '</div><div><i style="color:' + cfg.X + '">X</i> ' + nm('X') + ': ' + ev('X') + '</div>' +
       '<div class="p21-sub">' + esc(orderText(F, m)) + '</div>' +
       (F.brk ? '' : '<div class="p21-sub">' + (m.outcome === 'broken' ? lbl(M_, 'panel_dr_broken', { t: m.brkKnown ? clk(m.brk) : '' }) : m.outcome === 'held' ? lbl(M_, 'dr_held', { end: clk(F.end) }) : lbl(M_, 'dr_unknown')) + '</div>') +
       '<div class="p21-sub">' + lbl(M_, 'panel_act', { act: lbl('FF:PASSPORT-VIEW', 'act', null, VW(F)), t: clk(m.act) }) + '</div></div>';
@@ -6869,9 +6988,11 @@
     return dRow(lbl(E, 'zone'), esc(z.label + ' · ' + z.zone_id + ' · ' + z.algorithm_version)) +
       dRow('семья', esc((z.family_scope === 'all' ? 'все дни недели' : 'день недели') + ' · ' + F.cond)) +
       dRow(lbl(E, 'area'), lbl(E, 'area_v', { n: z.cell_mask.length }) + ' <span class="k">' + lbl(E, 'area_k', { band: band(z.price_low, z.price_high), window: clk(z.time_start) + '–' + clk(z.time_end) }) + '</span>') +
+      semMaskRows(F, ev, z) +
       dRow(lbl(E, 'apex'), lbl(E, 'apex_v', { band: band(z.peak_anchor[0], z.peak_anchor[0] + 1), window: clk(F.f + 15 * z.peak_anchor[1]) + '–' + clk(F.f + 15 * z.peak_anchor[1] + 15) })) +
       dRow(lbl(E, 'row'), ppTxt(zonePass(F, ev, z)) + ' <span class="k">' + lbl(E, 'k', { step: pct(100 / F.N), unknown: ppTxt(undPass(F, ev, 'UNKNOWN')), none: ppTxt(undPass(F, ev, 'NO_PERIOD')), residual: ppTxt(resPass(F, ev)) }) + '</span>') +
       dRow(lbl('FF:TODAY-Z', 'row'), zstOf(F, ctx, z, s) + ' <span class="k">' + lbl('FF:TODAY-Z', 'k', { act: lbl('FF:PASSPORT-VIEW', 'act_gen', null, VW(F)) }) + '</span>') +
+      semWhyRow(F, ctx, ev, z) +
       dRow('слепок', esc(z.snapshot_id + ' · семья ' + z.family_id));
   }
   // the zone's diagnostics and study figures: properties of the zone, each shown only with its published bundle
@@ -6884,7 +7005,7 @@
       if (hasBundle(F, Nl, zid)) s += dRow(lbl(Nl, 'row'), lbl(Nl, 'text', { p_real: pct(100 * z.p_real_mask), p_null: pct(100 * z.p_null_mask), excess: (z.null_excess >= 0 ? '+' : '−') + num(Math.abs(100 * z.null_excess), 1) }) +
         ' <span class="k">' + lbl(Nl, 'k', { mde: num(100 * z.minimum_detectable_excess, 1) }) + '</span>');
     } else { const m = /^not_applicable: (.*)$/.exec(z.null_status || ''); s += dRow(lbl(Nl, 'row'), '<span class="k">' + (m ? lbl(Nl, 'na', { reason: esc(m[1]) }) : esc(z.null_status)) + '</span>'); }
-    if (z.study_refs && hasBundle(F, 'EST:ZM3-STUDY', x => x.event === ev)) s += dRow(lbl('EST:ZM3-STUDY', 'row'), '<span class="k">' + esc(z.study_refs.text) + '</span>');
+    if (z.study_refs && hasBundle(F, 'EST:ZM3-STUDY', x => x.event === ev)) s += dRow(lbl('EST:ZM3-STUDY', 'row'), '<span class="k">' + esc(semStudy(z.study_refs.text)) + '</span>');
     return s;
   }
   // window 1: the passport of the object (as the details area of design 24 had it), or the family's snapshot
@@ -6903,7 +7024,8 @@
     if (o.k === 'pt') {
       const m = F.M[o.i], M_ = 'FF:MEMBER';
       const one = e => m[e].s === 'known' ? sd(m[e].v / m.w) + ' SD · ' + clk(m[e].t) + (m[e].ties.length > 1 ? lbl(M_, 'win_same_price', { times: m[e].ties.slice(1).map(clk).join(', ') }) : '') : lbl(M_, 'unknown');
-      return { head: 'Сессия ' + memberLine(F, m), body: dRow(F.names.R.toLowerCase() + ' R', one('R')) + dRow(F.names.X.toLowerCase() + ' X', one('X')) +
+      const nm = e => REVIEW ? semIdent(F, e) : F.names[e].toLowerCase() + ' ' + e;
+      return { head: 'Сессия ' + memberLine(F, m), body: dRow(nm('R'), one('R')) + dRow(nm('X'), one('X')) +
         dRow(lbl(M_, 'win_order'), esc(orderText(F, m))) + (F.brk ? '' : dRow('DR', m.outcome === 'broken' ? lbl(M_, 'win_broken', { t: m.brkKnown ? clk(m.brk) : '' }) : m.outcome === 'held' ? lbl(M_, 'win_held', { end: clk(F.end) }) : lbl(M_, 'win_dr_unknown'))) +
         dRow(lbl('FF:PASSPORT-VIEW', 'act', null, VW(F)), clk(m.act)) + (m.missing ? dRow(lbl(M_, 'win_missing'), lbl(M_, 'win_missing_v', { n: m.missing })) : '') };
     }
@@ -6946,7 +7068,7 @@
     if (o.k === 'evrow') {
       const ev = o.ev || st.ev, D = F.ev[ev], U = 'EST:B-RX-UNDETERMINED-' + ev, KN = 'EST:B-RX-KNOWN-' + ev, PV = 'FF:PASSPORT-VIEW';
       const kn = pp(F, { estimand: KN, params: {}, event_id: ev, region_kind: 'known', start_rule: F.from, end_rule: 'до ' + clk(F.end), yes_count: D.known, unknown_count: D.unknown, no_event_count: D.none, display_scope: 'details' });
-      return { head: F.names[ev] + ' ' + ev, body: dRow(lbl(PV, 'win_event'), esc(F.what[ev])) + dRow(lbl(KN, 'row'), ppTxt(kn)) + dRow(lbl(U, 'win_unknown'), ppTxt(undPass(F, ev, 'UNKNOWN')) + ' <span class="k">' + lbl(U, 'win_unknown_k') + '</span>') +
+      return { head: REVIEW ? semCap(semIdent(F, ev)) : F.names[ev] + ' ' + ev, body: dRow(lbl(PV, 'win_event'), esc(F.what[ev])) + dRow(lbl(KN, 'row'), ppTxt(kn)) + dRow(lbl(U, 'win_unknown'), ppTxt(undPass(F, ev, 'UNKNOWN')) + ' <span class="k">' + lbl(U, 'win_unknown_k') + '</span>') +
         (D.none ? dRow(lbl(U, 'win_none'), ppTxt(undPass(F, ev, 'NO_PERIOD'))) : '') + dRow(lbl(PV, 'win_horizon'), lbl(PV, 'horizon', { from: F.from, end: clk(F.end) })) };
     }
     return detBody(ctx, null);
@@ -7055,8 +7177,8 @@
     const B = detBody(ctx, o);
     g.innerHTML =
       '<div class="dcard"><div class="dt">' + esc(B.head) + '</div><div class="dbody">' + B.body + '</div></div>' +
-      '<div class="dcard"><div class="dt" style="color:' + cfg.R + '">' + F.names.R + ' R · цена × время</div><canvas id="dcR"></canvas></div>' +
-      '<div class="dcard"><div class="dt" style="color:' + cfg.X + '">' + F.names.X + ' X · цена × время</div><canvas id="dcX"></canvas></div>' +
+      '<div class="dcard"><div class="dt" style="color:' + cfg.R + '">' + (REVIEW ? semCap(semIdent(F, 'R')) : F.names.R + ' R') + ' · цена × время</div><canvas id="dcR"></canvas></div>' +
+      '<div class="dcard"><div class="dt" style="color:' + cfg.X + '">' + (REVIEW ? semCap(semIdent(F, 'X')) : F.names.X + ' X') + ' · цена × время</div><canvas id="dcX"></canvas></div>' +
       '<div class="dcard"><div class="dt" title="Порядок окончательных R и X до конца сессии; это прежняя самостоятельная статистика, не порядок всех локальных откатов">Что было раньше: R или X</div>' + orderHtml(F) + '</div>' +
       '<div class="dcard"><div class="dt">На уровне или дальше</div>' + ladderHtml(F, ctx) + '</div>' +
       '<div class="dcard"><div class="dt" style="color:' + cfg.path + '">Путь семьи · закрытия M5</div><canvas id="dcF"></canvas></div>';
@@ -7304,7 +7426,13 @@
     if (h && ['pbzone','pbpcell','pbtcell','pbarea','pbunk'].includes(h.k)) { pin(h); return; }
     if (h && h.k === 'zone' && d.zone === 'strip') { pin(h); return; }
     if (d.zone !== 'plot' && d.zone !== 'draw') return;
-    if (h && h.k === 'pt') { pin(h); return; }
+    if (h && h.k === 'pt') {
+      // 23.5 (SEM-1.0 §9): every witness of a point is reachable — a click on the pinned point opens its next session
+      // (first, second, …, then off): the order of the point's list, not whichever star is nearest
+      const p = st.pin, n = h.same ? h.same.length : 1, j = p && p.k === 'pt' && n > 1 ? h.same.findIndex(([e, i]) => e === p.ev && i === p.i) : -1;
+      if (n > 1) { st.pin = j === n - 1 ? null : Object.assign({}, h, { ev: h.same[j + 1][0], i: h.same[j + 1][1] }); st.hover = null; tip.hidden = true; render(true); return; }
+      pin(h); return;
+    }
     if (h && (h.k === 'pbpt' || h.k === 'pbzone')) { pin(h); return; }
     if (h && (h.k === 'col' || h.k === 'fcell')) { st.col = st.col === h.j ? null : h.j; render(true); return; }
     if (h && h.k === 'area') { pin({ k: 'area', part: h.part }); return; }
@@ -7576,7 +7704,7 @@
   }
   const alNear = (x, y) => (V.alHit || []).find(q => Math.abs(q.y - y) <= 5 && x <= V.plot.w);
   const alPlusAt = (x, y) => V.alPlus && x >= V.alPlus[0] && x <= V.alPlus[0] + V.alPlus[2] && y >= V.alPlus[1] && y <= V.alPlus[1] + V.alPlus[3];
-  window.__d24 = { st, A, render, alerts: () => ALERTS, alAdd, alCheck, nowOf, phaseOf, reachOf, zoneLook, zoneClock, visitState, visitPaint, zonePaint, bandPaint, markerPaint, targetMarker, colorBindings: COLOR235, cur, hit: (x, y) => hit(x, y), get V() { return V; }, passports: () => P24.list.slice(), links: () => P24.links.slice(), openHist, openLive, filmOf, levelQuery, areaInfo, areaCount, zonesOf, zoneStatus,
+  window.__d24 = { st, A, render, emphOf, alerts: () => ALERTS, alAdd, alCheck, nowOf, phaseOf, reachOf, zoneLook, zoneClock, visitState, visitPaint, zonePaint, bandPaint, markerPaint, targetMarker, colorBindings: COLOR235, cur, hit: (x, y) => hit(x, y), get V() { return V; }, passports: () => P24.list.slice(), links: () => P24.links.slice(), openHist, openLive, filmOf, levelQuery, areaInfo, areaCount, zonesOf, zoneStatus,
     timeSd:()=>({data:tsData(cur()),trace:TS_TRACE.slice(),profile:'DR-LAB-TIME-SD-1.0'}),emphOf,
     preOf, arriveOf, arriveBundle, candidateSelection, integration: () => ({ enabled: ICFG.enabled, trials: {...TRIAL}, ...IS, packet: scenePacket() }), setTrial,
     continuations:()=>({...CS,packet:continuationPacket(cur())}),pinContinuation,verifyContinuation,
