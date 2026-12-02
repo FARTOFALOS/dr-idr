@@ -61,10 +61,24 @@ def start_minute_refresh():
                 LIVE.mkdir(parents=True, exist_ok=True)
                 tmp = LIVE / f'refresh_status.{os.getpid()}.tmp'
                 tmp.write_text(json.dumps(status, ensure_ascii=False), encoding='utf-8')
-                tmp.replace(LIVE / 'refresh_status.json')
+                _put(tmp, LIVE / 'refresh_status.json')
                 _minute_stop.wait(max(1, 63 - time.time() % 60))
     _minute_thread = threading.Thread(target=run, name='passive-live-minute', daemon=True)
     _minute_thread.start()
+
+
+def _put(tmp, dst):
+    """Replace `dst` by `tmp`. On Windows the replace is refused («[WinError 5] Отказано в доступе») while another request
+    or process has `dst` open for reading for a moment (three windows of 23.5 read the candle files at once; operator
+    02.12 saw it as a red message): try again for up to ~2 s, then give the old file back and drop the temporary one."""
+    for i in range(40):
+        try:
+            tmp.replace(dst); return True
+        except PermissionError:
+            time.sleep(0.05)
+    try: tmp.unlink()
+    except OSError: pass
+    return False
 
 
 def stop_minute_refresh():
@@ -154,17 +168,29 @@ def _fetch(inst):
             except Exception:
                 pass
     out = dict(instrument=inst, symbol=SYMBOLS[inst], feed=d.get("feed"), switched=bool(d.get("switched")), source_interval=interval,
-               fetched_at=pd.Timestamp(now, unit='s', tz="UTC").isoformat(), bars=bars, minute_bars=minute_bars)
+               fetched_at=pd.Timestamp(now, unit='s', tz="UTC").isoformat(), bars=bars, minute_bars=minute_bars,
+               # operator 02.12: the reference levels of TradingView's script «90» on that pane (read, never changed)
+               refs={k: float(v) for k, v in (d.get("refs") or {}).items() if isinstance(v, (int, float))})
     LIVE.mkdir(parents=True, exist_ok=True)
     tmp = LIVE / f"{inst.lower()}.{os.getpid()}.tmp"
     tmp.write_text(json.dumps(out), encoding="utf-8")
-    tmp.replace(LIVE / f"{inst.lower()}.json")
+    if not _put(tmp, LIVE / f"{inst.lower()}.json"):
+        raise RuntimeError("Файл свечей занят другим процессом, свечи прошлого обновления")
+    if out["refs"]:                                    # kept apart too: an older writer of the candle file drops them
+        tmp.write_text(json.dumps(dict(refs=out["refs"], fetched_at=out["fetched_at"])), encoding="utf-8")
+        _put(tmp, LIVE / f"{inst.lower()}_refs.json")
     return out
 
 
 def _load(inst):
     p = LIVE / f"{inst.lower()}.json"
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+    if not p.exists(): return None
+    for i in range(20):                                # the file may be in the middle of its replace for a moment
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except (PermissionError, json.JSONDecodeError):
+            time.sleep(0.05)
+    return json.loads(p.read_text(encoding="utf-8"))
 
 
 def _session_bars(raw, session):

@@ -68,7 +68,8 @@
 #tb.tight .evc span{display:none}  /* DR-LAB-SWPC-1.1 §8.4: the clock with the cut would leave the window (toolbar()) */
 @media(max-width:1300px){#dr21-root{--p21-width:268px}#date{display:none}#apibar .auto{display:none}#cmp22{display:none!important}}
 @media(max-width:1100px){#tb .version24,#tb .lbl{display:none}#apibar{display:none}#areab{font-size:0;padding:0 8px}#areab::before{content:'▭';font-size:13px}}
-@media(max-width:700px){#insp{display:none}#panel{bottom:0}html,body{height:auto;min-height:100%;overflow:auto}#dr21-root{height:1300px!important}#tb{height:auto;min-height:90px;flex-wrap:wrap;align-content:center;gap:6px;padding:6px 10px;white-space:normal}#main{top:120px;right:0;height:570px;bottom:auto}#panel{top:690px;left:0;width:100%;bottom:0;border-left:0;border-top:1px solid #252B34;padding:10px 14px}#dr21-root.panel21closed{height:690px!important}#menu,#cfgp,#dayp{right:5px;left:5px;top:115px;width:auto;max-width:calc(100% - 10px)}#clock{margin-left:auto}#step21 button,#panel21toggle{min-height:30px}}
+/* the phone layout (≤ 700 px) is for a phone, not for a window of the split screen (html.win235, operator 02.12) */
+@media(max-width:700px){html:not(.win235) #insp{display:none}html:not(.win235) #panel{bottom:0}html:not(.win235),html:not(.win235) body{height:auto;min-height:100%;overflow:auto}html:not(.win235) #dr21-root{height:1300px!important}html:not(.win235) #tb{height:auto;min-height:90px;flex-wrap:wrap;align-content:center;gap:6px;padding:6px 10px;white-space:normal}html:not(.win235) #main{top:120px;right:0;height:570px;bottom:auto}html:not(.win235) #panel{top:690px;left:0;width:100%;bottom:0;border-left:0;border-top:1px solid #252B34;padding:10px 14px}html:not(.win235) #dr21-root.panel21closed{height:690px!important}html:not(.win235) #menu,html:not(.win235) #cfgp,html:not(.win235) #dayp{right:5px;left:5px;top:115px;width:auto;max-width:calc(100% - 10px)}html:not(.win235) #clock{margin-left:auto}html:not(.win235) #step21 button,html:not(.win235) #panel21toggle{min-height:30px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .p21-link[title],.p21-h span[title]{cursor:help}
 /* operator 2026-10-01, variant «Окна времени»: the deeper window opens with its own head and six cards */
@@ -189,11 +190,11 @@
 #profbox .hd{display:flex;align-items:baseline;color:#8F98A6;font-size:11px;margin:0 2px 3px;border-top:1px solid #2A303A;padding-top:5px}
 #profbox .hd span{margin-left:auto;font-size:10.5px;color:#6F7582}
 #profbox .pr{padding:3px 6px;margin:2px 0;border:1px solid #2A303A;border-radius:5px;cursor:pointer;font-size:12px;color:#D7DCE4}
-#profbox .pr:hover{border-color:#46C985;background:#0F1A14}
-#profbox .pr.on{border-color:#46C985;background:#123222;box-shadow:0 0 0 1px #46C985 inset}
+#profbox .pr:hover{border-color:#3E7F5F;background:#0E1512}
+#profbox .pr.on{border-color:#4F8A6C;background:#0F1915}
 #profbox .pr.none{cursor:default}
 #profbox .pr .l1{display:flex;gap:5px;align-items:baseline}
-#profbox .pr .l1 b{color:#46C985}
+#profbox .pr .l1 b{color:#79B896;font-weight:600}
 #profbox .pr.st-forming .l1 b{color:#F2D25C}
 #profbox .pr.st-broken .l1 b{color:#F0606A}
 #profbox .pr.st-broken .g{color:#9A6A70}
@@ -206,3 +207,11 @@
 #profbox .pr .g{line-height:1.3;margin-top:1px}
 #dr21-root.panel21closed #profbox{display:none}
 @media(max-width:700px){#profbox{display:none}}
+
+/* a window of the split screen (operator 02.12, «три инструмента на одном экране»): the bar may take two rows; the chart,
+   the panel and the menus start under it (--tb-h is measured by the page) */
+html.win235 #tb{height:auto;min-height:40px;flex-wrap:wrap;row-gap:4px;padding:4px 8px;gap:5px}
+html.win235 #main,html.win235 #panel{top:var(--tb-h,40px)}
+html.win235 #menu,html.win235 #cfgp,html.win235 #dayp,html.win235 #winmenu{top:calc(var(--tb-h,40px) - 2px)}
+html.win235 #dr21-root{--p21-width:252px}
+html.win235 .seg button{padding:0 6px}

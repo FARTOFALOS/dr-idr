@@ -14,7 +14,8 @@
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
   const BUILD235 = '/*__BUILD235__*/';
-  const UQ = 'drlab.usage235.q', UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
+  // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
+  const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
   const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
   const uid = v => v == null ? undefined : String(v).replace(/[^A-Za-z0-9_.:+\-|%/<>=]/g, '_').slice(0, 64) || undefined;
@@ -440,7 +441,7 @@
     if (!(V && V.ctx && V.ctx.s) && performance.now() < 10000) return;
     USG.visit = uuid(); USG.seq = 0;
     const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
-    uEmit('visit', { feature: 'page.open', via: uid(nav.type || 'navigate'), data: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, queued: USG.q.length } });
+    uEmit('visit', { feature: 'page.open', via: uid(nav.type || 'navigate'), data: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, queued: USG.q.length, win: WIN ? WIN + '/' + WN : '1/1' } });
     uAvailability();
   }
   function uStart() {

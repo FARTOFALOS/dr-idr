@@ -106,8 +106,33 @@ def day_view(inst):
     now = float((d["fetched"] - D) / pd.Timedelta(minutes=1))
     return dict(status="ok", instrument=inst, tick=live.TICK[inst], date=str(D.date()), weekday=int(D.weekday()),
                 now=now, fetched_at=raw["fetched_at"], feed=raw.get("feed"), switched=bool(raw.get("switched")),
-                source_interval=raw.get("source_interval", 5), bars=bars, prev=prev,
+                source_interval=raw.get("source_interval", 5), bars=bars, prev=prev, refs=_refs(d, raw),
                 base=_boxes(inst) is not None)
+
+
+def _refs(d, raw):
+    """Operator 02.12: the reference levels of TradingView's script «90». PDH / PDL from our own M5: the previous trading
+    day of the futures (18:00 ET the evening before to 17:00 ET, as TradingView's daily bar); PWH / PWL / PMH / PML as
+    script 90 draws them on the pane we read (our live window is four days, too short for a week or a month)."""
+    D, et, b = d["D"], d["et"], d["b"]
+    out = {k: v for k, v in (raw.get("refs") or {}).items() if k in ("PWH", "PWL", "PMH", "PML")}
+    # a fetch that carried no levels (another process wrote the cache, TradingView busy) keeps the last ones of this day
+    if not out:
+        try:
+            r = json.loads((live.LIVE / f"{str(raw.get('instrument', '')).lower()}_refs.json").read_text(encoding="utf-8"))
+            if (pd.Timestamp(r["fetched_at"]).tz_convert("America/New_York") + pd.Timedelta(hours=6)).normalize() == D:
+                out = {k: float(v) for k, v in r["refs"].items() if k in ("PWH", "PWL", "PMH", "PML")}
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    for back in range(1, 6):
+        P = D - pd.Timedelta(days=back)
+        if P.weekday() > 4: continue
+        m = ((et - P) / pd.Timedelta(minutes=1)).to_numpy()
+        w = (m >= -360) & (m < 1020)
+        if w.any() and m[w].min() < -300:                       # the day must be there from its start
+            out["PDH"], out["PDL"] = float(b[w, 2].max()), float(b[w, 3].min())
+        break
+    return out
 
 
 # ---------- one session at a minute (the rules of live.py) ----------

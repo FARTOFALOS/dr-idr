@@ -483,7 +483,19 @@
       pin(L);
     });
     dom('step21').addEventListener('click', e => { const b = e.target.closest('button'); if (b) stepReplay(Number(b.dataset.step)); });
-    dom('panel21toggle').addEventListener('click', () => { const closed = dom('dr21-root').classList.toggle('panel21closed'); dom('panel21toggle').setAttribute('aria-pressed', String(!closed)); render(true); });
+    // operator 02.12 (seventh round): «Сводка» on and off by its button, remembered for this window (the single screen
+    // and each window of the split screen apart); a window of the split screen opens without it until he opens it
+    {
+      const PK = 'drlab.d235.panel' + (WIN ? '.w' + WIN : ''), root_ = dom('dr21-root');
+      let closed = !!WIN;
+      try { const v = localStorage.getItem(PK); if (v != null) closed = v === 'closed'; } catch (e) { /* optional */ }
+      root_.classList.toggle('panel21closed', closed); dom('panel21toggle').setAttribute('aria-pressed', String(!closed));
+      dom('panel21toggle').addEventListener('click', () => {
+        const c = root_.classList.toggle('panel21closed'); dom('panel21toggle').setAttribute('aria-pressed', String(!c));
+        try { localStorage.setItem(PK, c ? 'closed' : 'open'); } catch (e) { /* optional */ }
+        render(true);
+      });
+    }
     det.addEventListener('mouseenter', () => { st.detOver = true; render(false); });
     det.addEventListener('mouseleave', () => { st.detOver = false; if (st.fromDet) { st.hover = null; st.mini = null; st.fromDet = false; } render(false); });
     // operator 2026-10-06: what is under the mouse in a window is lit on the main chart, like a hovered zone: a cell of

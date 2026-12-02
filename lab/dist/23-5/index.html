@@ -43,7 +43,29 @@ button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer
 #menu[hidden]{display:none}
 /* operator 02.12.2026: the top bar keeps only what he uses (usage journal 23.11-02.12). Hidden, not deleted:
    remove an id from this list to bring it back. Layers and alert lines moved into the settings (⚙). */
-#areab,#ev,#mode,.version24,#dayb,#step21,#panel21toggle,#lay,#cmp22,#refresh21,#back{display:none!important}
+#areab,#ev,#mode,.version24,#dayb,#step21,#lay,#cmp22,#refresh21,#back{display:none!important}
+/* operator 02.12 (seventh round): «Сводка» back on the bar — «хочу эту сводку включать и отключать» */
+/* operator 02.12: one, two or three windows side by side (as TradingView's «2 horizontal»); each window is this page in
+   a frame (html.win235); the button ▥ chooses how many */
+/* operator 02.12: the windows button bigger and green; next to it (in a window) «this window on the whole page» */
+/* operator 02.12 (later): a third smaller and much quieter — the chart, not the buttons, takes the eye */
+#winb,#focb{height:24px;min-width:28px;padding:0 6px;border-radius:5px;background:rgba(76,191,134,.07);color:rgba(76,191,134,.72);border:1px solid rgba(76,191,134,.22);font-size:13.5px;line-height:1;font-weight:500}
+#winb:hover,#winb.on,#focb:hover{background:rgba(76,191,134,.15);color:#4CBF86}
+#focb.on{background:rgba(76,191,134,.22);color:#BFE9D2;border-color:rgba(76,191,134,.4)}
+html:not(.win235) #focb{display:none}
+#winmenu{position:absolute;top:38px;right:60px;padding:4px;background:#12151B;border:1px solid var(--line2);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.6);z-index:21;display:flex;gap:4px}
+#winmenu[hidden]{display:none}
+#winmenu button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 9px 6px;border-radius:6px;color:var(--text2);font-size:11.5px}
+#winmenu button:hover{background:var(--hover);color:var(--text)}
+#winmenu button.on{background:#262B35;color:#fff}
+#winmenu i{display:flex;gap:2px;width:34px;height:20px}
+#winmenu i b{flex:1;border:1px solid currentColor;border-radius:2px;opacity:.8}
+#winmenu .fs{border-left:1px solid var(--line2);border-radius:0 6px 6px 0;margin-left:2px}
+#winmenu .fs i{justify-content:center;align-items:center;font-style:normal;font-size:16px}
+#wins235{position:fixed;inset:0;display:flex;background:var(--bg)}
+#wins235 iframe{flex:1 1 0;min-width:0;height:100%;border:0;background:var(--bg)}
+#wins235 iframe+iframe{border-left:2px solid #1C2029}
+#wins235[data-focus] iframe{border-left:0}
 #cfgp .cfgtop{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}
 #cfgp .cfgtop button{height:26px;padding:0 10px;border-radius:6px;background:var(--raised);color:var(--text)}
 #cfgp .cfgtop button:hover{background:var(--hover)}
@@ -171,7 +193,8 @@ button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer
 #tb.tight .evc span{display:none}  /* DR-LAB-SWPC-1.1 §8.4: the clock with the cut would leave the window (toolbar()) */
 @media(max-width:1300px){#dr21-root{--p21-width:268px}#date{display:none}#apibar .auto{display:none}#cmp22{display:none!important}}
 @media(max-width:1100px){#tb .version24,#tb .lbl{display:none}#apibar{display:none}#areab{font-size:0;padding:0 8px}#areab::before{content:'▭';font-size:13px}}
-@media(max-width:700px){#insp{display:none}#panel{bottom:0}html,body{height:auto;min-height:100%;overflow:auto}#dr21-root{height:1300px!important}#tb{height:auto;min-height:90px;flex-wrap:wrap;align-content:center;gap:6px;padding:6px 10px;white-space:normal}#main{top:120px;right:0;height:570px;bottom:auto}#panel{top:690px;left:0;width:100%;bottom:0;border-left:0;border-top:1px solid #252B34;padding:10px 14px}#dr21-root.panel21closed{height:690px!important}#menu,#cfgp,#dayp{right:5px;left:5px;top:115px;width:auto;max-width:calc(100% - 10px)}#clock{margin-left:auto}#step21 button,#panel21toggle{min-height:30px}}
+/* the phone layout (≤ 700 px) is for a phone, not for a window of the split screen (html.win235, operator 02.12) */
+@media(max-width:700px){html:not(.win235) #insp{display:none}html:not(.win235) #panel{bottom:0}html:not(.win235),html:not(.win235) body{height:auto;min-height:100%;overflow:auto}html:not(.win235) #dr21-root{height:1300px!important}html:not(.win235) #tb{height:auto;min-height:90px;flex-wrap:wrap;align-content:center;gap:6px;padding:6px 10px;white-space:normal}html:not(.win235) #main{top:120px;right:0;height:570px;bottom:auto}html:not(.win235) #panel{top:690px;left:0;width:100%;bottom:0;border-left:0;border-top:1px solid #252B34;padding:10px 14px}html:not(.win235) #dr21-root.panel21closed{height:690px!important}html:not(.win235) #menu,html:not(.win235) #cfgp,html:not(.win235) #dayp{right:5px;left:5px;top:115px;width:auto;max-width:calc(100% - 10px)}html:not(.win235) #clock{margin-left:auto}html:not(.win235) #step21 button,html:not(.win235) #panel21toggle{min-height:30px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .p21-link[title],.p21-h span[title]{cursor:help}
 /* operator 2026-10-01, variant «Окна времени»: the deeper window opens with its own head and six cards */
@@ -292,11 +315,11 @@ button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer
 #profbox .hd{display:flex;align-items:baseline;color:#8F98A6;font-size:11px;margin:0 2px 3px;border-top:1px solid #2A303A;padding-top:5px}
 #profbox .hd span{margin-left:auto;font-size:10.5px;color:#6F7582}
 #profbox .pr{padding:3px 6px;margin:2px 0;border:1px solid #2A303A;border-radius:5px;cursor:pointer;font-size:12px;color:#D7DCE4}
-#profbox .pr:hover{border-color:#46C985;background:#0F1A14}
-#profbox .pr.on{border-color:#46C985;background:#123222;box-shadow:0 0 0 1px #46C985 inset}
+#profbox .pr:hover{border-color:#3E7F5F;background:#0E1512}
+#profbox .pr.on{border-color:#4F8A6C;background:#0F1915}
 #profbox .pr.none{cursor:default}
 #profbox .pr .l1{display:flex;gap:5px;align-items:baseline}
-#profbox .pr .l1 b{color:#46C985}
+#profbox .pr .l1 b{color:#79B896;font-weight:600}
 #profbox .pr.st-forming .l1 b{color:#F2D25C}
 #profbox .pr.st-broken .l1 b{color:#F0606A}
 #profbox .pr.st-broken .g{color:#9A6A70}
@@ -309,6 +332,29 @@ button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer
 #profbox .pr .g{line-height:1.3;margin-top:1px}
 #dr21-root.panel21closed #profbox{display:none}
 @media(max-width:700px){#profbox{display:none}}
+
+/* a window of the split screen (operator 02.12, «три инструмента на одном экране»): the bar may take two rows; the chart,
+   the panel and the menus start under it (--tb-h is measured by the page) */
+html.win235 #tb{height:auto;min-height:40px;flex-wrap:wrap;row-gap:4px;padding:4px 8px;gap:5px}
+html.win235 #main,html.win235 #panel{top:var(--tb-h,40px)}
+html.win235 #menu,html.win235 #cfgp,html.win235 #dayp,html.win235 #winmenu{top:calc(var(--tb-h,40px) - 2px)}
+html.win235 #dr21-root{--p21-width:252px}
+html.win235 .seg button{padding:0 6px}
+
+#draw235-tools{display:flex;gap:2px;align-items:center;flex-shrink:0;padding-inline:4px;border-inline:1px solid #414d61}
+#draw235-tools button{min-width:26px;padding:3px 4px;font-size:16px;line-height:1.15}
+#draw235-tools button[aria-pressed=true],#draw235-list button[aria-pressed=true],#draw235-objects[aria-expanded=true]{background:#2c5066;color:#fff;border-color:#70afcb}
+:is(#draw235-menu,#draw235-object-panel,#draw235-text){position:fixed;box-sizing:border-box;color:#edf1f7;background:#171c26;border:1px solid #414d61;border-radius:6px;box-shadow:0 6px 18px #0008;font:inherit}
+#draw235-menu{z-index:29;min-width:130px;padding:4px;display:grid;gap:3px}
+#draw235-menu button,#draw235-menu label,#draw235-list button{font:inherit;color:inherit;background:#252f40;border:1px solid #45536a;border-radius:4px;padding:5px 8px;text-align:left;cursor:pointer}
+#draw235-menu label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#draw235-menu button:hover,#draw235-menu button:focus-visible{background:#2c5066}
+#draw235-color{width:29px;height:21px;padding:0;cursor:pointer}
+#draw235-text{z-index:30;width:min(220px,calc(100vw - 8px));padding:4px 7px}
+#draw235-object-panel{top:48px;right:12px;z-index:26;width:min(220px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;padding:8px}
+#draw235-list>div{display:flex;align-items:center;gap:4px;margin:3px 0}
+#draw235-list button:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(#draw235-menu,#draw235-menu button,#draw235-text,#draw235-object-panel)[hidden]{display:none}
 
 </style>
 </head>
@@ -324,6 +370,8 @@ button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer
   <button type="button" id="antb" hidden aria-pressed="false" aria-label="Слой от Anthropic" title="Слой от Anthropic — предложение Claude от 22.11.2026 (кандидат, не принят): уровни «после этого часа» по похожим на сегодня сессиям и условие уровней окна 70 / 50 %. Нажмите ещё раз — 23.5 как было."><span>Слой от</span><span>Anthropic</span></button>
   <button type="button" id="ancb" aria-pressed="false" aria-label="От этой свечи" title="От этой свечи (MVP, 25.11): что делали похожие сессии (та же сторона, DR цел, так же далеко от DR на этой же M5, все дни) после последней закрытой M5 — расширения вверх и вниз за её границы; у каждого места (R1, X1…) одна главная клетка 5 мин × 0,1 SD, её границы до левого края. Клик по заголовку — горизонт 30 / 60 мин / до конца блока. Нажмите ещё раз — 23.5 как было."><span>От этой</span><span>свечи</span></button>
   <button type="button" id="areab" title="Выбрать область R мышью: цена или цена × время; R/X меняется вместе с текущим фокусом">▭ Область · R</button>
+  <div id="draw235-tools" role="toolbar" aria-label="Инструменты графика"></div>
+  <button type="button" id="draw235-objects" aria-expanded="false" aria-controls="draw235-object-panel">Объекты</button>
   <div class="sp"></div>
   <div id="apibar"></div>
   <button type="button" id="dayb">История</button>
@@ -331,12 +379,26 @@ button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer
   <button type="button" id="panel21toggle" aria-pressed="true">Сводка</button>
   <button id="lay">Слои ▾</button>
   <button id="cfgb" title="Настройки">⚙</button>
+  <button type="button" id="winb" aria-haspopup="true" aria-expanded="false" title="Окна: 1, 2 или 3 инструмента рядом">▥</button>
+  <button type="button" id="focb" title="Это окно на всю страницу (ещё раз — снова все окна)">⤢</button>
   <a id="cmp22" href="http://127.0.0.1:8767/24/" target="_blank" rel="noopener" title="Открыть экран 24 рядом: тот же инструмент, день, блок, срез и семья; окончательные R/X">№24 ↗</a>
   <div id="clock"></div>
 </div>
 <div id="menu" hidden></div>
+<div id="winmenu" hidden role="menu" aria-label="Сколько окон"></div>
 <div id="cfgp" hidden></div>
 <div id="dayp" hidden></div>
+<div id="draw235-menu" hidden aria-label="Действия с объектом">
+  <button type="button" id="draw235-edit" hidden>Изменить текст</button>
+  <label>Цвет <input type="color" id="draw235-color" value="#f4c267"></label>
+  <button type="button" id="draw235-remove">Удалить</button>
+</div>
+<input id="draw235-text" hidden type="text" maxlength="160" aria-label="Текст на графике" placeholder="Текст">
+<section id="draw235-object-panel" hidden aria-label="Объекты разметки">
+  <strong id="draw235-count">Объекты</strong>
+  <div id="draw235-status" role="status"></div>
+  <div id="draw235-list"></div>
+</section>
 <div id="main"><canvas id="cv" role="img" aria-label="Свечной график с событиями семьи, уровнями DR и IDR"></canvas><span id="tp-pulse" hidden role="img" aria-label="Клетка текущего окна с оставшимися историческими случаями">★</span><div id="tip" hidden></div><div id="nav"><button data-z="1" title="Отдалить">−</button><button data-z="-1" title="Приблизить">+</button><button data-z="0" title="Сбросить вид (Alt+R)">↺</button></div><div id="det"><div id="deth"></div><div id="detg"></div></div></div>
 <aside id="panel"></aside>
 <div id="insp" aria-live="polite"></div>

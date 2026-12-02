@@ -16,12 +16,13 @@ def read(name):
     return open(os.path.join(HERE, name), encoding='utf-8').read()
 
 
-page = read('page.html').replace('/*__PANEL24CSS__*/', read('panel.css'))
+page = read('page.html').replace('/*__PANEL24CSS__*/', read('panel.css') + '\n' + read('drawing235.css'))
 app = read('app.js').replace('  /*__INTEGRATION24__*/\n', read('integration.js') + '\n' + read('continuations.js') + '\n' + read('pullbacks.js') + '\n' + read('time_sd235.js') + '\n' + read('matrix235.js') + '\n' + read('tp235.js') + '\n' + read('ant235.js') + '\n' + read('anc235.js') + '\n' + read('sweeps235.js') + '\n' + read('usage235.js') + '\n' + read('prof235.js')).replace('  /*__PANEL24__*/\n', read('panel.js'))
 # DR-LAB-SC-1.1: the page embeds the page registry of the machine contract (estimands, claim forms with their labels,
 # fact forms), built by contract/tools/build.py; the page renders only these labels and checks its registry hash
 # against the server's envelopes (a contract rebuilt without rebuilding this page is reported, never ignored)
 sc11 = open(os.path.join(REPO, 'contract', 'build', 'page_registry.json'), encoding='utf-8').read().strip()
+app = app.replace('  /*__DRAWING235__*/', read('drawing235.js'))
 app = app.replace('/*__SC11__*/null', sc11)
 # the usage journal (usage235.js, spec/DR-LAB-23-5-USAGE-TRACKER.md) names the build of the page in every event, so a
 # change of the screen can be compared before / after (operator 23.11.2026); its report page is served at /23-5/usage/

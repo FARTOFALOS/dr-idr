@@ -13,7 +13,7 @@ running screens change. Meaning and decisions stay in [`meaning/07`](../meaning/
 
 | What | From | Port / entry |
 |---|---|---|
-| Screen 23.5 (the working screen) | the main checkout `C:\Users\Admin\Claude\dr-idr`, branch `main` | `127.0.0.1:8735/23-5/`, shortcut «DR Lab 23.5» → `start-dr-lab-23-5.cmd` |
+| Screen 23.5 (the working screen; ▥ = 1/2/3 instrument windows YM · ES · NQ, ⤢ = one window on the whole page) | the main checkout `C:\Users\Admin\Claude\dr-idr`, branch `main` | `127.0.0.1:8735/23-5/`, shortcut «DR Lab 23.5» → `start-dr-lab-23-5.cmd` |
 | Screen 24 with R9 (for practice) | worktree `.worktrees/ekran-24-r9`, branch `ekran-24-r9` | `127.0.0.1:8741`, shortcut «DR Lab 24» |
 | Screen 24 classic / integration | the main checkout | `start-dr-lab.cmd` (8767), shortcut «DR Lab — интеграция» |
 | 23.5 → TradingView bridge (70 % / 50 % levels into the «Dark» layout only) | `lab/tv_bridge.py` inside the 23.5 server; receiver `push-levels` in the local repo `tv-palette` | never touches the layout BASE |
@@ -54,3 +54,6 @@ result back as a commit on `main`.
    was removed. If git reports «index.lock exists» again, first check that no git process is running.
 6. `tv-palette` (TradingView palette «Dark», script versions, the bridge's receiver `push-levels`) is the private
    repository `FARTOFALOS/tv-palette` since 02.12 (before that it was local only), branch `master`.
+7. Closed 02.12 evening: a leftover test server on 8742 (worktree `.worktrees/declutter-23-5`, old code, started with
+   `--passive-live-refresh` on the shared runtime) also wrote the live candle files; stopped. Only 8735 refreshes them.
+   Windows refuses to replace a candle file while another request reads it; `lab/live.py` `_put` / `_load` retry.

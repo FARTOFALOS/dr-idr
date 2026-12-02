@@ -1,0 +1,14 @@
+#draw235-tools{display:flex;gap:2px;align-items:center;flex-shrink:0;padding-inline:4px;border-inline:1px solid #414d61}
+#draw235-tools button{min-width:26px;padding:3px 4px;font-size:16px;line-height:1.15}
+#draw235-tools button[aria-pressed=true],#draw235-list button[aria-pressed=true],#draw235-objects[aria-expanded=true]{background:#2c5066;color:#fff;border-color:#70afcb}
+:is(#draw235-menu,#draw235-object-panel,#draw235-text){position:fixed;box-sizing:border-box;color:#edf1f7;background:#171c26;border:1px solid #414d61;border-radius:6px;box-shadow:0 6px 18px #0008;font:inherit}
+#draw235-menu{z-index:29;min-width:130px;padding:4px;display:grid;gap:3px}
+#draw235-menu button,#draw235-menu label,#draw235-list button{font:inherit;color:inherit;background:#252f40;border:1px solid #45536a;border-radius:4px;padding:5px 8px;text-align:left;cursor:pointer}
+#draw235-menu label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#draw235-menu button:hover,#draw235-menu button:focus-visible{background:#2c5066}
+#draw235-color{width:29px;height:21px;padding:0;cursor:pointer}
+#draw235-text{z-index:30;width:min(220px,calc(100vw - 8px));padding:4px 7px}
+#draw235-object-panel{top:48px;right:12px;z-index:26;width:min(220px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;padding:8px}
+#draw235-list>div{display:flex;align-items:center;gap:4px;margin:3px 0}
+#draw235-list button:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(#draw235-menu,#draw235-menu button,#draw235-text,#draw235-object-panel)[hidden]{display:none}

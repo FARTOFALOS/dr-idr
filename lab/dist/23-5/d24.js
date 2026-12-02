@@ -25,6 +25,99 @@
 // never used).
 (function () {
   'use strict';
+  // operator 02.12.2026: «на одном экране видеть 3 инструмента … весь функционал пускай такой же», as his TradingView
+  // layout «2 horizontal». One, two or three windows side by side; each window is this very page in a frame with
+  // #win=i&n=N&inst=X, so every window is the whole 23.5 with its own instrument. The top page keeps the layout in this
+  // browser (LAYOUT_KEY: how many windows, the instrument of each) and holds only the frames.
+  // operator 02.12 (evening): YM at the left, ES in the middle, NQ at the right
+  const LAYOUT_KEY = 'drlab.d235.layout', INSTS = ['YM', 'ES', 'NQ'];
+  const HQ = new URLSearchParams(location.hash.slice(1));
+  const WIN = window.top !== window && +HQ.get('win') >= 1 ? +HQ.get('win') : 0, WN = WIN ? Math.max(WIN, +HQ.get('n') || 1) : 1;
+  const layoutGet = () => {
+    let L = null;
+    try { L = JSON.parse(localStorage.getItem(LAYOUT_KEY)); } catch (e) { /* optional */ }
+    L = L && typeof L === 'object' ? L : {};
+    const insts = (Array.isArray(L.insts) ? L.insts : []).filter(i => INSTS.includes(i)).slice(0, 3);
+    for (const i of INSTS) if (insts.length < 3 && !insts.includes(i)) insts.push(i);
+    // a layout kept before the new order (v < 2) is turned once into YM · ES · NQ
+    if ((L.v || 0) < 2) { insts.splice(0, 3, ...INSTS); }
+    return { n: [1, 2, 3].includes(L.n) ? L.n : 1, insts, v: 2 };
+  };
+  const layoutSet = L => { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(L)); } catch (e) { /* optional */ } };
+  if (WIN) document.documentElement.classList.add('win235');
+  // full screen for the windows (operator 02.12: «чтобы не было видно закладок, адресной строки»): the whole browser
+  // page goes full screen; Esc (the browser's own) or ▥ → «Выйти из полного экрана» brings the tabs back. A choice made
+  // on the single screen reopens the page, which the browser never lets stay full screen: the first click in a window
+  // then turns it on (FS_AUTO, this tab only)
+  const FS_AUTO = 'drlab.d235.fsauto';
+  const fsDoc = () => { try { return window.top.document; } catch (e) { return document; } };
+  const fsOn = () => !!fsDoc().fullscreenElement;
+  const fsSet = on => {
+    const d = fsDoc();
+    try {
+      if (on && !d.fullscreenElement) return d.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+      if (!on && d.fullscreenElement) return d.exitFullscreen().catch(() => {});
+    } catch (e) { /* not allowed here */ }
+    return Promise.resolve();
+  };
+  const fsAuto = v => { try { if (v == null) return sessionStorage.getItem(FS_AUTO) === '1'; if (v) sessionStorage.setItem(FS_AUTO, '1'); else sessionStorage.removeItem(FS_AUTO); } catch (e) { /* optional */ } return false; };
+  if (WIN) {
+    const go = () => { if (fsAuto()) { fsAuto(false); fsSet(true); } };
+    addEventListener('pointerdown', go, true); addEventListener('keydown', e => { if (e.key !== 'Escape') go(); }, true);
+  }
+  if (!WIN && window.top === window && layoutGet().n > 1) {
+    const L = layoutGet();
+    document.title = 'DR Lab · 23.5 · ' + L.insts.slice(0, L.n).join(' · ');
+    for (const el of [...document.body.children]) if (el.tagName !== 'SCRIPT') el.remove();
+    const box = document.createElement('div');
+    box.id = 'wins235';
+    // the frames are rebuilt in place when the number of windows changes, so the full screen stays on
+    // one window on the whole page (operator 02.12: «нажимаю — раскрывается чисто один, ещё раз — снова 3»): the others
+    // are only hidden, they keep running and come back as they were
+    const focus = w => {
+      w = w || 0; if (w) box.dataset.focus = w; else delete box.dataset.focus;
+      [...box.children].forEach((f, i) => { f.hidden = !!w && i + 1 !== w; try { f.contentWindow.postMessage({ drlab235: 'focus', win: w }, location.origin); } catch (x) { /* loading */ } });
+    };
+    const frames = L => {
+      delete box.dataset.focus;
+      box.textContent = '';
+      for (let i = 0; i < L.n; i++) {
+        const f = document.createElement('iframe');
+        f.src = location.pathname + '#win=' + (i + 1) + '&n=' + L.n + '&inst=' + L.insts[i];
+        f.title = 'Окно ' + (i + 1) + ' · ' + L.insts[i];
+        box.appendChild(f);
+        f.addEventListener('load', () => { try { f.contentWindow.postMessage({ drlab235: 'focus', win: +box.dataset.focus || 0 }, location.origin); } catch (x) { /* optional */ } });
+      }
+      document.title = 'DR Lab · 23.5 · ' + L.insts.slice(0, L.n).join(' · ');
+    };
+    frames(L);
+    document.body.appendChild(box);
+    // a window says when its instrument changed (kept for the next opening) and when the number of windows is chosen
+    addEventListener('message', e => {
+      const m = e.data;
+      if (e.origin !== location.origin || !m || typeof m.drlab235 !== 'string') return;
+      const L2 = layoutGet();
+      if (m.drlab235 === 'inst' && INSTS.includes(m.inst) && m.win >= 1 && m.win <= 3) { L2.insts[m.win - 1] = m.inst; layoutSet(L2); document.title = 'DR Lab · 23.5 · ' + L2.insts.slice(0, L2.n).join(' · '); }
+      if (m.drlab235 === 'focus' && m.win >= 1 && m.win <= 3) focus(+box.dataset.focus === m.win ? 0 : m.win);
+      if (m.drlab235 === 'layout' && [1, 2, 3].includes(m.n)) {
+        L2.n = m.n; layoutSet(L2);
+        if (m.n > 1) { frames(L2); return; }
+        try { history.replaceState(null, '', location.pathname + (m.n === 1 && INSTS.includes(m.inst) ? '#inst=' + m.inst : '')); } catch (x) { /* optional */ }
+        location.reload();
+      }
+    });
+    return;
+  }
+  const winHash = () => WIN ? '&win=' + WIN + '&n=' + WN : '';
+  const winTell = m => { try { window.top.postMessage(m, location.origin); } catch (e) { /* the top page is gone */ } };
+  // the top page says whether this window is the one opened on the whole page: ⤢ lights up and turns into ⤡
+  if (WIN) addEventListener('message', e => {
+    const m = e.data;
+    if (e.origin !== location.origin || !m || m.drlab235 !== 'focus') return;
+    const b = document.getElementById('focb'); if (!b) return;
+    const on = m.win === WIN; b.classList.toggle('on', on); b.textContent = on ? '⤡' : '⤢';
+    b.title = on ? 'Снова все окна' : 'Это окно на всю страницу (ещё раз — снова все окна)';
+  });
   const LBLC1 = { on: false };     // DR-LAB-TP-2.0: labels of the C1 twin forms while the screen family is a TP set (lbl)
   // One-time migration from the old worktree view on its original port. Never writes screen 24's keys.
   if(location.port==='8735')try{for(const key of Object.keys(localStorage))if(key.startsWith('drlab.d24.')){const to=key.replace('drlab.d24.','drlab.d235.');if(localStorage.getItem(to)==null)localStorage.setItem(to,localStorage.getItem(key));}}catch(e){/* optional local preferences */}
@@ -106,6 +199,9 @@
     try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* optional storage */ }
   }
   const saveCfg = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* not kept */ } };
+  // the split screen (operator 02.12): the windows share this browser's store; a setting saved in one window is taken by
+  // the others at once, so a later save of theirs does not put the old value back
+  addEventListener('storage', e => { if (e.key === CFG_KEY && e.newValue) { try { Object.assign(cfg, JSON.parse(e.newValue)); redraw(true); } catch (x) { /* ignore */ } } });
   // operator 2026-10-06: the settings grouped by the element of the screen, each group folds (its state kept in the
   // browser), so the trader finds a setting by what he sees
   const SCHEMA = [
@@ -127,7 +223,7 @@
       ['profH', 'Профиль полосы · высота, px', 'range', 24, 160], ['profA', 'Профиль полосы · непрозрачность, %', 'range', 5, 100], ['profVeil', 'Вуаль под профилем, %', 'range', 0, 80]]],
     ['Уровни сессии: DR, IDR, mid, STD', [['dr', 'DR · цвет', 'color'], ['drA', 'DR · яркость', 'range', 10, 100], ['drW', 'DR · толщина', 'range', 0.5, 3, 0.1],
       ['idr', 'IDR · цвет', 'color'], ['idrA', 'IDR · яркость', 'range', 10, 100], ['idrW', 'IDR · толщина', 'range', 0.5, 3, 0.1], ['idrDash', 'IDR · вид', 'dash'],
-      ['mid', 'mid · цвет', 'color'], ['midA', 'mid · яркость', 'range', 10, 100], ['midDash', 'mid · вид', 'dash'],
+      ['mid', 'mid · цвет', 'color'], ['midA', 'mid · яркость', 'range', 10, 100],
       ['sideA', 'DR / IDR · цвет стороны активации, %', 'range', 0, 100, 5], ['lineLbl', 'DR / IDR · размер названия, px', 'range', 8, 16, 0.5],
       ['std', 'STD · цвет', 'color'], ['stdA', 'STD стороны в игре · яркость', 'range', 5, 100], ['stdOffA', 'STD другой стороны · яркость', 'range', 0, 100]]],
     ['Коробка сессии', [['boxFill', 'Заливка DR / IDR', 'boxfill'], ['boxA', 'Заливка · яркость', 'range', 0, 100],
@@ -145,7 +241,7 @@
     ['pts', 'Точки: одна сессия — одно событие', '#EBA06C'], ['zones', 'Созвездия: зоны R / X (карта зон)', '#72A9EC'],
     ['cells', 'Клетки: 15 мин × 0,1 SD как есть, без зон (кандидат 30.10)', '#C9B27A'],   // matrix235.js, off by default
     ['proj', 'Гистограммы цены справа', '#EBA06C'], ['strip', 'Лента времени снизу', '#72A9EC'], ['std', 'STD', C.stdOn],
-    ['prev', 'DR и IDR прошлых сессий', C.dr], ['vib', 'VI (volume imbalance)', C.vib], ['det', 'Шесть окон семьи (снизу)', C.text2],
+    ['prev', 'DR и IDR прошлых сессий', C.dr], ['pstd', 'STD прошлых сессий: ADR, ODR, вчерашней RDR', '#8E86C0'], ['vib', 'VI (volume imbalance)', C.vib], ['det', 'Шесть окон семьи (снизу)', C.text2],
     ['sweep', 'Съёмы лоу · локальный слой (кандидат)', '#B89CFF']   // 23.5 only, off by default (operator 2026-10-26; sweeps235.js)
   ];
 
@@ -153,6 +249,9 @@
   const clk = m => { const x = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
   const num = (v, d) => Number(v).toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d });
   const px = v => { const r = Math.round(v / 0.25) * 0.25; return num(r, r % 1 === 0 ? 0 : 2); };
+  // the price on the narrow scale of a split-screen window: no thousands gap (27514, 7428,75)
+  const pxA = v => WIN ? px(v).replace(/\s/g, '') : px(v);
+  const AXF = WIN ? 8.5 : 10.5;
   // spec §6: shares computed before rounding, shown with one decimal and no trailing zero; details may show two
   const pct = v => { const r = Math.round(v * 10) / 10; return num(r, Number.isInteger(r) ? 0 : 1) + '%'; };
   const pct2 = v => { const r = Math.round(v * 100) / 100; return num(r, Number.isInteger(r) ? 0 : (Math.round(r * 10) === r * 10 ? 1 : 2)) + '%'; };
@@ -298,6 +397,9 @@
     if (!conf) {
       res.status = obs >= S.end ? 'noconf' : 'waiting';
       if (res.bside) res.taken = taken(res.bside, res.bside === 1 ? res.idrH : res.idrL, S.formed, lim);
+      // operator 02.12 (fourth round): from the end of the box hour the grid stands on BOTH sides until the confirmation —
+      // «мы же ещё не знаем, в какую сторону точно закроется, но я уже должен предполагать»
+      res.takenU = taken(1, res.idrH, S.formed, lim); res.takenD = taken(-1, res.idrL, S.formed, lim);
       return (D.S[key] = res);
     }
     const side = conf.side;
@@ -359,12 +461,17 @@
   // the confirmation (or the break), no longer a question: quiet round dots (not dashes, which are IDR's); 'next' — the
   // first one not reached yet, the trader's question «will it get there?»: the strongest; 'far' — the ones beyond it
   function stdState(s, l) {
-    const p = gridSide(s);
-    if (l.type !== 'std' || !p || l.dir !== p) return 'plain';
-    const e = ((s.failed ? s.takenN : s.taken) || []).find(z => z.j === l.j);
+    if (l.type !== 'std') return 'plain';
+    const p = playSide(s);
+    let e;
+    if (p) { if (l.dir !== p) return 'plain'; e = ((s.failed ? s.takenN : s.taken) || []).find(z => z.j === l.j); }
+    else if (s.takenU) e = (l.dir > 0 ? s.takenU : s.takenD).find(z => z.j === l.j);   // both sides before the confirmation
+    else return 'plain';
     return e && e.t ? 'taken' : e ? 'next' : 'far';
   }
-  const stdShown = (s, l) => l.type !== 'std' || (st.L.std && (!gridSide(s) || l.dir === gridSide(s)));
+  // operator 02.12 (fourth round): both sides until the confirmation (was: the box colour's side, operator 11.11); after
+  // it the side in play only
+  const stdShown = (s, l) => l.type !== 'std' || (st.L.std && (!playSide(s) || l.dir === playSide(s)));
   function where(s, p) {
     const L = levels(s).filter(l => l.type !== 'open').sort((a, b) => a.p - b.p), w = s.idrH - s.idrL;
     let best = null;
@@ -3956,7 +4063,7 @@
   const st = {
     session: 'RDR', rp: null, v0: 545, v1: 975, p0: null, p1: null, auto: true,
     // operator 02.12: the lower window «Окна семьи» (opens on hover, scrolls) is not used: off by default, ⚙ → Слои brings it back
-    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, vib: true, det: false, sweep: false, cells: false },
+    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, pstd: true, vib: true, det: false, sweep: false, cells: false },
     ev: 'R', mode: 'bounds', view: 'auto', scope: 'weekday', area: null, tool: false, col: null,
     hover: null, pin: null, mx: -1, my: -1, drag: null, stripH: 46, stripPin: false, menu: false,
     detH: 22, detPin: false, detOver: false, navHover: false
@@ -4019,7 +4126,7 @@
 
   // ---------- geometry ----------
   function geom(ctx) {
-    const W = cv.clientWidth, H = cv.clientHeight, handleH = st.L.det ? 22 : 0, axisW = 66, timeH = 28;
+    const W = cv.clientWidth, H = cv.clientHeight, handleH = st.L.det ? 22 : 0, axisW = WIN ? 38 : 66, timeH = 28;   // a window of the split screen: the scale ~half as wide (operator 02.12)
     const bounds = !!(ctx.F && ctx.F.N) && st.mode === 'bounds';
     // the price column holds R and X in one column in «Границы хода» (each its own 100 %; operator 2026-10-06: one
     // column, not two), one M5 column in «Путь семьи»
@@ -4082,9 +4189,18 @@
     // … but only when it is near (within 30 % of the frame): a far one (+10) gets an edge marker instead (drawLevels), so
     // the candles stay tall
     if (isFinite(lo) && s.drH != null && st.L.std) {
-      const nx = levels(s).find(l => stdState(s, l) === 'next'), room = (hi - lo) * 0.3;
-      if (nx && nx.p <= hi + room && nx.p >= lo - room) { lo = Math.min(lo, nx.p); hi = Math.max(hi, nx.p); }
+      const room = (hi - lo) * 0.3, lo0 = lo, hi0 = hi;
+      // one per side before the confirmation; operator 02.12: both ±0,5 always in the frame then («в две стороны, 0,5, 0,5,
+      // чтобы это было видно»)
+      for (const nx of levels(s).filter(l => stdState(s, l) === 'next'))
+        if ((nx.j === 1 && !playSide(s)) || (nx.p <= hi0 + room && nx.p >= lo0 - room)) { lo = Math.min(lo, nx.p); hi = Math.max(hi, nx.p); }
     }
+    // operator 02.12: a profile chosen in «Профиль дня» brings its lines into the frame, both sides of it (Range
+    // expansion: +1 SD and −1 SD of the RDR)
+    if (isFinite(lo) && typeof PROF !== 'undefined' && PROF.sel && PROF.sel.inst === A.inst && A.src === 'live' && ctx.live)
+    { const L = profKeys(ctx, PROF.sel.key).L;
+      for (const l of L) { lo = Math.min(lo, l.p); hi = Math.max(hi, l.p); }
+      if (L.length) { const r = (hi - lo) * 0.05; lo -= r; hi += r; } }   // room for the words above the top line
     if (!isFinite(lo)) { lo = 24400; hi = 24800; }
     // room under the lowest content for the time band's columns and hills to rise into (bandOverlay): they never cover
     // candles, the box or a live zone, so they need free space below them (operator 2026-10-06)
@@ -4119,13 +4235,17 @@
     PB.paint = !!mapCtx.F?._pb;
     drawBoxes(c, ctx);
     drawMidnight(c, 0, V.plot.h);
+    drawPastStd(c, ctx);              // STD grids of ADR, ODR, yesterday's RDR, both sides (operator 02.12, fourth round)
     if (st.L.prev) drawPrev(c, ctx);
+    drawRefs(c, ctx);                 // script 90's PDH … PML, 8:30, 9:30 (operator 02.12)
     if (st.L.vib) drawVib(c, ctx);
     // the corridor of a hovered band first (its prices on the scale), then the link (its time on the axis), then the film
     if (F && !continuationMode() && !ancOn()) { drawHighlight(c, mapCtx); linkOf(mapCtx); }
     if (continuationMode()) continuationDraw(c,ctx);
     if (F && st.mode === 'path') drawFilm(c, ctx);
     drawLevels(c, ctx);
+    drawKnots(c, ctx);                // knots of STD levels of different sessions (operator 02.12); over today's grid, so a
+                                      // step of today's that meets another session's shows green (seventh round)
     drawSd10Midnight(c, ctx);
     drawReference(c, ctx);
     if (F && st.mode === 'bounds' && !ancOn()) { if (st.L.zones) drawClouds(c, cloudCtx); drawMemberPath(c, mapCtx); }
@@ -4161,6 +4281,7 @@
     drawTags(c, ctx);
     if (!continuationMode()) profChart(c, ctx);   // «Профиль дня»: the lines that define the chosen profile (prof235.js)
     drawAlerts(c);
+    drawAnnotations235(c, ctx);
     drawCross(c);
     c.restore();
     if (F && V.stripOn) { c.save(); c.globalAlpha = cfg.bandA / 100; drawBand(c, mapCtx); c.restore(); }   // full zone events, never the compact cloud's display nodes
@@ -4228,40 +4349,285 @@
     for (let j = 0; j < i; j++) { const s = sess(ctx.D, ORDER[j], ctx.obs, ctx.live); if (s.drH != null && s.complete) out.push({ k: ORDER[j], name: ORDER[j], col: C[ORDER[j]], s }); }
     return out;
   }
-  // operator 02.12: DR / IDR of the three sessions must not merge into one noise. Asia (ADR) the palest and thinnest,
-  // London (ODR) more saturated and thicker, the regular session (RDR, yesterday's and today's) white and the thickest.
-  const SESS_STY = { ADR: { col: '#9A8FD0', a: 0.42, w: 1 }, ODR: { col: '#E27AB8', a: 0.75, w: 1.5 }, RDR: { col: '#FFFFFF', a: 0.9, w: 2.2 } };
+  // ---------- the line grammar of 23.5 (operator 02.12, second round; meaning/13 «Грамматика линий») ----------
+  // Every kind of line has its own drawing, so the eye learns it:
+  //   solid            DR of a session (today's white; yesterday's RDR steel; ODR pink; ADR lavender)
+  //   short dash       today's IDR (only the session on screen)
+  //   soft band        the IDR of a past session: from its DR edge to its IDR edge, never a second line
+  //   round dots       opens: 8:30 coral, 9:30 yellow (= the RDR open), the ADR / ODR open in its hue
+  //   dash-dot         00:00 NY, the same pattern as the midnight vertical
+  //   long dash + tag  TradingView's script 90: PDH / PDL, PWH / PWL, PMH / PML, its colours, a filled tag as there
+  //   fine dash        a knot of STD levels of different sessions within a couple of points (a trigger)
+  // A label stands ON its line, in a gap cut out of it (as TradingView writes a line's text), in the line's colour.
+  // operator 02.12 (third round): calmer by about a fifth — less saturated hues, fainter bands and labels — and weight by
+  // importance: the higher the timeframe or the more decisive the level, the thicker its line and the larger its tag
+  // (RDR > ODR > ADR; PMH > PWH > PDH; 9:30 > 8:30). Each family has its own lettering, so it is known before it is read:
+  // sessions — plain sans, in the session's colour; times (8:30, 9:30, 00:00) — monospaced figures; levels of the higher
+  // timeframes (PDH … PML) — bold capitals on a filled tag.
+  const SESS_STY = { ADR: { col: '#8E86C0', a: 0.5, w: 1.1, fs: 9.5 }, ODR: { col: '#C483A8', a: 0.62, w: 1.4, fs: 10 }, RDR: { col: '#8B9DB6', a: 0.75, w: 1.9, fs: 10.5 } };
   const styOf = k => SESS_STY[k === 'PREV' ? 'RDR' : k] || SESS_STY.RDR;
+  const REF_C = { PDH: '#B95077', PDL: '#B95077', PWH: '#4A85C2', PWL: '#4A85C2', PMH: '#9568B5', PML: '#9568B5', '8:30': '#C98A72', '9:30': '#E2B33C' };
+  // line width, tag font size, line opacity by importance
+  const REF_W = { PDH: [1.1, 9.5, 0.8], PDL: [1.1, 9.5, 0.8], PWH: [1.5, 10.5, 0.7], PWL: [1.5, 10.5, 0.7], PMH: [1.9, 11.5, 0.75], PML: [1.9, 11.5, 0.75], '8:30': [1.6, 9.5, 0.7], '9:30': [2.6, 12, 0.95] };
+  const MONO = 'Consolas, "Cascadia Mono", "SF Mono", Menlo, monospace';
+  // operator 02.12 (sixth round): the knot's tolerance a third of what it was — «буквально 1 пункт» on NQ
+  const CF_TOL = { NQ: 1, ES: 0.25, YM: 2 };
   const PREV_END = -480;   // yesterday's RDR ends at 16:00 (-480 min from today's midnight)
-  // operator 02.12: a past session's line stays within its own time; it is carried forward only while the price is at
-  // its level now (the last M5 touches it within a tenth of that session's IDR), so the line that matters shows itself.
-  // Yesterday's RDR is carried forward whole until today's RDR box is formed.
+  const prevEnd = P => P.k === 'PREV' ? PREV_END : SESS[P.k].end;
+  const prevTol = P => Math.max(0.1 * (P.s.idrH - P.s.idrL), 4 * ((A.day && A.day.tick) || 0.25));
+  const closedBars = ctx => { const by = ctx.live ? NOW + 5 : ctx.obs; return ctx.D.bars.filter(b => b.t + 5 <= by); };
+  // ---------- ahead / reached (operator 02.12, fifth round; meaning/30-fasety-linij-23-5.md) ----------
+  // «Всё, что достигнуто — пунктиром. Всё, что ожидается — жирное». A level is AHEAD until a closed M5 trades at it
+  // (low ≤ level ≤ high) after the level was born; from that candle on it is REACHED: the line goes on dashed, thinner
+  // and quieter, its tag turns hollow. The solid part before the touch keeps the history: «it waited until here».
+  const REACHED_DASH = [3, 4];   // short, so it is never taken for today's IDR (a long dash)
+  function reachT(ctx, p, from) {
+    for (const b of closedBars(ctx)) if (b.t >= from && b.l <= p && b.h >= p) return b.t;
+    return null;
+  }
+  function stateLine(c, p, x0, hitT, col, w, a, ra = 0.55) {
+    const y = Math.round(V.Y(p)) + 0.5, xa = Math.max(0, x0);
+    if (y < 0 || y > V.plot.h || xa >= V.plot.w) return;
+    const xh = hitT == null ? V.plot.w : Math.min(V.plot.w, Math.max(xa, V.X(hitT + 2.5)));
+    c.setLineDash([]); c.lineWidth = w; c.strokeStyle = rgba(col, a);
+    if (xh > xa) { c.beginPath(); c.moveTo(xa, y); c.lineTo(xh, y); c.stroke(); }
+    if (hitT != null && xh < V.plot.w) {
+      c.lineWidth = Math.max(1, w * 0.8); c.strokeStyle = rgba(col, a * ra); c.setLineDash(REACHED_DASH);
+      c.beginPath(); c.moveTo(xh, y); c.lineTo(V.plot.w, y); c.stroke(); c.setLineDash([]);
+    }
+  }
+  // the price is at the level now: the last closed M5 touches it within a tenth of that session's IDR
   function prevActive(ctx, P, p) {
-    const by = ctx.live ? NOW + 5 : ctx.obs, bars = ctx.D.bars;
-    let b = null;
-    for (let i = bars.length - 1; i >= 0; i--) if (bars[i].t + 5 <= by) { b = bars[i]; break; }
-    if (!b) return false;
-    const tol = Math.max(0.1 * (P.s.idrH - P.s.idrL), 4 * ((A.day && A.day.tick) || 0.25));
-    return b.l <= p + tol && b.h >= p - tol;
+    const b = closedBars(ctx).pop();
+    return !!b && b.l <= p + prevTol(P) && b.h >= p - prevTol(P);
   }
-  function prevSpan(ctx, P, p) {
-    const end = P.k === 'PREV' ? PREV_END : SESS[P.k].end;
-    if (P.k === 'PREV' && ctx.obs < SESS.RDR.formed) return [end, true];
-    return [end, prevActive(ctx, P, p)];
-  }
-  function drawPrev(c, ctx) {
-    const h = hv();
-    for (const P of prevList(ctx)) {
-      const s = P.s, sty = styOf(P.k), x0 = Math.max(V.plot.x, V.X(P.k === 'PREV' ? Math.max(st.v0, P.s.start) : SESS[P.k].start));
-      for (const [p, type] of [[s.drH, 'dr'], [s.drL, 'dr'], [s.idrH, 'idr'], [s.idrL, 'idr']]) {
-        const [end, act] = prevSpan(ctx, P, p), x1 = act ? V.plot.w : Math.min(V.plot.w, V.X(end));
-        if (x1 <= x0) continue;
-        const on = h && h.k === 'prev' && h.id === P.k && Math.abs(h.p - p) < 1e-6, y = Math.round(V.Y(p)) + 0.5;
-        c.strokeStyle = rgba(sty.col, on ? 1 : Math.min(1, sty.a * (type === 'dr' ? 1 : 0.8) * cfg.prevA / 46));
-        c.lineWidth = type === 'dr' ? sty.w : Math.max(0.8, sty.w * 0.75); c.setLineDash(type === 'dr' ? [] : DASH[cfg.idrDash] || []);
-        c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke(); c.setLineDash([]);
+  // operator 02.12: a past level earns its length. After its session ended, the price came to it (a closed M5 within a
+  // tenth of its IDR) and went away from it again, back to the side it came from, by at least half that session's IDR
+  // within the next hour, before closing through it. Returns the minute of that touch, or null.
+  function prevReaction(ctx, P, p) {
+    const bars = closedBars(ctx), tol = prevTol(P), away = Math.max(0.5 * (P.s.idrH - P.s.idrL), 8 * ((A.day && A.day.tick) || 0.25));
+    for (let i = 1; i < bars.length; i++) {
+      const b = bars[i];
+      if (b.t < prevEnd(P) || !(b.l <= p + tol && b.h >= p - tol)) continue;
+      const from = Math.sign(bars[i - 1].c - p);
+      if (!from) continue;
+      for (let j = i; j < Math.min(bars.length, i + 13); j++) {
+        const q = bars[j];
+        if (j > i && from * (q.c - p) < -tol) break;                     // closed through it: no reaction
+        if (from > 0 ? q.h >= p + away : q.l <= p - away) return b.t;
       }
     }
+    return null;
+  }
+  // the two edges of every past session: its DR edge with the band to its IDR edge; alive = carried to the right edge
+  function prevEdges(ctx) {
+    const out = [];
+    for (const P of prevList(ctx)) for (const dir of [1, -1]) {
+      const dr = dir > 0 ? P.s.drH : P.s.drL, idr = dir > 0 ? P.s.idrH : P.s.idrL;
+      const rx = prevReaction(ctx, P, dr), now = prevActive(ctx, P, dr);
+      out.push({ P, dir, dr, idr, rx, alive: rx != null || now, name: (P.k === 'PREV' ? 'RDR' : P.k) + (dir > 0 ? ' high' : ' low') });
+    }
+    return out;
+  }
+  function drawPrev(c, ctx) {
+    const h = hv(), f = cfg.prevA / 46;
+    for (const E of prevEdges(ctx)) {
+      const P = E.P, sty = styOf(P.k), x0 = Math.max(0, V.X(P.k === 'PREV' ? P.s.start : SESS[P.k].start));
+      const x1 = E.alive ? V.plot.w : Math.min(V.plot.w, V.X(prevEnd(P)));
+      if (x1 <= x0) continue;
+      const on = h && h.k === 'prev' && h.id === P.k && (Math.abs(h.p - E.dr) < 1e-6 || Math.abs(h.p - E.idr) < 1e-6);
+      const ya = V.Y(E.dr), yb = V.Y(E.idr), y = Math.round(ya) + 0.5;
+      // the band fades from the DR edge toward the IDR edge (the wick part of the box hour); operator 02.12 (fourth round):
+      // about 15 % brighter, so the place where the IDR began is seen
+      const g = c.createLinearGradient(0, ya, 0, yb), ba = Math.min(1, on ? 0.38 : (E.alive ? 0.104 : 0.063) * f);
+      g.addColorStop(0, rgba(sty.col, ba)); g.addColorStop(1, rgba(sty.col, ba * 0.4));
+      c.fillStyle = g; c.fillRect(x0, Math.min(ya, yb), x1 - x0, Math.max(1, Math.abs(yb - ya)));
+      c.strokeStyle = rgba(on ? mixW(sty.col, 0.25) : sty.col, on ? 1 : Math.min(1, sty.a * (E.alive ? 1 : 0.7) * f)); c.lineWidth = on ? sty.w + 0.8 : sty.w; c.setLineDash([]);
+      c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke();
+      // operator 02.12: where the band ends — the IDR edge — over the box hour only; fourth round: white, in the long dash
+      // of the PDH / PWH lines, so it is seen
+      const xb1 = Math.min(V.plot.w, V.X(P.s.formed)), yi = Math.round(yb) + 0.5;
+      if (xb1 > x0) {
+        c.strokeStyle = rgba('#E6E9EE', on ? 1 : 0.72); c.lineWidth = 1.2; c.setLineDash([12, 5]);
+        c.beginPath(); c.moveTo(x0, yi); c.lineTo(xb1, yi); c.stroke(); c.setLineDash([]);
+      }
+      // where the level earned its length: a small notch at the touch the price turned from
+      if (E.rx != null && !on) { const xr = V.X(E.rx + 2.5); if (xr > x0 && xr < V.plot.w) { c.fillStyle = rgba(sty.col, 0.9); c.fillRect(Math.round(xr) - 1, y - 3.5, 2, 7); } }
+    }
+  }
+  // TradingView's script 90 on today's screen: PDH / PDL (our own M5, the futures' previous day 18:00–17:00 ET),
+  // PWH … PML (read from script 90 on the TradingView pane), the 8:30 and 9:30 opens (the open of that candle)
+  function refLevels(ctx) {
+    const out = [], R = (A.src === 'live' && A.day && A.day.refs) || {}, by = ctx.live ? NOW + 5 : ctx.obs;
+    // born: the higher-timeframe levels with the futures day (18:00 ET), an open with its own candle — reached when a
+    // later candle comes back to it
+    for (const k of ['PMH', 'PML', 'PWH', 'PWL', 'PDH', 'PDL']) if (Number.isFinite(R[k])) out.push({ id: k, p: R[k], col: REF_C[k], kind: 'ref', t0: -360, hit: reachT(ctx, R[k], -360) });
+    for (const [t, nm] of [[510, '8:30'], [570, '9:30']]) {
+      const b = ctx.D.bars.find(q => q.t === t);
+      if (b && b.t < by) out.push({ id: nm, p: b.o, col: REF_C[nm], kind: 'open', t0: t, hit: reachT(ctx, b.o, t + 5) });
+    }
+    return out;
+  }
+  // fifth round: every one of them a solid line while ahead, dashed from the touch on (the pattern no longer names the
+  // kind: the tag's shape does — a hexagon for the static levels of the higher timeframes, a round pill for the times)
+  function drawRefs(c, ctx) {
+    for (const r of refLevels(ctx)) { const [lw, , la] = REF_W[r.id]; stateLine(c, r.p, V.X(r.t0), r.hit, r.col, lw, la); }
+  }
+  // operator 02.12 (fourth round): «постоянно держи в две стороны ADR и ODR, и предыдущего дня RDR, Standard Deviation
+  // все». Sixth round: a past session's grid (prevList: yesterday's RDR and today's sessions before the one on screen),
+  // both sides, steps 0,5 … 4 and 10 from the IDR edges, is drawn over the width of ITS OWN BOX only, each step named at
+  // the left of the box («0,5», «1» … «10»), as today's box names its fractions; only the steps that meet another
+  // session's (the knots, drawKnots) go on to the right edge — «чтобы не было куча всяких линий». The grid of the
+  // session on screen goes to the right edge (drawLevels).
+  const stepLbl = j => j % 2 ? num(j * 0.5, 1) : String(j / 2);
+  function pastStd(ctx) {
+    const out = [], rays = new Set(sd10Rays(ctx).map(r => r.k));
+    for (const P of prevList(ctx)) {
+      const s = P.s, w = s.idrH - s.idrL;
+      if (!(w > 0)) continue;
+      for (const dir of [1, -1]) for (const j of STD_STEPS) {
+        if (j === 20 && rays.has(P.k)) continue;          // its ±10 is the brown ray with «10» at the right
+        const p = (dir > 0 ? s.idrH : s.idrL) + dir * j * w / 2;
+        out.push({ P, dir, j, p, name: (P.k === 'PREV' ? 'RDR вчера' : P.k) + ' ' + stepName(j, dir > 0) });
+      }
+    }
+    return out;
+  }
+  // seventh round (operator 02.12: «ты забыл с предыдущего RDR тоже показывать Standard Deviation»): yesterday's RDR box
+  // (9:30–10:30 of the day before) lies left of any view of today, so its grid stands PINNED at the left edge of the
+  // chart, an hour wide, its steps named as the others, «RDR вчера» where its box would be. Only while the left edge is
+  // free of boxes (today's or a past session's): over a box the column would be read as that box's grid. Its knots are
+  // green lines across the chart whatever the view (drawKnots).
+  const PIN_X = 30;
+  function prevPin(ctx) {
+    const L = prevList(ctx), P = L.find(P => P.k === 'PREV');
+    if (!P || V.X(P.s.formed) > 0) return null;
+    const pin = { x0: PIN_X, x1: PIN_X + Math.max(24, Math.min(60, V.X(60) - V.X(0))) };
+    const boxes = L.filter(Q => Q.k !== 'PREV').map(Q => Q.s).concat(ctx.s && ctx.s.drH != null ? [ctx.s] : []);
+    for (const s of boxes) if (V.X(s.formed) > 0 && V.X(s.start) < pin.x1 + 24) return null;
+    return pin;
+  }
+  function drawPastStd(c, ctx) {
+    if (!st.L.pstd || !st.L.std) return;
+    const h = hv(), pxPer = V.plot.h / (V.p1 - V.p0), fs = cfg.fracLbl, KM = knotMap(ctx), pin = prevPin(ctx);
+    let pinShown = 0;
+    c.save(); c.textAlign = 'right'; c.textBaseline = 'middle';
+    for (const q of pastStd(ctx)) {
+      const s = q.P.s, pinned = q.P.k === 'PREV' && pin, y = Math.round(V.Y(q.p)) + 0.5;
+      const x0 = pinned ? pin.x0 : V.X(s.start), x1 = pinned ? pin.x1 : Math.min(V.plot.w, V.X(s.formed));
+      if (x1 <= 0 || x0 >= V.plot.w || y < 0 || y > V.plot.h) continue;
+      if (pinned) pinShown++;
+      const sty = styOf(q.P.k), on = h && h.k === 'pstd' && Math.abs(h.p - q.p) < 1e-9, K = KM.get(q.P.k + '|' + q.dir + '|' + q.j);
+      c.strokeStyle = rgba(sty.col, on ? 1 : 0.3 + 0.2 * sty.a); c.lineWidth = on ? 1.6 : 1; c.setLineDash([]);
+      c.beginPath(); c.moveTo(Math.max(0, x0), y); c.lineTo(x1, y); c.stroke();
+      // the step at the left of the box, small, on a dark plate; all of them while the steps stand ≥ 11 px apart, else
+      // the whole ones, else only the 10; a step in a knot always, in the knot's green (seventh round)
+      const stepPx = (s.idrH - s.idrL) / 2 * pxPer;
+      if (x0 - 4 > 10 && (K || stepPx >= 11 || (stepPx >= 5.5 && q.j % 2 === 0) || q.j === 20)) {
+        const t = stepLbl(q.j);
+        c.font = (K && K.n >= 3 ? '700 ' : K ? '600 ' : '') + fs + 'px ' + FONT;
+        const tw = c.measureText(t).width;
+        c.fillStyle = rgba(C.bg, 0.85); c.fillRect(x0 - 4 - tw - 2, y - fs / 2 - 1.5, tw + 4, fs + 3);
+        c.fillStyle = K ? rgba(knotCol(K), 1) : rgba(mixHex(sty.col, '#8C95A3', 0.35), on ? 1 : 0.8); c.fillText(t, x0 - 4, y);
+      }
+    }
+    // the name of the pinned grid where its box would be (between its two IDR edges), quiet, as the box names
+    if (pin && pinShown) {
+      const P = prevList(ctx).find(P => P.k === 'PREV'), ym = V.Y((P.s.idrH + P.s.idrL) / 2);
+      if (ym > 12 && ym < V.plot.h - 6) {
+        c.textAlign = 'left'; c.font = '500 9.5px ' + FONT;
+        c.fillStyle = rgba(mixHex(styOf('PREV').col, '#8C95A3', 0.35), 0.85); c.fillText('RDR вчера', 6, ym);
+      }
+    }
+    c.restore();
+  }
+  // operator 02.12: the STD levels of ADR, ODR, today's RDR and yesterday's RDR stay after their session, but only where
+  // levels of two or more sessions meet within a couple of points (CF_TOL): such a knot is a place the price may come
+  // to. Each session's grid on its side in play (the box colour's before a confirmation, the break's after a break),
+  // steps 0,5 … 4 and 10 of its IDR from its IDR edge, as the STD grid of the screen. A knot the price has reached
+  // after it formed ends there.
+  function stdKnots(ctx) {
+    const lv = [], tol = CF_TOL[A.inst] || 3;
+    const add = (k, s, side, from) => {
+      if (!side || !(s.idrH > s.idrL)) return;
+      const w = s.idrH - s.idrL, edge = side > 0 ? s.idrH : s.idrL;
+      for (const j of STD_STEPS) lv.push({ k, j, side, start: s.start, p: edge + side * j * w / 2, name: (k === 'PREV' ? 'RDR вчера' : k) + ' ' + stepName(j, side > 0), from });
+    };
+    // operator 02.12 (fourth round): every grid on both sides; only the session on screen, once confirmed, keeps its side
+    // in play (the levels against it are not drawn, so they make no knot)
+    if (PREV) for (const d of [1, -1]) add('PREV', PREV, d, PREV.formed);
+    for (const k of ORDER) {
+      const s = sess(ctx.D, k, ctx.obs, ctx.live);
+      if (!s.complete || s.drH == null) continue;
+      const p = k === ctx.s.k ? playSide(s) : 0;
+      for (const d of p ? [p] : [1, -1]) add(k, s, d, s.formed);
+    }
+    lv.sort((a, b) => a.p - b.p);
+    const out = [], bars = closedBars(ctx);
+    for (let i = 0; i < lv.length;) {
+      let j = i + 1;
+      while (j < lv.length && lv[j].p - lv[j - 1].p <= tol && lv[j].p - lv[i].p <= 2 * tol) j++;
+      const g = lv.slice(i, j), ks = new Set(g.map(q => q.k));
+      if (ks.size >= 2) {
+        const p = g.reduce((a, q) => a + q.p, 0) / g.length, from = Math.max(...g.map(q => q.from)), lo = Math.min(...g.map(q => q.p)), hi = Math.max(...g.map(q => q.p));
+        const hit = bars.find(b => b.t >= from && b.l <= hi && b.h >= lo);
+        // n = how many sessions meet here; t0 = the start of the earliest one's box (the line is drawn from there);
+        // mem = the steps that make it (session | side | step), to colour their numbers
+        out.push({ p, lo, hi, from, t0: Math.min(...g.map(q => q.start)), n: ks.size, mem: g.map(q => q.k + '|' + q.side + '|' + q.j), hit: hit ? hit.t : null, name: [...new Map(g.map(q => [q.k, q.name])).values()].join(' · ') });
+      }
+      i = j;
+    }
+    return out;
+  }
+  // seventh round (operator 02.12: «если есть совпадение … рисуй зелёным; ещё больше — те, которые 3 раза»): two
+  // sessions — green; three or more — a brighter green, thicker; a mint green apart from the candles' teal
+  const KNOT_G2 = '#4CBF86', KNOT_G3 = '#7DF0AE';
+  const knotCol = K => K.n >= 3 ? KNOT_G3 : KNOT_G2;
+  function knotMap(ctx) {
+    const m = new Map();
+    if (st.L.std) for (const K of stdKnots(ctx)) for (const k of K.mem) if (!m.has(k) || m.get(k).n < K.n) m.set(k, K);
+    return m;
+  }
+  function drawKnots(c, ctx) {
+    if (!st.L.std) return;
+    // operator 02.12 (fourth round): a knot not reached yet is the strongest of the STD lines; fifth round: solid while
+    // ahead, dashed and nameless from the touch on; sixth round: the line bright, its name plain and small over the
+    // middle of the line (drawKnotNames); seventh round: green, and drawn from the box of the earliest session in it
+    // («дотягивай ту линию, которая с 3,5 RDR прошлой сессии … по экрану»), quieter until the knot formed (the later
+    // box's end), so the picture does not say the knot was there before
+    for (const K of stdKnots(ctx)) {
+      const col = knotCol(K), w = K.n >= 3 ? 2.2 : 1.5, a = K.n >= 3 ? 1 : 0.9;
+      const xs = Math.max(0, V.X(K.t0)), xf = Math.min(V.plot.w, V.X(K.from)), y = Math.round(V.Y(K.p)) + 0.5;
+      if (xf > xs && y >= 0 && y <= V.plot.h) {
+        c.strokeStyle = rgba(col, a * 0.4); c.lineWidth = 1; c.setLineDash([]);
+        c.beginPath(); c.moveTo(xs, y); c.lineTo(xf, y); c.stroke();
+      }
+      stateLine(c, K.p, V.X(K.from), K.hit, col, w, a);
+    }
+  }
+  // the names of the knots not reached yet: small regular type just above the line, in the middle of its visible stretch,
+  // with a soft shadow instead of a plate; drawn over the candles (drawTags calls it); «−1,0» written «−1»
+  function drawKnotNames(c, ctx) {
+    if (!st.L.std) return;
+    c.save(); c.font = '9.5px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'bottom';
+    c.shadowColor = 'rgba(0,0,0,.9)'; c.shadowBlur = 3;
+    const used = [];
+    for (const K of stdKnots(ctx)) {
+      if (K.hit != null) continue;
+      const y = Math.round(V.Y(K.p)), x0 = Math.max(0, V.X(K.from)), x1 = V.plot.w - 80;
+      if (y < 14 || y > V.plot.h - 4 || x1 - x0 < 80) continue;
+      c.font = (K.n >= 3 ? '600 10px ' : '9.5px ') + FONT;
+      const t = K.name.replace(/,0\b/g, ''), tw = c.measureText(t).width;
+      let xm = (x0 + x1) / 2;
+      for (let n = 0; n < 4; n++) {
+        const u = used.find(u => Math.abs(u.y - y) < 11 && Math.abs(u.x - xm) < (u.w + tw) / 2 + 12);
+        if (!u) break;
+        xm = u.x + (u.w + tw) / 2 + 16;
+      }
+      used.push({ x: xm, y, w: tw });
+      c.fillStyle = rgba(knotCol(K), K.n >= 3 ? 0.95 : 0.8); c.fillText(t, xm, y - 2);
+    }
+    c.restore();
   }
   function vibsKnown(ctx) {
     const by = ctx.live ? NOW : ctx.obs;
@@ -4276,8 +4642,9 @@
       const on = h && h.k === 'vib' && h.t === v.t;
       // a worked-out VI (touched) stops at the touch and takes the spent shade of the colour catalogue (entry 26)
       const vf = cfg.vibA / 20, done = v.fill != null, vc = done ? SPENT : C.vib;
-      c.fillStyle = rgba(vc, Math.min(1, done ? (on ? 0.08 : 0.04) * vf : (on ? 0.34 : 0.2) * vf));
+      c.fillStyle = rgba(vc, Math.min(1, done ? (on ? 0.2 : 0.04 * vf) : on ? 0.55 : 0.2 * vf));
       c.fillRect(x0, y0 - 1, x1 - x0, Math.max(2, y1 - y0 + 2));
+      if (on) { c.strokeStyle = rgba(vc, 0.95); c.lineWidth = 1; c.strokeRect(Math.round(x0) + 0.5, Math.round(y0 - 1) + 0.5, Math.round(x1 - x0) - 1, Math.max(2, Math.round(y1 - y0 + 2)) - 1); }
       c.fillStyle = rgba(vc, Math.min(1, done ? (on ? 0.25 : 0.12) * vf : on ? 0.9 : 0.5 * vf));
       c.fillRect(x0, y0 - 1, 1.5, Math.max(2, y1 - y0 + 2));
       // its name inside the rectangle at the right end, only when it fits (operator 2026-10-06)
@@ -4393,9 +4760,12 @@
     const x0 = V.X(s.start), x1 = V.plot.w, h = hv();
     if (x1 <= x0) return;
     const play = gridSide(s);
-    const line = (p, col, a, w, dash) => { const y = Math.round(V.Y(p)) + 0.5; c.strokeStyle = rgba(col, a); c.lineWidth = w; c.setLineDash(dash); c.beginPath(); c.moveTo(Math.max(x0, 0), y); c.lineTo(x1, y); c.stroke(); c.setLineDash([]); };
+    // operator 02.12 (fifth round): the hovered level itself lights up (full brightness, a little thicker), no white line
+    let lit = false;
+    const line = (p, col, a, w, dash) => { const y = Math.round(V.Y(p)) + 0.5; c.strokeStyle = rgba(col, a); c.lineWidth = lit ? w + 1 : w; c.setLineDash(dash); c.beginPath(); c.moveTo(Math.max(x0, 0), y); c.lineTo(x1, y); c.stroke(); c.setLineDash([]); };
     for (const l of levels(s)) {
       const on = h && h.k === 'lvl' && h.id === l.id;
+      lit = !!on;
       if (l.type === 'std') {
         if (!stdShown(s, l)) continue;
         const inPlay = play === l.dir, ss = stdState(s, l);
@@ -4405,13 +4775,14 @@
         else line(l.p, C.std, on ? 1 : (inPlay ? cfg.stdA : cfg.stdOffA) / 100, 1, []);
       } else if (l.type === 'dr') line(l.p, s.k === 'RDR' ? '#FFFFFF' : mixHex(styOf(s.k).col, sideCol(s, C.dr), 0.3), on ? 1 : cfg.drA / 100, s.k === 'RDR' ? Math.max(2.2, +cfg.drW) : styOf(s.k).w + 0.3, []);
       else if (l.type === 'idr') line(l.p, s.k === 'RDR' ? '#E6E9EE' : mixHex(styOf(s.k).col, sideCol(s, C.idr), 0.3), on ? 1 : cfg.idrA / 100, s.k === 'RDR' ? Math.max(1.6, +cfg.idrW) : styOf(s.k).w, DASH[cfg.idrDash] || []);
-      else if (l.type === 'mid') line(l.p, C.mid, on ? 1 : cfg.midA / 100, 1.2, DASH[cfg.midDash] || []);
-      else if (l.type === 'open') line(l.p, C.open, on ? 0.9 : 0.5, 1, [1, 6]);
+      // fifth round: the IDR midpoint was too weak — a solid line, a little stronger, with its «0,5» tag (drawTags)
+      else if (l.type === 'mid') line(l.p, C.mid, on ? 1 : Math.max(0.85, cfg.midA / 100), 1.4, []);
+      // opens are round dots (line grammar 02.12); the RDR open is script 90's 9:30 line (drawRefs), not drawn twice
+      else if (l.type === 'open' && s.k !== 'RDR') { c.lineCap = 'round'; line(l.p, styOf(s.k).col, on ? 1 : 0.85, 2.2, [0.1, 5]); c.lineCap = 'butt'; }
     }
     // the next STD beyond the frame: a marker at the chart's edge with its name and price (operator 2026-10-06)
     if (st.L.std) {
-      const nx = levels(s).find(l => stdState(s, l) === 'next');
-      if (nx) {
+      for (const nx of levels(s).filter(l => stdState(s, l) === 'next')) {
         const y = V.Y(nx.p), up = y < 0;
         if (y < 0 || y > V.plot.h) {
           c.save(); c.font = '600 ' + cfg.lineLbl + 'px ' + FONT; c.fillStyle = '#FFFFFF'; c.textAlign = 'right'; c.shadowColor = 'rgba(0,0,0,.85)'; c.shadowBlur = 3;
@@ -4442,28 +4813,40 @@
   // a horizontal at the price of the 00:00 NY open, labelled «00:00». Both disappear at the NY close (17:00, the end of
   // the electronic session), so nothing hangs over from the day before. Colours lightened for the dark screen.
   const SD10_C = '#C0703A', MID_C = '#C9783A', NY_CLOSE = 1020;
+  // the ±10 rays of the sessions confirmed so far: reached from the end of the box hour on
+  function sd10Rays(ctx) {
+    const D = ctx.D, out = [];
+    if (!D || !D.bars.length || ctx.obs >= NY_CLOSE || !st.L.std) return out;
+    for (const k of ORDER) {
+      const s = sess(D, k, ctx.obs, ctx.live);
+      if (!s || !s.side || s.idrH == null || !(s.idrH > s.idrL)) continue;
+      const edge = s.side === 1 ? s.idrH : s.idrL, w = s.idrH - s.idrL;
+      for (const k10 of [10, -10]) { const p = edge - s.side * k10 * w; out.push({ k, p, x0: V.X(s.start), hit: reachT(ctx, p, s.formed) }); }
+    }
+    return out;
+  }
   function drawSd10Midnight(c, ctx) {
     const D = ctx.D;
     if (!D || !D.bars.length || ctx.obs >= NY_CLOSE) return;
-    const x1 = V.plot.w;
-    const ray = (p, x0, col, w, dash, text, a, right) => {
-      const y = Math.round(V.Y(p)) + 0.5;
-      if (y < 0 || y > V.plot.h || x0 >= x1) return;
-      c.strokeStyle = rgba(col, a); c.lineWidth = w; c.setLineDash(dash);
-      c.beginPath(); c.moveTo(Math.max(0, x0), y); c.lineTo(x1, y); c.stroke(); c.setLineDash([]);
-      c.font = '700 12px ' + FONT; c.textBaseline = 'bottom'; c.textAlign = right ? 'right' : 'left';
-      c.fillStyle = rgba(col, Math.min(1, a + 0.15)); c.fillText(text, right ? x1 - 6 : Math.max(4, x0 + 4), y - 2); c.textAlign = 'left';
-    };
-    if (st.L.std) for (const k of ORDER) {
-      const s = sess(D, k, ctx.obs, ctx.live);
-      if (!s || !s.side || s.idrH == null || !(s.idrH > s.idrL)) continue;
-      const edge = s.side === 1 ? s.idrH : s.idrL, w = s.idrH - s.idrL, x0 = V.X(s.start);
-      for (const k10 of [10, -10]) ray(edge - s.side * k10 * w, x0, SD10_C, 2, [], k + ' 10', 0.9, false);
+    // operator 02.12: the name stands ON the line, in a gap cut out of it; fifth round: solid while ahead, dashed from
+    // the touch; «ADR 10» stays at the left, the right end says only «10» (drawTags)
+    // seventh round (operator 02.12: «не таким жирным, он сильно жирный»): 2 px → 1,2 px, a little quieter
+    const pin = prevPin(ctx);           // the name stands right of yesterday's pinned grid, not over its numbers
+    for (const r of sd10Rays(ctx)) {
+      stateLine(c, r.p, r.x0, r.hit, SD10_C, 1.2, 0.62);
+      const y = Math.round(V.Y(r.p)) + 0.5, xa = Math.max(pin && st.L.pstd ? pin.x1 : 0, r.x0), text = r.k + ' 10';
+      if (y < 0 || y > V.plot.h || xa >= V.plot.w) continue;
+      c.font = '500 10.5px ' + FONT;
+      const tx = xa + 10, tw = c.measureText(text).width;
+      if (tx + tw + 6 >= V.plot.w) continue;
+      c.fillStyle = C.bg; c.fillRect(tx - 4, y - 2, tw + 8, 4);
+      c.textBaseline = 'middle'; c.fillStyle = rgba(SD10_C, r.hit != null ? 0.55 : 0.8); c.fillText(text, tx, y + 0.5);
     }
-    const b0 = D.bars.find(b => b.t === 0);
-    // operator 02.12: quieter, named at the right
-    if (b0 && ctx.obs >= 0) ray(b0.o, V.X(0), MID_C, 1, [5, 4], '00:00', 0.5, true);
+    // 00:00: solid while ahead, dashed after the price came back to it; its round tag at the right (drawTags)
+    const p0 = midnightOpen(ctx);
+    if (p0 != null) stateLine(c, p0, V.X(0), reachT(ctx, p0, 5), MID_C, 1.3, 0.7);
   }
+  const midnightOpen = ctx => { const b0 = ctx.D.bars.find(b => b.t === 0); return b0 && ctx.obs >= 0 && ctx.obs < NY_CLOSE ? b0.o : null; };
   function brightLine(c, p, text) {
     const y = Math.round(V.Y(p)) + 0.5;
     c.strokeStyle = 'rgba(246,248,252,.95)'; c.lineWidth = 2; c.setLineDash([]);
@@ -4479,8 +4862,10 @@
   function drawReference(c, ctx) {
     const h = hv();
     if (!h) return;
-    if (h.k === 'lvl' && h.l) brightLine(c, h.l.p, null);          // its name and price stand on the price scale
-    else if (h.k === 'prev') brightLine(c, h.p, null);
+    // operator 02.12 (fifth round): «эта линия белая, жирная — она мне не нужна … мне нужен этот элемент видеть больше»:
+    // the hovered element lights up where it is drawn (drawLevels, drawPrev, drawPastStd, drawVib); its price stays on
+    // the price scale, its words in the tooltip
+    void ctx;
   }
   // the chosen history session: its own path (M5 ranges and closes, in its own IDR units carried to today's scale, at
   // its real clock), its activation and its break; R and X are marked by drawPair. No arrow joins R and X (spec §8).
@@ -4530,9 +4915,11 @@
       if (!Number.isFinite(k.t)) continue;
       const x = V.X(k.t + (k.interval === '5' ? 2.5 : 0.5)), y = V.Y(k.price);
       if (x < 0 || x > V.plot.w) continue;
-      const col = k.color === 'green' ? '#00E676' : k.color === 'red' ? '#F23645' : '#787B86';
-      c.save(); c.globalAlpha = k.active ? 1 : 0.35; c.fillStyle = col;
-      c.beginPath(); c.arc(x, y, 7, 0, Math.PI * 2); c.fill(); c.restore();
+      // operator 02.12: see-through and a calmer green — a faint fill and a thin ring, the candle stays visible under it
+      const col = k.color === 'green' ? '#4CC38A' : k.color === 'red' ? '#E0606A' : '#787B86';
+      c.save(); c.globalAlpha = k.active ? 1 : 0.4;
+      c.fillStyle = rgba(col, 0.16); c.beginPath(); c.arc(x, y, 7, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = rgba(col, 0.7); c.lineWidth = 1.3; c.stroke(); c.restore();
     }
   }
   // today's candles; after the slice (replay) shown faint, never used
@@ -4569,9 +4956,18 @@
       const s = sess(ctx.D, k, ctx.obs, ctx.live);
       if (!s.conf) continue;
       const b = ctx.D.bars.find(q => q.t === s.conf - 5);
-      if (b) pill(c, V.X(b.t + 2.5), s.side === 1 ? V.Y(b.h) : V.Y(b.l), (s.side === 1 ? '↑ ' : '↓ ') + clk(s.conf), k === ctx.s.k ? 'rgba(8,153,129,.9)' : 'rgba(80,88,100,.8)', '#fff', s.side === 1);
-      if (s.failed) { const q = ctx.D.bars.find(z => z.t === s.failed - 5); if (q) pill(c, V.X(q.t + 2.5), s.side === 1 ? V.Y(q.l) : V.Y(q.h), 'Слом DR ' + (s.side === 1 ? '↓ ' : '↑ ') + clk(s.failed), 'rgba(159,29,36,.95)', '#fff', s.side !== 1); }
+      // operator 02.12: no capsule — a small triangle at the candle and the time beside it, quiet; the session on
+      // screen in the side's colour, the others grey
+      if (b) mark(c, V.X(b.t + 2.5), s.side === 1 ? V.Y(b.h) : V.Y(b.l), clk(s.conf), k === ctx.s.k ? (s.side === 1 ? C.up : C.dn) : '#7D8593', s.side === 1);
+      if (s.failed) { const q = ctx.D.bars.find(z => z.t === s.failed - 5); if (q) mark(c, V.X(q.t + 2.5), s.side === 1 ? V.Y(q.l) : V.Y(q.h), 'слом ' + clk(s.failed), k === ctx.s.k ? '#D9606A' : '#8A6A70', s.side !== 1); }
     }
+  }
+  function mark(c, x, y, text, col, up) {
+    const d = up ? -1 : 1, ty = y + d * 5;
+    c.fillStyle = rgba(col, 0.9); c.beginPath(); c.moveTo(x, ty); c.lineTo(x - 3.5, ty + d * 5); c.lineTo(x + 3.5, ty + d * 5); c.closePath(); c.fill();
+    c.save(); c.font = '500 9.5px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = 'rgba(0,0,0,.9)'; c.shadowBlur = 2;
+    c.fillStyle = rgba(mixW(col, 0.25), 0.8); const yy = ty + d * 12; c.fillText(text, x, yy); const w = c.measureText(text).width; c.restore();
+    (V.pills = V.pills || []).push([x - w / 2 - 2, yy - 7, x + w / 2 + 2, yy + 7]);
   }
   function drawNow(c, ctx) {
     // Operator 2026-10-16: midnight is the only standing time-divider. The cut stays in the clock/axis pill.
@@ -5455,52 +5851,105 @@
   }
   // names of the lines at their right end, just before the price scale, so nothing has to be scrolled to be read
   function drawTags(c, ctx) {
+    drawKnotNames(c, ctx);                                 // sixth round: the knots are named over their lines, quietly
     const items = [], s = ctx.s, xr = V.plot.w - 6;
     if (s.drH != null) {
-      const play = gridSide(s);
+      const play = gridSide(s), KM = knotMap(ctx);
       for (const l of levels(s)) {
         if (l.type === 'std' && !stdShown(s, l)) continue;   // every drawn line is named (operator 2026-10-06)
         // today's DR / IDR named on their own lines, not as wide tags on the price scale (operator 2026-10-06)
         // operator 2026-10-06: the price stays on the price scale; the line ends with its name only
         if (l.type === 'dr' || l.type === 'idr') { items.push({ y: V.Y(l.p), text: l.type === 'dr' ? 'DR' : 'IDR', col: sideCol(s, l.type === 'dr' ? '#E9ECF1' : '#AEB6C4'), pr: 3, big: 1 }); continue; }
-        const col = l.type === 'mid' ? C.mid : l.type === 'open' ? C.open : play === l.dir ? C.stdOn : C.std;
-        const ss = stdState(s, l);
-        items.push({ y: V.Y(l.p), text: (l.type === 'std' ? '' : s.k + ' ') + l.name, col: ss === 'taken' ? C.text3 : ss === 'next' ? '#FFFFFF' : col, pr: ss === 'next' ? 3 : l.type === 'std' ? 1 : 2, big: ss === 'next' ? 1 : 0 });
+        if (l.type === 'open' && s.k === 'RDR') continue;                 // the 9:30 line names it
+        // operator 02.12 (fifth round): the IDR midpoint was too weak — a small filled square tag «0,5»
+        if (l.type === 'mid') { items.push({ y: V.Y(l.p), text: '0,5', col: C.mid, pr: 2, shape: 'rect', fs: 9.5, font: '700 9.5px ' + FONT }); continue; }
+        const col = l.type === 'open' ? styOf(s.k).col : play === l.dir ? C.stdOn : C.std;
+        const ss = stdState(s, l), K = l.type === 'std' ? KM.get(s.k + '|' + l.dir + '|' + l.j) : null;
+        // seventh round: a step of today's grid that meets another session's step is named in the knot's green
+        const kc = K ? rgba(knotCol(K), ss === 'taken' ? 0.6 : 1) : null;
+        items.push({ y: V.Y(l.p), text: (l.type === 'std' ? '' : s.k + ' ') + l.name, col: kc || (ss === 'taken' ? C.text3 : ss === 'next' ? '#FFFFFF' : col), pr: K || ss === 'next' ? 3 : l.type === 'std' ? 1 : 2, big: ss === 'next' ? 1 : 0 });
       }
     }
-    // operator 02.12: a past session is named at the right only while its line is carried forward (price at its level);
-    // yesterday's RDR without its date
-    if (st.L.prev) for (const P of prevList(ctx)) {
-      const nm = P.k === 'PREV' ? 'RDR' : P.k, sty = styOf(P.k);
-      for (const [p, t, pr] of [[P.s.drH, ' DR', 2], [P.s.drL, ' DR', 2], [P.s.idrH, ' IDR', 1], [P.s.idrL, ' IDR', 1]])
-        if (prevSpan(ctx, P, p)[1]) items.push({ y: V.Y(p), text: nm + t, col: mixHex(sty.col, '#8C95A3', t === ' DR' ? 0.15 : 0.4), pr });
-    }
+    // operator 02.12: a past session is named at the right only while its line is carried forward (it earned its length
+    // or the price is at it), in its own colour; no date
+    // sessions: plain sans, a little quieter than the line, size by the session's weight
+    if (st.L.prev) for (const E of prevEdges(ctx)) if (E.alive) { const sy = styOf(E.P.k); items.push({ y: V.Y(E.dr), text: E.name, col: mixHex(sy.col, '#8C95A3', 0.3), pr: 2, font: '500 ' + sy.fs + 'px ' + FONT }); }
+    // script 90's levels: a filled tag; the times in monospaced figures, the higher timeframes in bold capitals; size by
+    // importance (REF_W)
+    // sixth round (operator 02.12: «мне больше нравилось, как было предыдущим разом»; the hexagons and hollow frames of
+    // the fifth are gone): PDH … PML on the filled plate of the third round; 8:30 / 9:30 as round badges without the colon
+    // («830», «930»); once the price has been at a level its plate stays filled but greyed (its line is dashed)
+    for (const r of refLevels(ctx)) items.push({ y: V.Y(r.p), text: r.kind === 'open' ? r.id.replace(':', '') : r.id, col: r.col, pr: r.id === '9:30' || r.id[1] === 'M' ? 3 : 2, shape: r.kind === 'open' ? 'pill' : 'plate', reached: r.hit != null, tight: r.kind === 'open', fs: REF_W[r.id][1], font: (r.kind === 'open' ? '600 ' + REF_W[r.id][1] + 'px ' + MONO : '700 ' + REF_W[r.id][1] + 'px ' + FONT) });
+    // 00:00 as in the third round: its monospaced figures on the line, quieter once the price has been back at it
+    const p0 = midnightOpen(ctx);
+    if (p0 != null) items.push({ y: V.Y(p0), text: '00:00', col: rgba(MID_C, reachT(ctx, p0, 5) != null ? 0.5 : 0.8), pr: 1, font: '500 10px ' + MONO });
+    // the knots are named over the middle of their lines (drawKnotNames), not here
+    // the ±10 rays: only the number at the right («просто 10»); the session is named at the left end of the ray
+    for (const r of sd10Rays(ctx)) items.push({ y: V.Y(r.p), text: '10', col: rgba(SD10_C, r.hit != null ? 0.5 : 0.85), pr: 1, font: '600 10.5px ' + FONT });
     if (st.L.vib) {
       const open = vibsKnown(ctx).filter(v => v.fill == null), pNow = s.priceNow != null ? s.priceNow : 0;
       const near = side => open.filter(v => side * ((v.lo + v.hi) / 2 - pNow) > 0).sort((a, b) => Math.abs((a.lo + a.hi) / 2 - pNow) - Math.abs((b.lo + b.hi) / 2 - pNow)).slice(0, 2);
       // operator 2026-10-06: the VI name stands inside its own rectangle (drawVib) or nowhere, never shifted off it
       void near;
     }
-    const vis = items.filter(q => q.y > 8 && q.y < V.plot.h - 6).sort((a, b) => a.y - b.y);
+    // levels that stand within 3 px of each other are one place on the screen: one label names them all
+    // a window of the split screen (operator 02.12: «лейблы сильно много места занимают, график важнее»): the names a
+    // fifth smaller, «ADR high» written «ADR H»
+    if (WIN) for (const q of items) {
+      q.text = q.text.replace(/ high$/, ' H').replace(/ low$/, ' L');
+      if (q.fs) q.fs = Math.round(q.fs * 0.8 * 2) / 2;
+      q.font = (q.font || ((q.big ? '600 ' + cfg.lineLbl + 'px ' : cfg.prevLbl + 'px ') + FONT)).replace(/([\d.]+)px/, (m, n) => (Math.round(n * 0.8 * 2) / 2) + 'px');
+    }
+    const vis = [];
+    for (const q of items.filter(q => q.y > 8 && q.y < V.plot.h - 6).sort((a, b) => a.y - b.y)) {
+      const m = vis[vis.length - 1];
+      // one tag for one place, but only within one family (same shape, same state): a hexagon never swallows a pill
+      if (m && Math.abs(m.y - q.y) < 3 && !m.big && !q.big && (m.shape || '') === (q.shape || '') && !!m.reached === !!q.reached) { m.text += ' · ' + q.text; m.pr = Math.max(m.pr, q.pr); m.fs = Math.max(m.fs || 0, q.fs || 0) || undefined; continue; }
+      vis.push(Object.assign({}, q));
+    }
+    // the room a label needs is its own height: a tag is fs + 5 px tall (9:30 is 17), a plain name 12
+    const hOf = q => q.shape ? Math.round((q.fs || 10) + 5) + 1 : (WIN ? 10 : 12), gap = (a, b) => (hOf(a) + hOf(b)) / 2;
+    const tagPath = (shape, x, y, w, h) => roundRect(c, x, y, w, h, shape === 'pill' ? h / 2 : shape === 'rect' ? 2 : 3);
     const placed = [];
     for (const q of vis.slice().sort((a, b) => b.pr - a.pr)) {
       let y = q.y;
-      for (let tries = 0; tries < 6 && placed.some(p => Math.abs(p.y - y) < 12); tries++) {
-        const hit_ = placed.find(p => Math.abs(p.y - y) < 12);
-        y = q.y >= hit_.y ? hit_.y + 12 : hit_.y - 12;
+      for (let tries = 0; tries < 6 && placed.some(p => Math.abs(p.y - y) < gap(p.q, q)); tries++) {
+        const hit_ = placed.find(p => Math.abs(p.y - y) < gap(p.q, q));
+        y = q.y >= hit_.y ? hit_.y + gap(hit_.q, q) : hit_.y - gap(hit_.q, q);
       }
-      if (placed.some(p => Math.abs(p.y - y) < 11)) continue;
+      if (placed.some(p => Math.abs(p.y - y) < gap(p.q, q) - 1)) continue;
       placed.push({ y, q });
     }
     c.textBaseline = 'middle'; c.textAlign = 'right';
+    const fontOf = q => q.font || ((q.big ? '600 ' + cfg.lineLbl + 'px ' : cfg.prevLbl + 'px ') + FONT);
+    // a round badge is about as wide as it is tall; a plate keeps room on both sides of its word
+    const tagW = (q, tw0, th) => q.shape === 'pill' ? Math.max(th + 2, tw0 + 9) : tw0 + (q.shape === 'rect' ? 8 : 10);
+    // first every gap cut out of the lines, then the tags and names: a neighbour's gap never eats a tag (sixth round)
+    for (const { q } of placed) {
+      c.font = fontOf(q); if (q.tight) c.letterSpacing = '-0.3px';
+      const tw0 = c.measureText(q.text).width; c.letterSpacing = '0px';
+      c.fillStyle = C.bg;
+      if (q.shape) { const tw = tagW(q, tw0, Math.round((q.fs || 10) + 5)); c.fillRect(xr - tw - 2, Math.round(q.y) - 2, V.plot.w - (xr - tw - 2), 4); }
+      else c.fillRect(xr - tw0 - 4, Math.round(q.y) - 1.5, V.plot.w - (xr - tw0 - 4), 3);
+    }
     for (const { y, q } of placed) {
-      c.font = (q.big ? '600 ' + cfg.lineLbl + 'px ' : cfg.prevLbl + 'px ') + FONT;
+      c.font = fontOf(q);
       const w = c.measureText(q.text).width + 6;
+      if (q.shape) {                   // a filled tag on its line; greyed once the price has been at the level (sixth round)
+        if (q.tight) c.letterSpacing = '-0.3px';
+        const th = Math.round((q.fs || 10) + 5), tw = tagW(q, c.measureText(q.text).width, th);
+        tagPath(q.shape, xr - tw + 0.5, y - th / 2 + 0.5, tw - 1, th - 1);
+        c.fillStyle = q.reached ? rgba(mixHex(q.col, '#5F6672', 0.55), 0.8) : rgba(q.col, 0.85); c.fill();
+        c.fillStyle = q.reached ? 'rgba(11,12,16,.85)' : '#0B0C10';
+        c.textAlign = 'center'; c.fillText(q.text, xr - tw / 2, y + 0.5); c.textAlign = 'right';
+        if (q.tight) c.letterSpacing = '0px';
+        continue;
+      }
       // no dark plate under a line's name (operator 2026-10-06): the text alone, a faint shadow keeps it readable
       // as TradingView draws a labelled line (operator 2026-10-06): the line stops before its name and the name stands in
       // the gap, never over the line — the line's last stretch under and after the name is cut out with the chart's
       // background (a 3-px stripe along the line only, the candles around stay visible)
-      c.fillStyle = C.bg; c.fillRect(xr - w + 2, Math.round(q.y) - 1.5, V.plot.w - (xr - w + 2), 3);   // a 2-px gap before the name
+      void w;                          // its 2-px gap before the name was cut in the first pass
       c.save(); c.shadowColor = 'rgba(0,0,0,.85)'; c.shadowBlur = 3; c.fillStyle = q.col; c.fillText(q.text, xr - 2, y + 0.5); c.restore();
     }
     c.textAlign = 'left';
@@ -5513,18 +5962,24 @@
   }
   const snapT = t => Math.floor(t / 5) * 5 + 2.5;
   function niceStep(span, pxs, minPx, list) { for (const s of list) if (s * pxs / span >= minPx) return s; return list[list.length - 1]; }
+  // the narrow scale of a window: a price too long for it (27498,75) is drawn a size smaller and tighter, never cut
+  function axFit(c, text, w, wt) {
+    let f = AXF; c.font = wt + f + 'px ' + FONT;
+    if (WIN) while (f > 7 && c.measureText(text).width > w) { f -= 0.5; c.font = wt + f + 'px ' + FONT; c.letterSpacing = '-0.4px'; }
+  }
   function axisTag(c, y, text, bg, fg) {
     const x = V.plot.w + 1, w = V.axisW - 2;
     c.fillStyle = bg; roundRect(c, x, y - 8, w, 16, 3); c.fill();
-    c.fillStyle = fg; c.font = '600 10.5px ' + FONT; c.textBaseline = 'middle'; c.fillText(text, x + 4, y + 0.5);
+    const tx = WIN ? text.replace(/\s/g, '') : text;
+    c.fillStyle = fg; axFit(c, tx, w - 3, '600 '); c.textBaseline = 'middle'; c.fillText(tx, x + (WIN ? 2 : 4), y + 0.5); c.letterSpacing = '0px';
   }
   function drawPriceAxis(c, ctx) {
     const x = V.plot.w, H = V.plot.h;
     c.fillStyle = C.axis; c.fillRect(x, 0, V.axisW, H);
     c.fillStyle = C.grid; c.fillRect(x, 0, 1, H);
     const span = V.p1 - V.p0, step = niceStep(span, H, 46, [0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 250, 500]);
-    c.font = '10.5px ' + FONT; c.fillStyle = C.text2; c.textBaseline = 'middle';
-    for (let p = Math.ceil(V.p0 / step) * step; p <= V.p1; p += step) { const y = V.Y(p); if (y > 8 && y < H - 8) c.fillText(px(p), x + 5, y); }
+    c.font = AXF + 'px ' + FONT; c.fillStyle = C.text2; c.textBaseline = 'middle';
+    for (let p = Math.ceil(V.p0 / step) * step; p <= V.p1; p += step) { const y = V.Y(p); if (y > 8 && y < H - 8) { axFit(c, pxA(p), V.axisW - 4, ''); c.fillText(pxA(p), x + (WIN ? 3 : 5), y); c.letterSpacing = '0px'; } }
     // operator 2026-10-06: today's DR / IDR prices on the scale as narrow tags (price only); their names stand at the end
     // of their lines inside the chart (drawTags)
     const s = ctx.s, tags = [];
@@ -5536,7 +5991,7 @@
     const hh = hv(), wn = V.win;
     if (wn && wn.pA != null) { tags.push([V.Y(wn.pB), px(wn.pB), wn.col, '#0B0C10', 1], [V.Y(wn.pA), px(wn.pA), wn.col, '#0B0C10', 1]); }
     if (hh && hh.k === 'lvl' && hh.l) tags.push([V.Y(hh.l.p), px(hh.l.p), '#C9D1DD', '#0B0C10']);
-    if (hh && hh.k === 'prev') tags.push([V.Y(hh.p), px(hh.p), '#8C95A3', '#0B0C10']);
+    if (hh && (hh.k === 'prev' || hh.k === 'pstd')) tags.push([V.Y(hh.p), px(hh.p), '#8C95A3', '#0B0C10']);
     const lastP = s.priceNow != null ? s.priceNow : null;
     const hot = tags.filter(q => q[4]);
     // operator 24.11: a tag that the last price's own tag would cover is left out (the line keeps its name on the chart)
@@ -5550,8 +6005,8 @@
           const m = etMinute(), left = Math.max(0, Math.round((5 - (m % 5)) * 60)), cd = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
           const xx = V.plot.w + 1, w = V.axisW - 2;
           c.fillStyle = bg; roundRect(c, xx, y - 8, w, 29, 3); c.fill();
-          c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.font = '600 10.5px ' + FONT; c.fillText(px(lastP), xx + 4, y + 0.5);
-          c.font = '500 10px ' + FONT; c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText(cd, xx + 4, y + 13.5);
+          c.fillStyle = '#fff'; c.textBaseline = 'middle'; axFit(c, pxA(lastP), V.axisW - 5, '600 '); c.fillText(pxA(lastP), xx + (WIN ? 2 : 4), y + 0.5); c.letterSpacing = '0px';
+          c.font = '500 ' + (WIN ? 8.5 : 10) + 'px ' + FONT; c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText(cd, xx + (WIN ? 2 : 4), y + 13.5);
         } else axisTag(c, y, px(lastP), bg, '#fff');
       }
     }
@@ -5856,7 +6311,7 @@
     }
     if (x > V.plot.w) return y < V.plot.h ? { k: 'paxis' } : null;
     if (y > V.taxisY) return { k: 'taxis' };
-    if (!F) return y > V.plot.h ? null : lvlHit(ctx, y) || vibHit(ctx, x, y) || prevHit(ctx, y);
+    if (!F) return y > V.plot.h ? null : lvlHit(ctx, y) || vibHit(ctx, x, y) || prevHit(ctx, y) || pstdHit(ctx, x, y);
     if (y > V.plot.h - (V.stripOn ? V.bandOv || 0 : 0) && x <= V.plot.w) {
       // the time band (with its raised part over the free bottom of the chart): a zone's hill (its label first), else a 15-minute column (both events), «?» at the right
       if (!V.stripOn) return { k: 'taxis' };
@@ -5903,7 +6358,18 @@
     for (const z of V.zoneHit || []) if (inLoops(z.loops, x, y)) return lvlHit(ctx, y) || { k: 'zone', ev: z.ev, i: z.i };
     const gl = F._tp ? tpGhostAt(x, y, true) : null;            // inside another window's place
     if (gl) return lvlHit(ctx, y) || gl;
-    return lvlHit(ctx, y) || vibHit(ctx, x, y) || prevHit(ctx, y);
+    return lvlHit(ctx, y) || vibHit(ctx, x, y) || prevHit(ctx, y) || pstdHit(ctx, x, y);
+  }
+  function pstdHit(ctx, x, y) {
+    if (!st.L.pstd || !st.L.std) return null;
+    // over the stretch of its box, and over its step name at the left of the box (sixth round); yesterday's RDR over its
+    // pinned stretch at the left edge (seventh round)
+    const pin = prevPin(ctx);
+    for (const q of pastStd(ctx)) {
+      const pinned = q.P.k === 'PREV' && pin, x0 = pinned ? pin.x0 : V.X(q.P.s.start), x1 = pinned ? pin.x1 : V.X(q.P.s.formed);
+      if (x >= x0 - 26 && x <= x1 && Math.abs(V.Y(q.p) - y) <= 3) return { k: 'pstd', id: q.P.k, p: q.p, q };
+    }
+    return null;
   }
   function lvlHit(ctx, y) {
     for (const l of levels(ctx.s)) { if (!stdShown(ctx.s, l)) continue; if (Math.abs(V.Y(l.p) - y) <= 3.5) return { k: 'lvl', id: l.id, l }; }
@@ -6014,7 +6480,7 @@
     if (h.k === 'lvl' && h.l) {
       const l = h.l;
       let out = '<b>' + s.k + ' · ' + l.full + '</b> · ' + px(l.p);
-      const tkn = (s.taken || []).concat(s.takenN || []).find(q => q.t && l.type === 'std' && q.name === l.name);
+      const tkn = (s.taken || []).concat(s.takenN || [], s.takenU || [], s.takenD || []).find(q => q.t && l.type === 'std' && q.name === l.name);
       if (tkn) out += lbl('FF:TODAY-LEVEL', 'taken', { t: clk(tkn.t) });
       if (F) {
         const q = levelQuery(F, ctx, l.p, l.type === 'std' ? l.name : l.full);
@@ -6026,8 +6492,9 @@
     if (h.k === 'prev') {
       const P = h.P, q = P.s;
       const how = q.conf ? (q.side === 1 ? '↑ ' : '↓ ') + clk(q.conf) + (q.failed ? ' · слом DR ' + clk(q.failed) : ' · DR удержался') : P.k === 'PREV' ? 'вчерашняя RDR' : 'подтверждения не было';
-      return '<b>' + P.name + ' · ' + h.nm + '</b> · ' + px(h.p) + '<br><span class="k">' + how + ' · цена сейчас ' + (ctx.s.priceNow > h.p ? 'выше' : 'ниже') + '</span>';
+      return '<b>' + (P.k === 'PREV' ? 'RDR прошлого дня' : P.k) + ' · ' + h.nm + '</b> · ' + px(h.p) + '<br><span class="k">' + how + ' · цена сейчас ' + (ctx.s.priceNow > h.p ? 'выше' : 'ниже') + '</span>';
     }
+    if (h.k === 'pstd') return '<b>' + h.q.name + '</b> · ' + px(h.p) + '<br><span class="k">STD прошлой сессии: от края IDR шагами в половину её тела · цена сейчас ' + (ctx.s.priceNow > h.p ? 'выше' : 'ниже') + '</span>';
     return '';
   }
   // «на уровне или дальше» of a level (spec §5.4): on each session's whole horizon and on the common hours after the slice;
@@ -6380,8 +6847,10 @@
     const x = A.day;
     if (A.src === 'live') {
       const et = x && x.fetched_at ? new Date(x.fetched_at).toLocaleTimeString('ru-RU', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
-      dom('apibar').innerHTML = '<span class="feed">' + (A.error ? '<b class="err">' + esc(A.error) + '</b>' : x && x.status === 'ok' ? esc((x.feed || A.inst) + ' · ' + et + ' ET') : x ? esc(x.message || '') : 'загружаю…') + '</span>' +
-        '<label class="auto"><input type="checkbox" id="auto21"' + (A.auto ? ' checked' : '') + '> Авто</label><button id="refresh21"' + (A.busy ? ' disabled' : '') + '>⟳ Обновить</button>';
+      // operator 02.12: the contract name and the fetch time duplicated the instrument and the clock, «Авто» only could
+      // freeze the screen — gone; the bar speaks only when something is wrong (TradingView silent, data late)
+      void et;
+      dom('apibar').innerHTML = A.error ? '<span class="feed"><b class="err">' + esc(A.error) + '</b></span>' : x && x.status !== 'ok' ? '<span class="feed">' + esc(x.message || 'загружаю…') + '</span>' : '';
     } else dom('apibar').innerHTML = A.error ? '<b class="err">' + esc(A.error) + '</b>' : x && x.status !== 'ok' ? '<span class="feed">' + esc(x.message || '') + '</span>' : '';
     const hd = A.src === 'hist' && A.date ? A.date.split('-').reverse().join('.') : '';
     dom('dayb').textContent = A.src === 'hist' ? 'История · ' + hd : 'История';
@@ -6437,14 +6906,14 @@
     if (!date) return;
     A.src = 'hist'; A.date = date; A.day = null; A.D = null; A.jump = true; A.fams.clear();
     st.pin = null; st.hover = null; st.area = null; st.col = null; st.view = 'auto';
-    try { history.replaceState(null, '', '#date=' + date + '&inst=' + A.inst + '&session=' + st.session); } catch (e) { /* optional */ }
+    try { history.replaceState(null, '', '#date=' + date + '&inst=' + A.inst + '&session=' + st.session + winHash()); } catch (e) { /* optional */ }
     loadDay(false);
     if (!dom('dayp').hidden) dayPicker();
   }
   function openLive() {
     A.src = 'live'; A.date = null; A.day = null; A.D = null; A.fams.clear();
     st.rp = null; st.pin = null; st.hover = null; st.area = null; st.col = null; st.view = 'auto'; st.userSession = false;
-    try { history.replaceState(null, '', location.pathname); } catch (e) { /* optional */ }
+    try { history.replaceState(null, '', location.pathname + (WIN ? '#inst=' + A.inst + winHash() : '')); } catch (e) { /* optional */ }
     loadDay(false);
     if (!dom('dayp').hidden) dayPicker();
   }
@@ -9685,8 +10154,9 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '5a9042033591';
-  const UQ = 'drlab.usage235.q', UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
+  const BUILD235 = 'ff9d0b736f6b';
+  // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
+  const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
   const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
   const uid = v => v == null ? undefined : String(v).replace(/[^A-Za-z0-9_.:+\-|%/<>=]/g, '_').slice(0, 64) || undefined;
@@ -10112,7 +10582,7 @@
     if (!(V && V.ctx && V.ctx.s) && performance.now() < 10000) return;
     USG.visit = uuid(); USG.seq = 0;
     const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
-    uEmit('visit', { feature: 'page.open', via: uid(nav.type || 'navigate'), data: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, queued: USG.q.length } });
+    uEmit('visit', { feature: 'page.open', via: uid(nav.type || 'navigate'), data: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, queued: USG.q.length, win: WIN ? WIN + '/' + WN : '1/1' } });
     uAvailability();
   }
   function uStart() {
@@ -10374,18 +10844,20 @@
     const p0 = PROF.data && PROF.data.profiles ? PROF.data.profiles.find(q => q.instrument === sel.inst && q.key === sel.key) : null;
     const p = p0 && p0.key === 'rexp_table' && p0.status === 'active' ? Object.assign({}, p0, { status: 'forming' }) : p0;
     const { L, B } = profKeys(ctx, sel.key);
-    const base = p && p.status === 'broken' ? cfg.missC : p && p.status === 'forming' ? PROF_Y : cfg.okC;
-    const colOf = s => s === 'done' ? '#8A93A3' : s === 'broken' ? cfg.missC : s === 'wait' ? '#C9CFD8' : base;
+    // operator 02.12: «не таким зелёным, не таким жирным все надписи и обозначения … очень всё яркое» — the profile's
+    // colour is mixed toward grey, the lines are thin without a glow, the words regular and a size smaller
+    const base0 = p && p.status === 'broken' ? cfg.missC : p && p.status === 'forming' ? PROF_Y : cfg.okC, base = mixHex(base0, '#9AA3B2', 0.4);
+    const colOf = s => s === 'done' ? '#8A93A3' : s === 'broken' ? mixHex(cfg.missC, '#9AA3B2', 0.4) : s === 'wait' ? '#B8BEC8' : base;
     c.save();
     // the boxes that define it: an outline over the box hour, its name and why above
     for (const b of B) {
       const x0 = V.X(b.s.start), x1 = V.X(b.s.formed), y0 = V.Y(b.s.drH), y1 = V.Y(b.s.drL);
       if (x1 < 0 || x0 > V.plot.w) continue;
-      c.fillStyle = rgba(base, 0.08); c.fillRect(x0, y0, x1 - x0, y1 - y0);
-      c.strokeStyle = rgba(base, 0.95); c.lineWidth = 2; c.setLineDash([]); c.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1);
-      c.font = '600 11px ' + FONT; c.textBaseline = 'top'; c.textAlign = 'left';
+      c.fillStyle = rgba(base, 0.05); c.fillRect(x0, y0, x1 - x0, y1 - y0);
+      c.strokeStyle = rgba(base, 0.6); c.lineWidth = 1.2; c.setLineDash([]); c.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1);
+      c.font = '10.5px ' + FONT; c.textBaseline = 'top'; c.textAlign = 'left';
       const t = b.name + ' · ' + b.why, w = c.measureText(t).width + 8, tx = Math.max(2, Math.min(x0, V.plot.w - w - 2)), ty = y1 + 3;
-      c.fillStyle = 'rgba(8,9,12,.85)'; c.fillRect(tx, ty, w, 15); c.fillStyle = base; c.fillText(t, tx + 4, ty + 2);
+      c.fillStyle = 'rgba(8,9,12,.8)'; c.fillRect(tx, ty, w, 14); c.fillStyle = rgba(base, 0.85); c.fillText(t, tx + 4, ty + 2);
     }
     // the lines: across the chart from their own box, each named in words at the left of the screen
     const tags = [];
@@ -10393,33 +10865,32 @@
       const y = Math.round(V.Y(l.p)) + 0.5;
       if (y < 4 || y > V.plot.h - 4) continue;
       const col = colOf(l.state), x0 = Math.max(0, l.from != null ? V.X(l.from) : 0);
-      c.strokeStyle = rgba(col, 0.35); c.lineWidth = 6; c.beginPath(); c.moveTo(x0, y); c.lineTo(V.plot.w, y); c.stroke();
-      c.strokeStyle = col; c.lineWidth = 1.6; c.setLineDash(l.state === 'wait' ? [6, 4] : []); c.beginPath(); c.moveTo(x0, y); c.lineTo(V.plot.w, y); c.stroke(); c.setLineDash([]);
+      c.strokeStyle = rgba(col, 0.75); c.lineWidth = 1.2; c.setLineDash(l.state === 'wait' ? [6, 4] : []); c.beginPath(); c.moveTo(x0, y); c.lineTo(V.plot.w, y); c.stroke(); c.setLineDash([]);
       tags.push({ y, col, t1: l.name, t2: l.why + (l.state === 'done' ? ' · уже достигнута' : ''), x0 });
     }
     tags.sort((a, b) => a.y - b.y);
     const placed = [];
     c.textBaseline = 'middle'; c.textAlign = 'left';
     for (const q of tags) {
-      let ty = q.y - 10;
-      while (placed.some(z => Math.abs(z - ty) < 17)) ty += 17;
+      let ty = q.y - 9;
+      while (placed.some(z => Math.abs(z - ty) < 15)) ty += 15;
       placed.push(ty);
-      c.font = '700 12px ' + FONT; const w1 = c.measureText(q.t1).width;
-      c.font = '12px ' + FONT; const w2 = c.measureText(' — ' + q.t2).width;
+      c.font = '600 11px ' + FONT; const w1 = c.measureText(q.t1).width;
+      c.font = '11px ' + FONT; const w2 = c.measureText(' — ' + q.t2).width;
       const tx = Math.max(8, Math.min(q.x0 + 8, V.plot.w * 0.55)), w = w1 + w2 + 12;
-      c.fillStyle = 'rgba(8,9,12,.88)'; c.fillRect(tx - 4, ty - 8, w, 16);
-      c.fillStyle = q.col; c.font = '700 12px ' + FONT; c.fillText(q.t1, tx + 2, ty);
-      c.fillStyle = '#D7DCE4'; c.font = '12px ' + FONT; c.fillText(' — ' + q.t2, tx + 2 + w1, ty);
+      c.fillStyle = 'rgba(8,9,12,.82)'; c.fillRect(tx - 4, ty - 7, w, 14);
+      c.fillStyle = q.col; c.font = '600 11px ' + FONT; c.fillText(q.t1, tx + 2, ty);
+      c.fillStyle = '#A9B0BB'; c.font = '11px ' + FONT; c.fillText(' — ' + q.t2, tx + 2 + w1, ty);
     }
     // the clock the profile formed: a quiet vertical line with its name at the top
     const m = p ? profMin(p.at) : null;
     if (m != null) {
       const x = Math.round(V.X(m)) + 0.5;
       if (x > 0 && x < V.plot.w) {
-        c.strokeStyle = rgba(base, 0.7); c.lineWidth = 1; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(x, 18); c.lineTo(x, V.plot.h); c.stroke(); c.setLineDash([]);
+        c.strokeStyle = rgba(base, 0.45); c.lineWidth = 1; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(x, 18); c.lineTo(x, V.plot.h); c.stroke(); c.setLineDash([]);
         const t = (p.name.split(' · ')[0]) + (p.status === 'broken' ? ' · сломан ' : p.status === 'forming' ? ' · ожидается, ' : ' · сформировался ') + p.at;
-        c.font = '600 12px ' + FONT; const w = c.measureText(t).width + 10, tx = Math.min(x + 4, V.plot.w - w - 4);
-        c.fillStyle = 'rgba(8,9,12,.9)'; c.fillRect(tx, 4, w, 17); c.fillStyle = base; c.textBaseline = 'middle'; c.fillText(t, tx + 5, 13);
+        c.font = '11px ' + FONT; const w = c.measureText(t).width + 10, tx = Math.min(x + 4, V.plot.w - w - 4);
+        c.fillStyle = 'rgba(8,9,12,.85)'; c.fillRect(tx, 5, w, 15); c.fillStyle = base; c.textBaseline = 'middle'; c.fillText(t, tx + 5, 13);
       }
     }
     c.restore();
@@ -10909,7 +11380,19 @@
       pin(L);
     });
     dom('step21').addEventListener('click', e => { const b = e.target.closest('button'); if (b) stepReplay(Number(b.dataset.step)); });
-    dom('panel21toggle').addEventListener('click', () => { const closed = dom('dr21-root').classList.toggle('panel21closed'); dom('panel21toggle').setAttribute('aria-pressed', String(!closed)); render(true); });
+    // operator 02.12 (seventh round): «Сводка» on and off by its button, remembered for this window (the single screen
+    // and each window of the split screen apart); a window of the split screen opens without it until he opens it
+    {
+      const PK = 'drlab.d235.panel' + (WIN ? '.w' + WIN : ''), root_ = dom('dr21-root');
+      let closed = !!WIN;
+      try { const v = localStorage.getItem(PK); if (v != null) closed = v === 'closed'; } catch (e) { /* optional */ }
+      root_.classList.toggle('panel21closed', closed); dom('panel21toggle').setAttribute('aria-pressed', String(!closed));
+      dom('panel21toggle').addEventListener('click', () => {
+        const c = root_.classList.toggle('panel21closed'); dom('panel21toggle').setAttribute('aria-pressed', String(!c));
+        try { localStorage.setItem(PK, c ? 'closed' : 'open'); } catch (e) { /* optional */ }
+        render(true);
+      });
+    }
     det.addEventListener('mouseenter', () => { st.detOver = true; render(false); });
     det.addEventListener('mouseleave', () => { st.detOver = false; if (st.fromDet) { st.hover = null; st.mini = null; st.fromDet = false; } render(false); });
     // operator 2026-10-06: what is under the mouse in a window is lit on the main chart, like a hovered zone: a cell of
@@ -11040,6 +11523,332 @@
   function animStrip() { redraw(); }
   setInterval(() => { if (A.src === 'live' && A.day && A.day.status === 'ok' && st.rp == null && document.visibilityState === 'visible' && !st.drag) redraw(); }, 1000);
   const local = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const annotationTools235 = { select: 'Выбор', ray: 'Луч вправо', fib: 'Фибоначчи', box: 'Прямоугольник',
+    vertical: 'Вертикаль', path: 'Траектория', gann: 'Бокс Ганна', short: 'Шорт', long: 'Лонг',
+    circle: 'Круг', text: 'Текст', line: 'Линия тренда', oval: 'Овал', pen: 'Карандаш' };
+  const annotationSingle235 = ['text','ray','vertical','long','short'];
+  const annotationButtons235 = { ray:'↦', box:'▭', circle:'○', text:'Т', line:'⟋' };
+  const annotationPosition235 = q => q.type === 'long' || q.type === 'short';
+  const annotationFib235 = [0, .236, .382, .5, .618, .786, 1, 1.272, 1.618];
+  const annotationStorage235 = 'drlab.d235.drawings.v1';
+  const annotationMenu235 = dom('draw235-menu'), annotationText235 = dom('draw235-text');
+  const annotation235 = { byDay: {}, tool: 'select', scope: '', selected: null, drag: null, edit: null };
+  try {
+    const stored = JSON.parse(localStorage.getItem(annotationStorage235));
+    if (stored && typeof stored === 'object' && !Array.isArray(stored)) annotation235.byDay = stored;
+  } catch (_) { /* optional browser storage */ }
+  // the split screen (operator 02.12): drawings saved by another window are taken here, so this window's next save keeps them
+  addEventListener('storage', e => {
+    if (e.key !== annotationStorage235) return;
+    try { const v = JSON.parse(e.newValue); annotation235.byDay = v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (_) { /* keep */ }
+    if (!annotation235.drag) { annotationUI235(); redraw(); }
+  });
+  const annotationDay235 = ctx => ctx.D?.iso ? A.inst + '|' + ctx.D.iso : '';
+  const annotationList235 = () => annotation235.byDay[annotation235.scope] || [];
+  function annotationSave235() {
+    try { localStorage.setItem(annotationStorage235, JSON.stringify(annotation235.byDay)); return true; }
+    catch (_) {
+      dom('draw235-status').textContent = 'Браузер не сохранил изменения.';
+      dom('draw235-object-panel').hidden = false;
+      dom('draw235-objects').setAttribute('aria-expanded','true');
+      return false;
+    }
+  }
+  function annotationUI235() {
+    const a = annotation235;
+    for (const b of dom('draw235-tools').children) b.setAttribute('aria-pressed', String(a.tool === b.dataset.draw));
+    if (dom('draw235-object-panel').hidden) return;
+    const list = annotationList235();
+    dom('draw235-count').textContent = 'Объекты · ' + list.length;
+    dom('draw235-list').replaceChildren(...list.map((q, i) => {
+      const row = document.createElement('div'), pick = document.createElement('button'), del = document.createElement('button');
+      pick.textContent = q.type === 'text' ? q.text : annotationTools235[q.type] + ' ' + (i+1);
+      pick.setAttribute('aria-pressed', String(q.id === a.selected)); pick.dataset.pick = q.id;
+      del.textContent = '×'; del.dataset.remove = q.id; del.setAttribute('aria-label', 'Удалить ' + pick.textContent);
+      row.append(pick, del); return row;
+    }));
+  }
+  function annotationTool235(tool) {
+    annotationMenu235.hidden = true;
+    annotation235.tool = tool; annotation235.drag = null; annotation235.selected = null;
+    cv.style.cursor = 'crosshair'; annotationUI235(); redraw();
+  }
+  for (const [id, symbol] of Object.entries(annotationButtons235)) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = symbol; b.dataset.draw = id;
+    b.title = annotationTools235[id]; b.setAttribute('aria-label', b.title);
+    b.onclick = () => annotationTool235(annotation235.tool === id ? 'select' : id);
+    dom('draw235-tools').append(b);
+  }
+  dom('draw235-objects').onclick = () => {
+    const list = dom('draw235-object-panel');
+    list.hidden = !list.hidden;
+    dom('draw235-objects').setAttribute('aria-expanded', String(!list.hidden));
+    annotationUI235();
+  };
+  dom('draw235-list').onclick = e => {
+    if (e.target.dataset.pick) {
+      annotation235.tool = 'select'; annotation235.drag = null; annotation235.selected = e.target.dataset.pick; annotationUI235(); redraw();
+    }
+    if (e.target.dataset.remove) annotationDelete235(e.target.dataset.remove);
+  };
+  function annotationDelete235(id) {
+    const a = annotation235;
+    annotationMenu235.hidden = true;
+    a.byDay[a.scope] = annotationList235().filter(d => d.id !== id);
+    if (a.selected === id) a.selected = null;
+    if (!a.byDay[a.scope].length) delete a.byDay[a.scope];
+    annotationUI235(); annotationSave235(); redraw();
+  }
+  dom('draw235-color').onchange = e => {
+    const q = annotationList235().find(d => d.id === annotation235.selected);
+    if (q) { q.color = e.target.value; annotationSave235(); redraw(); }
+  };
+  dom('draw235-remove').onclick = () => {
+    if (annotation235.selected) annotationDelete235(annotation235.selected);
+  };
+  document.addEventListener('pointerdown', e => {
+    if (!annotationMenu235.contains(e.target)) annotationMenu235.hidden = true;
+  });
+  const annotationPixel235 = a => [V.X(a.t), V.Y(a.p)];
+  const annotationPoint235 = (x,y) => ({ t: V.T(clamp(x,0,V.plot.w)), p: V.P(clamp(y,0,V.plot.h)) });
+  const annotationInside235 = (x,y) => V && x >= 0 && x < V.plot.w && y >= 0 && y < V.plot.h-(V.stripOn ? V.bandOv || 0 : 0);
+  function annotationLines235(q, a, b) {
+    const [x,y] = a, [u,v] = b;
+    if (q.type === 'ray') return [[x,y,V.plot.w,y]];
+    if (q.type === 'vertical') return [[x,0,x,V.plot.h]];
+    if (q.type === 'fib') return annotationFib235.map(f => [Math.min(x,u),y+(v-y)*f,q.extend ? V.plot.w : Math.max(x,u),y+(v-y)*f,f]);
+    if (q.type === 'gann') return [0,.25,.5,.75,1].flatMap(f => [
+      [x,y+(v-y)*f,u,y+(v-y)*f], [x+(u-x)*f,y,x+(u-x)*f,v],
+    ]);
+    if (q.type === 'pen' || q.type === 'path') {
+      const p = q.points.map(annotationPixel235);
+      return p.slice(1).map(([j,k],i) => [...p[i],j,k]);
+    }
+    return [[x,y,u,v]];
+  }
+  function annotationAnchors235(q) {
+    if (q.type === 'pen') return [];
+    if (q.type === 'path') return q.points.map((point,index) => [index,point]);
+    const keys = annotationPosition235(q) ? ['a','b','stop','target'] :
+      annotationSingle235.includes(q.type) ? ['a'] : ['a','b'];
+    return keys.map(key => [key,q[key]]);
+  }
+  function drawAnnotations235(c, ctx) {
+    const a = annotation235, scope = annotationDay235(ctx);
+    if (a.scope !== scope) {
+      a.scope = scope; a.selected = a.drag = a.edit = null;
+      annotationMenu235.hidden = annotationText235.hidden = true; annotationUI235();
+    }
+    if (!scope) return;
+    c.save();
+    for (const q of [...annotationList235(), ...(a.drag?.draft ? [a.drag.draft] : [])]) {
+      const active = a.selected === q.id, p = annotationPixel235(q.a), b = annotationPixel235(q.b);
+      const [x,y] = p, [u,v] = b;
+      c.strokeStyle = c.fillStyle = q.color; c.lineWidth = active ? 2 : 1.35;
+      c.setLineDash([]); c.textAlign = 'left'; c.textBaseline = 'bottom'; c.font = '600 12px ' + FONT;
+      if (q.id === a.edit?.q.id) continue;
+      if (q.type === 'text') {
+        c.strokeStyle = C.bg; c.lineWidth = 3; c.strokeText(q.text,x+3,y); c.fillText(q.text,x+3,y);
+      } else if (annotationPosition235(q)) {
+        for (const [point,color] of [[q.target,'#52ba8b'],[q.stop,'#e3737f']]) {
+          const [,edge] = annotationPixel235(point);
+          c.fillStyle = color; c.globalAlpha = .23; c.fillRect(x,y,u-x,edge-y); c.globalAlpha = 1;
+          c.fillRect(Math.min(x,u),edge,Math.abs(u-x),1);
+        }
+        c.fillStyle = q.color; c.fillRect(Math.min(x,u),y,Math.abs(u-x),1);
+        if (active) {
+          const risk = Math.abs(q.a.p-q.stop.p), reward = Math.abs(q.target.p-q.a.p);
+          if (risk > 0) c.fillText('R:R ' + (reward/risk).toFixed(2),Math.min(x,u)+4,y-4);
+        }
+      } else if (['box','oval','circle'].includes(q.type)) {
+        c.beginPath();
+        if (q.type === 'box') c.rect(Math.min(x,u),Math.min(y,v),Math.abs(u-x),Math.abs(v-y));
+        else if (q.type === 'circle') c.arc(x,y,Math.hypot(u-x,v-y),0,2*Math.PI);
+        else c.ellipse((x+u)/2,(y+v)/2,Math.abs(u-x)/2,Math.abs(v-y)/2,0,0,2*Math.PI);
+        c.globalAlpha = .13; c.fill(); c.globalAlpha = 1; c.stroke();
+      } else {
+        const labelY = [];
+        for (const [x1,y1,x2,y2,f] of annotationLines235(q,p,b)) {
+          c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke();
+          if (f != null && labelY.every(y => Math.abs(y-y1) >= 11)) {
+            labelY.push(y1); c.font = '10px ' + FONT; c.fillText(String(f),Math.max(x1+3,3),y1-2);
+          }
+        }
+      }
+      if (active) for (const [,point] of annotationAnchors235(q)) {
+        const [cx,cy] = annotationPixel235(point);
+        c.fillStyle = C.bg; c.fillRect(cx-3,cy-3,6,6); c.strokeStyle = q.color; c.lineWidth = 1; c.strokeRect(cx-3,cy-3,6,6);
+      }
+    }
+    c.restore();
+  }
+  function annotationHit235(q,x,y) {
+    const [a,b] = [annotationPixel235(q.a),annotationPixel235(q.b)];
+    const [u,v] = a, [w,h] = b;
+    if (annotationPosition235(q)) {
+      const levels = [q.stop,q.target].map(point => annotationPixel235(point)[1]);
+      return x >= Math.min(u,w)-4 && x <= Math.max(u,w)+4 && y >= Math.min(...levels)-4 && y <= Math.max(...levels)+4;
+    }
+    if (q.type === 'box' || q.type === 'gann') return x >= Math.min(u,w)-4 && x <= Math.max(u,w)+4 && y >= Math.min(v,h)-4 && y <= Math.max(v,h)+4;
+    if (q.type === 'circle') return Math.hypot(x-u,y-v) <= Math.hypot(w-u,h-v)+4;
+    if (q.type === 'oval') return ((x-(u+w)/2)/(Math.abs(w-u)/2+4))**2 + ((y-(v+h)/2)/(Math.abs(h-v)/2+4))**2 <= 1;
+    if (q.type === 'text') {
+      g2.save(); g2.font = '600 12px ' + FONT;
+      const width = g2.measureText(q.text).width; g2.restore();
+      return x >= u-5 && x <= u+width+8 && y >= v-15 && y <= v+5;
+    }
+    return annotationLines235(q,a,b).some(([x0,y0,x1,y1]) => {
+      const dx=x1-x0, dy=y1-y0, k=clamp(((x-x0)*dx+(y-y0)*dy)/(dx*dx+dy*dy||1),0,1);
+      return Math.hypot(x-x0-k*dx,y-y0-k*dy)<7;
+    });
+  }
+  const annotationAt235 = (x,y) => annotationInside235(x,y) &&
+    [...annotationList235()].reverse().find(q => annotationHit235(q,x,y));
+  function annotationContext235(e,x,y) {
+    const q = annotationAt235(x,y);
+    if (!q) return false;
+    e.preventDefault();
+    annotationFinishText235(true);
+    annotation235.tool = 'select'; annotation235.drag = null; annotation235.selected = q.id;
+    dom('draw235-edit').hidden = q.type !== 'text';
+    dom('draw235-color').value = q.color;
+    annotationMenu235.hidden = false;
+    annotationMenu235.style.left = clamp(e.clientX,0,innerWidth-annotationMenu235.offsetWidth-4)+'px';
+    annotationMenu235.style.top = clamp(e.clientY,0,innerHeight-annotationMenu235.offsetHeight-4)+'px';
+    annotationUI235(); redraw(); dom('draw235-remove').focus({preventScroll:true});
+    return true;
+  }
+  function annotationDown235(x,y) {
+    const a = annotation235;
+    if (!a.scope || !annotationInside235(x,y)) return false;
+    annotationFinishText235(true);
+    const p = annotationPoint235(x,y);
+    if (a.tool === 'select') {
+      const prior = annotationList235().find(d => d.id === a.selected);
+      const anchor = prior && annotationAnchors235(prior).find(([,point]) => {
+        const [px,py] = annotationPixel235(point); return Math.hypot(px-x,py-y) <= 8;
+      })?.[0];
+      const q = anchor != null ? prior : annotationAt235(x,y);
+      if (!q && !a.selected) return false;
+      a.selected = q?.id || null;
+      if (q) a.drag = { q, x, y, start:p, anchor, original:structuredClone(q) };
+      annotationUI235(); redraw(); return Boolean(q);
+    }
+    if (a.drag?.waiting) { a.drag.waiting = false; return true; }
+    a.drag = { x, y, draft:{ id:crypto.randomUUID(), type:a.tool, a:p,b:p,color:'#f4c267' } };
+    return true;
+  }
+  function annotationMove235(x,y,shiftKey) {
+    const d = annotation235.drag;
+    if (!d) return false;
+    const p = annotationPoint235(x,y);
+    if (d.draft) {
+      const q = d.draft;
+      const [left,top] = annotationPixel235(q.a), dx = x-left, dy = y-top;
+      if (shiftKey && q.type === 'box') {
+        const side = Math.min(Math.abs(dx),Math.abs(dy));
+        q.b = annotationPoint235(left+Math.sign(dx)*side,top+Math.sign(dy)*side);
+      } else if (shiftKey && q.type === 'line') {
+        const angle = Math.round(Math.atan2(dy,dx)/(Math.PI/4))*Math.PI/4, length = Math.hypot(dx,dy);
+        q.b = annotationPoint235(left+Math.cos(angle)*length,top+Math.sin(angle)*length);
+      } else q.b = p;
+    } else {
+      if (!d.moved && Math.hypot(x-d.x,y-d.y)<2) return true;
+      d.moved = true;
+      const shift = a => ({t:a.t+p.t-d.start.t,p:a.p+p.p-d.start.p});
+      if (typeof d.anchor === 'number') d.q.points[d.anchor] = p;
+      else if (d.anchor && annotationPosition235(d.q)) {
+        const q = d.q;
+        if (d.anchor === 'b') {
+          q.b.t = q.stop.t = q.target.t = p.t;
+        } else if (d.anchor === 'a') {
+          q.a = p; q.b.p = p.p;
+          q.stop.p = d.original.stop.p+p.p-d.original.a.p;
+          q.target.p = d.original.target.p+p.p-d.original.a.p;
+        } else if ((p.p-q.a.p)*(d.original[d.anchor].p-d.original.a.p) > 0) q[d.anchor].p = p.p;
+      } else if (d.anchor) d.q[d.anchor] = p;
+      else {
+        d.q.a = shift(d.original.a); d.q.b = shift(d.original.b);
+        if (d.original.points) d.q.points = d.original.points.map(shift);
+        if (d.original.stop) { d.q.stop = shift(d.original.stop); d.q.target = shift(d.original.target); }
+      }
+    }
+    redraw(); return true;
+  }
+  function annotationCommit235(q) {
+    const a = annotation235;
+    a.drag = null; (a.byDay[a.scope] ||= []).push(q); a.selected = q.id; a.tool = 'select';
+    annotationUI235(); annotationSave235(); redraw();
+  }
+  function annotationUp235(x,y,shiftKey) {
+    const a = annotation235, d = a.drag;
+    if (!d || d.waiting) return false;
+    annotationMove235(x,y,shiftKey);
+    if (d.draft) {
+      const q = d.draft;
+      if (!annotationSingle235.includes(q.type) && Math.hypot(x-d.x,y-d.y)<4) {
+        d.waiting = true; redraw(); return true;
+      }
+      if (q.type === 'text') {
+        annotationTool235('select'); annotationEditText235(q,true);
+      } else annotationCommit235(q);
+      return true;
+    }
+    a.drag = null;
+    if (d.moved) annotationSave235();
+    redraw(); return true;
+  }
+  function annotationKey235(e) {
+    if (e.key === 'Escape') {
+      if (!annotationMenu235.hidden) { annotationMenu235.hidden = true; e.preventDefault(); return true; }
+      if (annotation235.tool === 'select' && !annotation235.drag && !annotation235.selected) return false;
+      const d = annotation235.drag;
+      if (d?.q) Object.assign(d.q,d.original);
+      annotationTool235('select'); e.preventDefault(); return true;
+    }
+    if (e.key === 'Delete' && annotation235.selected) {
+      annotationDelete235(annotation235.selected); e.preventDefault(); return true;
+    }
+    return false;
+  }
+  function annotationEditText235(q,newObject=false) {
+    const [x,y] = annotationPixel235(q.a), rect = cv.getBoundingClientRect();
+    annotation235.edit = {q,newObject};
+    annotationMenu235.hidden = true;
+    annotationText235.value = q.text || '';
+    annotationText235.hidden = false;
+    annotationText235.style.left = clamp(rect.left+x,0,innerWidth-annotationText235.offsetWidth-4)+'px';
+    annotationText235.style.top = clamp(rect.top+y-22,0,innerHeight-annotationText235.offsetHeight-4)+'px';
+    annotationText235.focus({preventScroll:true}); annotationText235.select(); redraw();
+  }
+  function annotationFinishText235(save) {
+    const edit = annotation235.edit;
+    if (!edit) return;
+    annotation235.edit = null; annotationText235.hidden = true;
+    const value = annotationText235.value.trim();
+    if (save && value) {
+      edit.q.text = value;
+      if (edit.newObject) { annotationCommit235(edit.q); return; }
+      annotationSave235(); annotationUI235();
+    }
+    redraw();
+  }
+  annotationText235.onblur = () => annotationFinishText235(true);
+  annotationText235.onkeydown = e => {
+    if (e.key === 'Enter' || e.key === 'Escape') {
+      e.preventDefault(); annotationFinishText235(e.key === 'Enter');
+    }
+  };
+  dom('draw235-edit').onclick = () => {
+    const q = annotationList235().find(d => d.id === annotation235.selected);
+    if (q?.type === 'text') annotationEditText235(q);
+  };
+  function annotationDouble235(x,y) {
+    const q = annotationAt235(x,y);
+    if (q?.type !== 'text') return false;
+    annotationEditText235(q); return true;
+  }
+
   // an area from a drag on the chart: price cells x 15-minute cells, snapped to the grid of the distributions
   function areaFromDrag(F, x0, y0, x1, y1) {
     const ka = F.cellOfP(V.P(y0)), kb = F.cellOfP(V.P(y1)), clampB = b => clamp(b, 0, F.nb - 1);
@@ -11099,6 +11908,7 @@
   }
   cv.addEventListener('mousemove', e => {
     const [x, y] = local(e);
+    if (annotationMove235(x, y, e.shiftKey)) return;
     st.mx = x; st.my = y;
     steady.cx = e.clientX; steady.cy = e.clientY;
     const d = st.drag;
@@ -11141,12 +11951,15 @@
   cv.addEventListener('mouseleave', () => { st.mx = -1; st.my = -1; clearTimeout(steady.timer); steady.rest = steady.next = null; if (!st.drag) { st.hover = null; tip.hidden = true; animStrip(); } redraw(true); });
   // operator 02.12: a right click on an alert line removes it
   cv.addEventListener('contextmenu', e => {
-    const [x, y] = local(e), al = alNear(x, y);
+    const [x, y] = local(e);
+    if (annotationContext235(e,x,y)) return;
+    const al = alNear(x, y);
     if (!al) return;
     e.preventDefault(); ALERTS[A.inst] = alList().filter(q => q.id !== al.id); alSave(); redraw(true);
   });
   cv.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
+    if (annotationDown235(...local(e))) { e.preventDefault(); return; }
     const [x, y] = local(e), F = V.ctx.F;
     let zone = x > V.plot.w && x < V.plot.w + V.axisW && y < V.plot.h ? 'paxis' : V.projW && x >= V.proj.x && y < V.plot.h ? 'proj' : y > V.taxisY ? 'taxis' : y > V.plot.h - (V.stripOn ? V.bandOv || 0 : 0) ? (V.stripOn && x <= V.plot.w ? 'strip' : 'none') : 'plot';
     if (zone === 'plot' && F && (st.tool || e.shiftKey)) zone = 'draw';
@@ -11157,6 +11970,7 @@
     e.preventDefault();
   });
   window.addEventListener('mouseup', e => {
+    if (e.button === 0 && annotationUp235(...local(e),e.shiftKey)) return;
     const d = st.drag;
     if (!d) return;
     st.drag = null; cv.style.cursor = 'crosshair';
@@ -11195,7 +12009,7 @@
     if (d.zone === 'strip') return;
     const b = barAt(V.ctx, V.T(x));
     if (b && y >= V.Y(b.h) - 6 && y <= V.Y(b.l) + 6 && b.t + 5 <= NOW) { replayAt(b.t + 5); return; }
-    if (h && ['lvl', 'prev', 'vib'].includes(h.k)) { pin(h); return; }
+    if (h && ['lvl', 'prev', 'pstd', 'vib'].includes(h.k)) { pin(h); return; }
     if (st.pin) { st.pin = null; st.hover = null; render(true); }
   }
   // R and X are on screen together: the event is part of the key (zone R2 is not zone X2), and so are the band, the
@@ -11204,6 +12018,7 @@
   function pin(h) { st.pin = pinKey(st.pin) === pinKey(h) ? null : h; st.hover = null; tip.hidden = true; render(true); }
   cv.addEventListener('dblclick', e => {
     const [x, y] = local(e);
+    if (annotationDouble235(x,y)) return;
     if (x > V.plot.w && x < V.plot.w + V.axisW && y < V.plot.h) { st.auto = true; redraw(); }
     else if (y > V.taxisY && y < V.taxisY + V.timeH) { fitSession(st.session); redraw(); }
   });
@@ -11239,6 +12054,7 @@
   }
   window.addEventListener('keydown', e => {
     if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (annotationKey235(e)) return;
     if (e.key === 'Escape') { if (st.drag) st.drag = null; else if (st.pin) st.pin = null; else if (st.area) st.area = null; else if (st.tool) st.tool = false; else if (st.stripPin) st.stripPin = false; else if (st.rp != null && A.src === 'live') backLive(); animStrip(); render(true); }
     else if (e.altKey && (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К')) { e.preventDefault(); fitSession(st.session); if (st.session === 'RDR') { st.v0 = 545; st.v1 = rightEdge(); } redraw(); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); stepReplay(e.key === 'ArrowLeft' ? -5 : 5); }
@@ -11248,7 +12064,11 @@
     if (t.closest('#sess button')) { st.userSession = true; selSession(t.closest('button').dataset.s); }
     else if (t.closest('#inst button')) {
       A.inst = t.closest('button').dataset.i; A.day = null; A.D = null; A.fams.clear(); st.area = null; st.pin = null; st.view = 'auto';
-      if (A.src === 'hist') { A.jump = true; try { history.replaceState(null, '', '#date=' + A.date + '&inst=' + A.inst + '&session=' + st.session); } catch (e) { /* optional */ } }
+      if (WIN) {                        // the split screen keeps each window's instrument, here and in the top page
+        winTell({ drlab235: 'inst', win: WIN, inst: A.inst });
+        if (A.src !== 'hist') try { history.replaceState(null, '', '#inst=' + A.inst + winHash()); } catch (e) { /* optional */ }
+      }
+      if (A.src === 'hist') { A.jump = true; try { history.replaceState(null, '', '#date=' + A.date + '&inst=' + A.inst + '&session=' + st.session + winHash()); } catch (e) { /* optional */ } }
       loadDay(false);
     }
     else if (t.closest('#mode button')) { st.mode = t.closest('button').dataset.m; st.hover = null; st.pin = null; if(continuationMode()&&!CS.target)st.tool=true; render(true); }
@@ -11262,6 +12082,31 @@
     else if (t.closest('[data-aldel]')) { const id = t.closest('[data-aldel]').dataset.aldel; ALERTS[A.inst] = alList().filter(q => q.id !== id); alSave(); cfgPanel(); redraw(true); }
     else if (t.id === 'alclear') { ALERTS[A.inst] = []; alSave(); cfgPanel(); redraw(true); }
     else if (t.id === 'lay') { st.menu = !st.menu; dom('menu').hidden = !st.menu; t.classList.toggle('on', st.menu); dom('cfgp').hidden = true; dom('cfgb').classList.remove('on'); dom('dayp').hidden = true; }
+    // the split screen (operator 02.12): ▥ opens «1 · 2 · 3 окна»; a choice in a window goes to the top page, which
+    // rebuilds the windows; from the single screen the choice is kept and the page reopens as windows
+    else if (t.id === 'winb') {
+      const m = dom('winmenu'), o = m.hidden;
+      if (o) m.innerHTML = [1, 2, 3].map(n => '<button type="button" role="menuitemradio" aria-checked="' + (n === WN) + '" data-wn="' + n + '"' + (n === WN ? ' class="on"' : '') + '><i>' + '<b></b>'.repeat(n) + '</i>' + n + (n === 1 ? ' окно' : ' окна') + '</button>').join('')
+        + '<button type="button" id="fsb" class="fs">' + (fsOn() ? '<i>⤡</i>Выйти · Esc' : '<i>⛶</i>Весь экран') + '</button>';
+      m.hidden = !o; t.classList.toggle('on', o); t.setAttribute('aria-expanded', String(o));
+    }
+    else if (t.closest('[data-wn]')) {
+      const n = +t.closest('[data-wn]').dataset.wn;
+      dom('winmenu').hidden = true; dom('winb').classList.remove('on'); dom('winb').setAttribute('aria-expanded', 'false');
+      if (n !== WN) {
+        // two or three windows: full screen at once (from a window) or at the first click after the page reopens
+        fsAuto(n > 1);
+        // never wait on the browser for long: an embedded browser may leave the request unanswered
+        const p = Promise.race([fsSet(n > 1), new Promise(r => setTimeout(r, 400))]);
+        if (WIN) p.then(() => { if (n > 1 && fsOn()) fsAuto(false); winTell({ drlab235: 'layout', n, inst: A.inst, win: WIN }); });
+        else p.then(() => { const L = layoutGet(); L.n = n; layoutSet(L); location.reload(); });
+      }
+    }
+    else if (t.id === 'focb') winTell({ drlab235: 'focus', win: WIN });
+    else if (t.closest('#fsb')) {
+      dom('winmenu').hidden = true; dom('winb').classList.remove('on'); dom('winb').setAttribute('aria-expanded', 'false');
+      fsAuto(false); fsSet(!fsOn());
+    }
     else if (t.id === 'cfgb') { const o = dom('cfgp').hidden; if (o) cfgPanel(); dom('cfgp').hidden = !o; t.classList.toggle('on', o); st.menu = false; dom('menu').hidden = true; dom('lay').classList.remove('on'); dom('dayp').hidden = true; }
     else if (t.id === 'dayb' || t.closest('#modeb')) {
       // operator 24.11.2026: the clock's pill (LIVE / Повтор / История) opens the same picker under itself
@@ -11284,6 +12129,7 @@
       if (!t.closest('#menu') && st.menu) { st.menu = false; dom('menu').hidden = true; dom('lay').classList.remove('on'); }
       if (!t.closest('#cfgp') && !dom('cfgp').hidden) { dom('cfgp').hidden = true; dom('cfgb').classList.remove('on'); }
       if (!t.closest('#dayp') && !dom('dayp').hidden) { dom('dayp').hidden = true; dom('dayb').classList.remove('on'); }
+      if (!t.closest('#winmenu') && !dom('winmenu').hidden) { dom('winmenu').hidden = true; dom('winb').classList.remove('on'); dom('winb').setAttribute('aria-expanded', 'false'); }
     }
   });
   dom('dayp').addEventListener('change', e => { if (e.target.id === 'dinput' && e.target.value) openHist(e.target.value); });
@@ -11363,6 +12209,18 @@
   // another closed prefix up to the cut; a minute's refresh inside the same M5 keeps it (operator 2026-10-20)
   function prefixSig() { const D = day(), cut = Math.floor((A.src === 'hist' ? 1020 : NOW) / 5) * 5; return A.inst + '|' + (D.iso || '') + '|' + D.bars.filter(b => b.t + 5 <= cut).map(b => [b.t, b.o, b.h, b.l, b.c].join(',')).join(';'); }
   function freshScene() { if (!ICFG.enabled) return; const g = prefixSig(); if (g === IS.sig) return; IS.sig = g; IS.epoch++; IS.key = null; IS.packet = null; IS.error = null; }
+  // the refresh failed: say the real cause in the trader's words (operator 02.12: «висят сообщения — разберись»).
+  // A file busy for a moment («[WinError 5] Отказано в доступе») is no news: the next minute's refresh takes it, so nothing
+  // is said; TradingView without a chart of this instrument says so instead of «не отвечает»
+  function liveErr(m) {
+    if (/WinError|Отказано в доступе|Permission|занят другим/.test(m)) return null;
+    // the reader takes a chart of the instrument on M1 or M5 that has finished loading (50 candles at least); a chart on
+    // another timeframe or still loading is not ready — never «не открыт» (operator 02.12: «у меня было открыто YM»)
+    if (/Нет готовой панели/.test(m)) return 'TradingView не отдал ' + A.inst + ' (нужен график M1 или M5): свечи прошлого обновления';
+    if (/не обновил свечи/.test(m)) return 'TradingView не обновил ' + A.inst + ': свечи прошлого обновления';
+    if (/CDP|9222|TradingView|время ожидания/.test(m)) return 'TradingView не отвечает: свечи прошлого обновления';
+    return m.slice(0, 80);
+  }
   async function loadDay(refresh) {
     if (ICFG.enabled && !A.day) { IS.epoch++; IS.key = null; IS.packet = null; IS.error = null; IS.sig = null; }
     // DR-LAB-SWPC-1.1 M02 (W01): only the answer to the latest request may become the day on screen — a late answer for
@@ -11381,7 +12239,7 @@
           if (x.status === 'ok' && first) { takeDay(x, true); render(true); }      // the saved day at once, the refresh after
           const y = await request(q + '&refresh=1');
           if (seq !== A.daySeq) return;
-          if (y.status === 'error') A.error = /CDP|9222|TradingView/.test(y.message || '') ? 'TradingView не отвечает: свечи последнего обновления' : (y.message || '').slice(0, 80); else x = y;
+          if (y.status === 'error') A.error = liveErr(y.message || ''); else x = y;
         }
         takeDay(x, first && !A.day);
       } else A.day = x;
@@ -11413,6 +12271,8 @@
   let ALERTS = {};
   try { ALERTS = JSON.parse(localStorage.getItem(AL_KEY) || '{}') || {}; } catch (e) { ALERTS = {}; }
   for (const k of Object.keys(ALERTS)) ALERTS[k] = (ALERTS[k] || []).filter(a => !a.fired);   // lines that already worked
+  // the split screen: alert lines saved by another window are taken here before this one saves its own
+  addEventListener('storage', e => { if (e.key === AL_KEY) { try { ALERTS = JSON.parse(e.newValue || '{}') || {}; } catch (x) { ALERTS = {}; } redraw(true); } });
   const alSave = () => { try { localStorage.setItem(AL_KEY, JSON.stringify(ALERTS)); } catch (e) { /* not kept */ } };
   const alList = () => (ALERTS[A.inst] = ALERTS[A.inst] || []);
   const alTick = () => (A.day && A.day.tick) || 0.25;
@@ -11476,14 +12336,17 @@
       if (y < 0 || y > V.plot.h) continue;
       const col = a.fired ? '#8C929D' : cfg.alC, xx = V.plot.w - 12;
       c.strokeStyle = rgba(col, a.fired ? 0.45 : 0.85); c.lineWidth = 1; c.setLineDash(a.fired ? [2, 4] : [6, 4]);
-      c.beginPath(); c.moveTo(0, y); c.lineTo(xx - 8, y); c.stroke(); c.setLineDash([]);
-      c.fillStyle = rgba(col, 0.95); c.font = '600 13px ' + FONT; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillText('×', xx, y - 0.5); c.textAlign = 'left';
+      c.beginPath(); c.moveTo(0, y); c.lineTo(xx - 9, y); c.stroke(); c.setLineDash([]);
+      // operator 02.12: the line must be easy to remove — a clear round button with × at its right end (or a right click)
+      const hot = Math.abs(st.my - y) <= 6 && Math.abs(st.mx - xx) <= 12;
+      c.fillStyle = hot ? '#F23645' : rgba(col, 0.95); c.beginPath(); c.arc(xx, y, 7.5, 0, 2 * Math.PI); c.fill();
+      c.strokeStyle = '#0B0C10'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(xx - 3, y - 3); c.lineTo(xx + 3, y + 3); c.moveTo(xx + 3, y - 3); c.lineTo(xx - 3, y + 3); c.stroke();
       V.alHit.push({ id: a.id, y, x: xx });
     }
   }
   const alNear = (x, y) => (V.alHit || []).find(q => Math.abs(q.y - y) <= 6 && x <= V.plot.w);
   const alPlusAt = (x, y) => V.alPlus && x >= V.alPlus[0] && x <= V.alPlus[0] + V.alPlus[2] && y >= V.alPlus[1] && y <= V.alPlus[1] + V.alPlus[3];
-  window.__d24 = { st, A, render, alerts: () => ALERTS, alAdd, alCheck, nowOf, phaseOf, reachOf, zoneLook, zoneClock, visitState, visitPaint, zonePaint, bandPaint, markerPaint, targetMarker, colorBindings: COLOR235, cur, hit: (x, y) => hit(x, y), get V() { return V; }, passports: () => P24.list.slice(), links: () => P24.links.slice(), openHist, openLive, filmOf, levelQuery, areaInfo, areaCount, zonesOf, zoneStatus,
+  window.__d24 = { st, A, render, alerts: () => ALERTS, alAdd, alCheck, stdKnots, prevEdges, refLevels, pastStd, sd10Rays, levels, stdState, nowOf, phaseOf, reachOf, zoneLook, zoneClock, visitState, visitPaint, zonePaint, bandPaint, markerPaint, targetMarker, colorBindings: COLOR235, cur, hit: (x, y) => hit(x, y), get V() { return V; }, passports: () => P24.list.slice(), links: () => P24.links.slice(), openHist, openLive, filmOf, levelQuery, areaInfo, areaCount, zonesOf, zoneStatus,
     timeSd:()=>({data:tsData(cur()),trace:TS_TRACE.slice(),profile:'DR-LAB-TIME-SD-1.0'}),emphOf,
     preOf, arriveOf, arriveBundle, candidateSelection, integration: () => ({ enabled: ICFG.enabled, trials: {...TRIAL}, ...IS, packet: scenePacket() }), setTrial,
     continuations:()=>({...CS,packet:continuationPacket(cur())}),pinContinuation,verifyContinuation,
@@ -11503,11 +12366,17 @@
     // «Слой от Anthropic» (ant235.js): its state on screen, for tests/ant235_page.mjs
     ant: () => antState(V && V.ctx && V.ctx.F) };
   initPanel24();
+  // a window of the split screen: its bar may wrap to two rows in a third of the screen; the chart, the panel and the
+  // menus start under the bar as tall as it is now
+  if (WIN && window.ResizeObserver) {
+    const tb_ = dom('tb'), setH = () => { document.documentElement.style.setProperty('--tb-h', tb_.offsetHeight + 'px'); redraw(true); };
+    new ResizeObserver(setH).observe(tb_); setH();
+  }
   // the address: #date=2025-12-17 (a history day) &inst=NQ &session=RDR &at=11:50 (replay) &ev=X &mode=path
   //              &area=3:6[:b0:b1] (price cells [3, 6) x time cells [b0, b1)) &hist=1 (details open)
   {
     const q = new URLSearchParams(location.hash.slice(1));
-    try { A.auto = localStorage.getItem('drlab.auto') !== '0'; } catch (x) { /* optional */ }
+    A.auto = true;   // operator 02.12: the screen always refreshes itself; the «Авто» switch is gone
     if (['NQ', 'ES', 'YM'].includes(q.get('inst'))) A.inst = q.get('inst');
     if (SESS[q.get('session')]) { st.session = q.get('session'); st.userSession = true; }
     if (q.get('ev') === 'X') st.ev = 'X';

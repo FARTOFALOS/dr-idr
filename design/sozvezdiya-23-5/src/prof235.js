@@ -155,18 +155,20 @@
     const p0 = PROF.data && PROF.data.profiles ? PROF.data.profiles.find(q => q.instrument === sel.inst && q.key === sel.key) : null;
     const p = p0 && p0.key === 'rexp_table' && p0.status === 'active' ? Object.assign({}, p0, { status: 'forming' }) : p0;
     const { L, B } = profKeys(ctx, sel.key);
-    const base = p && p.status === 'broken' ? cfg.missC : p && p.status === 'forming' ? PROF_Y : cfg.okC;
-    const colOf = s => s === 'done' ? '#8A93A3' : s === 'broken' ? cfg.missC : s === 'wait' ? '#C9CFD8' : base;
+    // operator 02.12: «не таким зелёным, не таким жирным все надписи и обозначения … очень всё яркое» — the profile's
+    // colour is mixed toward grey, the lines are thin without a glow, the words regular and a size smaller
+    const base0 = p && p.status === 'broken' ? cfg.missC : p && p.status === 'forming' ? PROF_Y : cfg.okC, base = mixHex(base0, '#9AA3B2', 0.4);
+    const colOf = s => s === 'done' ? '#8A93A3' : s === 'broken' ? mixHex(cfg.missC, '#9AA3B2', 0.4) : s === 'wait' ? '#B8BEC8' : base;
     c.save();
     // the boxes that define it: an outline over the box hour, its name and why above
     for (const b of B) {
       const x0 = V.X(b.s.start), x1 = V.X(b.s.formed), y0 = V.Y(b.s.drH), y1 = V.Y(b.s.drL);
       if (x1 < 0 || x0 > V.plot.w) continue;
-      c.fillStyle = rgba(base, 0.08); c.fillRect(x0, y0, x1 - x0, y1 - y0);
-      c.strokeStyle = rgba(base, 0.95); c.lineWidth = 2; c.setLineDash([]); c.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1);
-      c.font = '600 11px ' + FONT; c.textBaseline = 'top'; c.textAlign = 'left';
+      c.fillStyle = rgba(base, 0.05); c.fillRect(x0, y0, x1 - x0, y1 - y0);
+      c.strokeStyle = rgba(base, 0.6); c.lineWidth = 1.2; c.setLineDash([]); c.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1);
+      c.font = '10.5px ' + FONT; c.textBaseline = 'top'; c.textAlign = 'left';
       const t = b.name + ' · ' + b.why, w = c.measureText(t).width + 8, tx = Math.max(2, Math.min(x0, V.plot.w - w - 2)), ty = y1 + 3;
-      c.fillStyle = 'rgba(8,9,12,.85)'; c.fillRect(tx, ty, w, 15); c.fillStyle = base; c.fillText(t, tx + 4, ty + 2);
+      c.fillStyle = 'rgba(8,9,12,.8)'; c.fillRect(tx, ty, w, 14); c.fillStyle = rgba(base, 0.85); c.fillText(t, tx + 4, ty + 2);
     }
     // the lines: across the chart from their own box, each named in words at the left of the screen
     const tags = [];
@@ -174,33 +176,32 @@
       const y = Math.round(V.Y(l.p)) + 0.5;
       if (y < 4 || y > V.plot.h - 4) continue;
       const col = colOf(l.state), x0 = Math.max(0, l.from != null ? V.X(l.from) : 0);
-      c.strokeStyle = rgba(col, 0.35); c.lineWidth = 6; c.beginPath(); c.moveTo(x0, y); c.lineTo(V.plot.w, y); c.stroke();
-      c.strokeStyle = col; c.lineWidth = 1.6; c.setLineDash(l.state === 'wait' ? [6, 4] : []); c.beginPath(); c.moveTo(x0, y); c.lineTo(V.plot.w, y); c.stroke(); c.setLineDash([]);
+      c.strokeStyle = rgba(col, 0.75); c.lineWidth = 1.2; c.setLineDash(l.state === 'wait' ? [6, 4] : []); c.beginPath(); c.moveTo(x0, y); c.lineTo(V.plot.w, y); c.stroke(); c.setLineDash([]);
       tags.push({ y, col, t1: l.name, t2: l.why + (l.state === 'done' ? ' · уже достигнута' : ''), x0 });
     }
     tags.sort((a, b) => a.y - b.y);
     const placed = [];
     c.textBaseline = 'middle'; c.textAlign = 'left';
     for (const q of tags) {
-      let ty = q.y - 10;
-      while (placed.some(z => Math.abs(z - ty) < 17)) ty += 17;
+      let ty = q.y - 9;
+      while (placed.some(z => Math.abs(z - ty) < 15)) ty += 15;
       placed.push(ty);
-      c.font = '700 12px ' + FONT; const w1 = c.measureText(q.t1).width;
-      c.font = '12px ' + FONT; const w2 = c.measureText(' — ' + q.t2).width;
+      c.font = '600 11px ' + FONT; const w1 = c.measureText(q.t1).width;
+      c.font = '11px ' + FONT; const w2 = c.measureText(' — ' + q.t2).width;
       const tx = Math.max(8, Math.min(q.x0 + 8, V.plot.w * 0.55)), w = w1 + w2 + 12;
-      c.fillStyle = 'rgba(8,9,12,.88)'; c.fillRect(tx - 4, ty - 8, w, 16);
-      c.fillStyle = q.col; c.font = '700 12px ' + FONT; c.fillText(q.t1, tx + 2, ty);
-      c.fillStyle = '#D7DCE4'; c.font = '12px ' + FONT; c.fillText(' — ' + q.t2, tx + 2 + w1, ty);
+      c.fillStyle = 'rgba(8,9,12,.82)'; c.fillRect(tx - 4, ty - 7, w, 14);
+      c.fillStyle = q.col; c.font = '600 11px ' + FONT; c.fillText(q.t1, tx + 2, ty);
+      c.fillStyle = '#A9B0BB'; c.font = '11px ' + FONT; c.fillText(' — ' + q.t2, tx + 2 + w1, ty);
     }
     // the clock the profile formed: a quiet vertical line with its name at the top
     const m = p ? profMin(p.at) : null;
     if (m != null) {
       const x = Math.round(V.X(m)) + 0.5;
       if (x > 0 && x < V.plot.w) {
-        c.strokeStyle = rgba(base, 0.7); c.lineWidth = 1; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(x, 18); c.lineTo(x, V.plot.h); c.stroke(); c.setLineDash([]);
+        c.strokeStyle = rgba(base, 0.45); c.lineWidth = 1; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(x, 18); c.lineTo(x, V.plot.h); c.stroke(); c.setLineDash([]);
         const t = (p.name.split(' · ')[0]) + (p.status === 'broken' ? ' · сломан ' : p.status === 'forming' ? ' · ожидается, ' : ' · сформировался ') + p.at;
-        c.font = '600 12px ' + FONT; const w = c.measureText(t).width + 10, tx = Math.min(x + 4, V.plot.w - w - 4);
-        c.fillStyle = 'rgba(8,9,12,.9)'; c.fillRect(tx, 4, w, 17); c.fillStyle = base; c.textBaseline = 'middle'; c.fillText(t, tx + 5, 13);
+        c.font = '11px ' + FONT; const w = c.measureText(t).width + 10, tx = Math.min(x + 4, V.plot.w - w - 4);
+        c.fillStyle = 'rgba(8,9,12,.85)'; c.fillRect(tx, 5, w, 15); c.fillStyle = base; c.textBaseline = 'middle'; c.fillText(t, tx + 5, 13);
       }
     }
     c.restore();
