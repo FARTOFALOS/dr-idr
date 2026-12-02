@@ -42,10 +42,8 @@ result back as a commit on `main`.
 
 ## Known gaps (open)
 
-1. **The live checkout lags `main` by the contract fix of 02.12** until 23.5 is restarted: `main` declares the routes
-   `/api/profile`, `/api/circles90`, `/api/voice/levels` in `contract/registry/60-surfaces.yaml` and carries the rebuilt
-   `contract/build/*` and `lab/dist/{23-5,24}/d24.js` (only hashes differ). At the next restart of 23.5:
-   `git -C C:\Users\Admin\Claude\dr-idr checkout -- contract/build lab/dist` then start the shortcut.
+1. Closed 02.12: the live checkout equals `main` (contract fix and rebuilt pages applied while 23.5 ran; the server
+   reloads `contract/build/registry.json` by its mtime, so no restart was needed — an open page needs a browser reload).
 2. `meaning/13-zhurnal-vizualizacii.md` has two entries numbered 64 (05.11 and 06.11) and no 69–70; entries after
    27.11 carry dates only. Refer to entries by date and title, not by number.
 3. `integration/candidates/build/*` was last built with LinkML 1.12.1; the local `.venv-linkml` has 1.11.1, which
