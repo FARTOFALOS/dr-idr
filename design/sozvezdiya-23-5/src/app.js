@@ -1167,7 +1167,7 @@
       if (x1 > 0) {
         const col = PREV.close == null || PREV.close === PREV.open ? '#8B93A1' : PREV.close > PREV.open ? C.up : C.dn;
         c.fillStyle = rgba(col, 0.13 * cfg.boxA / 100); c.fillRect(x0, y0, x1 - x0, y1 - y0);
-        c.fillStyle = C.text3; c.font = '600 11px ' + FONT; c.textBaseline = 'bottom'; c.fillText(PREV.name, x0 + 2, y0 - 3);
+        c.fillStyle = C.text3; c.font = '600 11px ' + FONT; c.textBaseline = 'bottom'; c.fillText('RDR', x0 + 2, y0 - 3);   // operator 02.12: no date
       }
     }
   }
@@ -1184,16 +1184,37 @@
     for (let j = 0; j < i; j++) { const s = sess(ctx.D, ORDER[j], ctx.obs, ctx.live); if (s.drH != null && s.complete) out.push({ k: ORDER[j], name: ORDER[j], col: C[ORDER[j]], s }); }
     return out;
   }
-  // DR and IDR of past sessions: the same white lines as today's (DR solid, IDR dashed), a little dimmer, named at the right
+  // operator 02.12: DR / IDR of the three sessions must not merge into one noise. Asia (ADR) the palest and thinnest,
+  // London (ODR) more saturated and thicker, the regular session (RDR, yesterday's and today's) white and the thickest.
+  const SESS_STY = { ADR: { col: '#9A8FD0', a: 0.42, w: 1 }, ODR: { col: '#E27AB8', a: 0.75, w: 1.5 }, RDR: { col: '#FFFFFF', a: 0.9, w: 2.2 } };
+  const styOf = k => SESS_STY[k === 'PREV' ? 'RDR' : k] || SESS_STY.RDR;
+  const PREV_END = -480;   // yesterday's RDR ends at 16:00 (-480 min from today's midnight)
+  // operator 02.12: a past session's line stays within its own time; it is carried forward only while the price is at
+  // its level now (the last M5 touches it within a tenth of that session's IDR), so the line that matters shows itself.
+  // Yesterday's RDR is carried forward whole until today's RDR box is formed.
+  function prevActive(ctx, P, p) {
+    const by = ctx.live ? NOW + 5 : ctx.obs, bars = ctx.D.bars;
+    let b = null;
+    for (let i = bars.length - 1; i >= 0; i--) if (bars[i].t + 5 <= by) { b = bars[i]; break; }
+    if (!b) return false;
+    const tol = Math.max(0.1 * (P.s.idrH - P.s.idrL), 4 * ((A.day && A.day.tick) || 0.25));
+    return b.l <= p + tol && b.h >= p - tol;
+  }
+  function prevSpan(ctx, P, p) {
+    const end = P.k === 'PREV' ? PREV_END : SESS[P.k].end;
+    if (P.k === 'PREV' && ctx.obs < SESS.RDR.formed) return [end, true];
+    return [end, prevActive(ctx, P, p)];
+  }
   function drawPrev(c, ctx) {
     const h = hv();
     for (const P of prevList(ctx)) {
-      const s = P.s, x0 = Math.max(V.plot.x, V.X(P.k === 'PREV' ? Math.max(st.v0, P.s.start) : SESS[P.k].start)), x1 = V.plot.w;
-      if (x1 <= x0) continue;
+      const s = P.s, sty = styOf(P.k), x0 = Math.max(V.plot.x, V.X(P.k === 'PREV' ? Math.max(st.v0, P.s.start) : SESS[P.k].start));
       for (const [p, type] of [[s.drH, 'dr'], [s.drL, 'dr'], [s.idrH, 'idr'], [s.idrL, 'idr']]) {
+        const [end, act] = prevSpan(ctx, P, p), x1 = act ? V.plot.w : Math.min(V.plot.w, V.X(end));
+        if (x1 <= x0) continue;
         const on = h && h.k === 'prev' && h.id === P.k && Math.abs(h.p - p) < 1e-6, y = Math.round(V.Y(p)) + 0.5;
-        c.strokeStyle = type === 'dr' ? rgba(C.dr, on ? 1 : cfg.prevA / 100) : rgba(C.idr, on ? 1 : cfg.prevA / 100 * 0.87);
-        c.lineWidth = type === 'dr' ? Math.max(0.6, cfg.drW * 0.75) : Math.max(0.6, cfg.idrW * 0.85); c.setLineDash(type === 'dr' ? [] : DASH[cfg.idrDash] || []);
+        c.strokeStyle = rgba(sty.col, on ? 1 : Math.min(1, sty.a * (type === 'dr' ? 1 : 0.8) * cfg.prevA / 46));
+        c.lineWidth = type === 'dr' ? sty.w : Math.max(0.8, sty.w * 0.75); c.setLineDash(type === 'dr' ? [] : DASH[cfg.idrDash] || []);
         c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke(); c.setLineDash([]);
       }
     }
@@ -1338,8 +1359,8 @@
         else if (ss === 'next') line(l.p, mixW(C.stdOn, 0.35), on ? 1 : Math.min(1, 1.25 * cfg.stdA / 100), 1.6, []);
         else if (ss === 'far') line(l.p, C.std, on ? 1 : 0.6 * cfg.stdA / 100, 1, []);
         else line(l.p, C.std, on ? 1 : (inPlay ? cfg.stdA : cfg.stdOffA) / 100, 1, []);
-      } else if (l.type === 'dr') line(l.p, sideCol(s, C.dr), on ? 1 : cfg.drA / 100, +cfg.drW, []);
-      else if (l.type === 'idr') line(l.p, sideCol(s, C.idr), on ? 1 : cfg.idrA / 100, +cfg.idrW, DASH[cfg.idrDash] || []);
+      } else if (l.type === 'dr') line(l.p, s.k === 'RDR' ? '#FFFFFF' : mixHex(styOf(s.k).col, sideCol(s, C.dr), 0.3), on ? 1 : cfg.drA / 100, s.k === 'RDR' ? Math.max(2.2, +cfg.drW) : styOf(s.k).w + 0.3, []);
+      else if (l.type === 'idr') line(l.p, s.k === 'RDR' ? '#E6E9EE' : mixHex(styOf(s.k).col, sideCol(s, C.idr), 0.3), on ? 1 : cfg.idrA / 100, s.k === 'RDR' ? Math.max(1.6, +cfg.idrW) : styOf(s.k).w, DASH[cfg.idrDash] || []);
       else if (l.type === 'mid') line(l.p, C.mid, on ? 1 : cfg.midA / 100, 1.2, DASH[cfg.midDash] || []);
       else if (l.type === 'open') line(l.p, C.open, on ? 0.9 : 0.5, 1, [1, 6]);
     }
@@ -1376,27 +1397,28 @@
   // (ADR, ODR, RDR) the levels ±10 of its grid (IDR edge of the confirmation side ± 10 IDR widths), labelled «10»; and
   // a horizontal at the price of the 00:00 NY open, labelled «00:00». Both disappear at the NY close (17:00, the end of
   // the electronic session), so nothing hangs over from the day before. Colours lightened for the dark screen.
-  const SD10_C = '#C0703A', MID_C = '#FF8A3D', NY_CLOSE = 1020;
+  const SD10_C = '#C0703A', MID_C = '#C9783A', NY_CLOSE = 1020;
   function drawSd10Midnight(c, ctx) {
     const D = ctx.D;
     if (!D || !D.bars.length || ctx.obs >= NY_CLOSE) return;
     const x1 = V.plot.w;
-    const ray = (p, x0, col, w, dash, text) => {
+    const ray = (p, x0, col, w, dash, text, a, right) => {
       const y = Math.round(V.Y(p)) + 0.5;
       if (y < 0 || y > V.plot.h || x0 >= x1) return;
-      c.strokeStyle = rgba(col, 0.9); c.lineWidth = w; c.setLineDash(dash);
+      c.strokeStyle = rgba(col, a); c.lineWidth = w; c.setLineDash(dash);
       c.beginPath(); c.moveTo(Math.max(0, x0), y); c.lineTo(x1, y); c.stroke(); c.setLineDash([]);
-      c.font = '700 12px ' + FONT; c.textBaseline = 'bottom'; c.textAlign = 'left';
-      c.fillStyle = col; c.fillText(text, Math.max(4, x0 + 4), y - 2);
+      c.font = '700 12px ' + FONT; c.textBaseline = 'bottom'; c.textAlign = right ? 'right' : 'left';
+      c.fillStyle = rgba(col, Math.min(1, a + 0.15)); c.fillText(text, right ? x1 - 6 : Math.max(4, x0 + 4), y - 2); c.textAlign = 'left';
     };
     if (st.L.std) for (const k of ORDER) {
       const s = sess(D, k, ctx.obs, ctx.live);
       if (!s || !s.side || s.idrH == null || !(s.idrH > s.idrL)) continue;
       const edge = s.side === 1 ? s.idrH : s.idrL, w = s.idrH - s.idrL, x0 = V.X(s.start);
-      for (const k10 of [10, -10]) ray(edge - s.side * k10 * w, x0, SD10_C, 2, [], k + ' 10');
+      for (const k10 of [10, -10]) ray(edge - s.side * k10 * w, x0, SD10_C, 2, [], k + ' 10', 0.9, false);
     }
     const b0 = D.bars.find(b => b.t === 0);
-    if (b0 && ctx.obs >= 0) ray(b0.o, V.X(0), MID_C, 1.6, [6, 4], '00:00');
+    // operator 02.12: quieter, named at the right
+    if (b0 && ctx.obs >= 0) ray(b0.o, V.X(0), MID_C, 1, [5, 4], '00:00', 0.5, true);
   }
   function brightLine(c, p, text) {
     const y = Math.round(V.Y(p)) + 0.5;
@@ -2402,9 +2424,12 @@
         items.push({ y: V.Y(l.p), text: (l.type === 'std' ? '' : s.k + ' ') + l.name, col: ss === 'taken' ? C.text3 : ss === 'next' ? '#FFFFFF' : col, pr: ss === 'next' ? 3 : l.type === 'std' ? 1 : 2, big: ss === 'next' ? 1 : 0 });
       }
     }
+    // operator 02.12: a past session is named at the right only while its line is carried forward (price at its level);
+    // yesterday's RDR without its date
     if (st.L.prev) for (const P of prevList(ctx)) {
-      items.push({ y: V.Y(P.s.drH), text: P.name + ' DR', col: '#BFC6D2', pr: 2 }, { y: V.Y(P.s.drL), text: P.name + ' DR', col: '#BFC6D2', pr: 2 });
-      items.push({ y: V.Y(P.s.idrH), text: P.name + ' IDR', col: '#8C95A3', pr: 1 }, { y: V.Y(P.s.idrL), text: P.name + ' IDR', col: '#8C95A3', pr: 1 });
+      const nm = P.k === 'PREV' ? 'RDR' : P.k, sty = styOf(P.k);
+      for (const [p, t, pr] of [[P.s.drH, ' DR', 2], [P.s.drL, ' DR', 2], [P.s.idrH, ' IDR', 1], [P.s.idrL, ' IDR', 1]])
+        if (prevSpan(ctx, P, p)[1]) items.push({ y: V.Y(p), text: nm + t, col: mixHex(sty.col, '#8C95A3', t === ' DR' ? 0.15 : 0.4), pr });
     }
     if (st.L.vib) {
       const open = vibsKnown(ctx).filter(v => v.fill == null), pNow = s.priceNow != null ? s.priceNow : 0;
