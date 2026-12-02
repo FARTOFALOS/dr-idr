@@ -201,10 +201,27 @@
     if (el.id) return ['top.' + el.id];
     return null;
   }
+  // operator 02.12: 91 clicks on «Профиль дня» (25.11-02.12) were logged as dead clicks, because the box was in no list.
+  // Its rows are named here; any other element nobody registered is named by its data attribute, id or first words.
+  function uFallback(t) {
+    if (!t || !t.closest || t === cv) return null;
+    const pr = t.closest('#profbox [data-pk]');
+    if (pr) return ['profile.select', (pr.dataset.pi || '') + '.' + pr.dataset.pk];
+    for (let el = t; el && el !== root && el !== document.body; el = el.parentElement) {
+      if (el === cv) return null;
+      const d = el.dataset || {}, k = Object.keys(d)[0];
+      // a control is what invites a click: a button, a data attribute, or the hand cursor (a bare id is a container)
+      if (!k && el.tagName !== 'BUTTON' && el.getAttribute('role') !== 'button' && getComputedStyle(el).cursor !== 'pointer') continue;
+      const box = el.parentElement && el.parentElement.closest('[id]');
+      const where = box && box !== root ? box.id : 'page';
+      return ['ui.' + where, k ? k + '=' + d[k] : el.id || String(el.textContent || '').trim().slice(0, 24)];
+    }
+    return null;
+  }
   // after an input: what changed is the action; the pending check is re-read once more for a change that lands later
   function uAfter(via, target, region, x, y, delay) {
     clearTimeout(USG.pendingT);
-    const ctl = uControl(target);
+    const ctl = uControl(target) || uFallback(target);
     USG.pending = { via, ctl, region, x, y, t: performance.now(), tries: 0, hov: USG.baseHover, base: USG.base || uSnap() };
     USG.pendingT = setTimeout(uResolve, delay || 90);
   }
@@ -229,7 +246,7 @@
     if (p.region && p.via === 'mouse') {
       // a click that changed nothing on screen: the place where he expected an answer
       const h = p.hov;
-      uEmit('dead_click', { feature: 'click.' + p.region, object: h ? uid(h.k + (uObj(h) ? '.' + uObj(h) : '')) : 'empty', via: 'mouse', data: p.x >= 0 ? uPoint(p.x, p.y, true) : undefined });
+      uEmit('dead_click', { feature: 'click.' + p.region, object: h ? uid(h.k + (uObj(h) ? '.' + uObj(h) : '')) : 'empty', via: 'mouse', data: p.x >= 0 ? uPoint(p.x, p.y, true) : USG.lastXY ? { sx: USG.lastXY[0], sy: USG.lastXY[1] } : undefined });
     }
   }
 
@@ -255,7 +272,7 @@
   }
 
   // ---------- where the pointer is: a region of the screen and, over the chart, the method's coordinates ----------
-  const U_REG = ['chart', 'price_axis', 'price_column', 'time_axis', 'strip', 'panel', 'lower_window', 'inspector', 'top', 'menu', 'other'];
+  const U_REG = ['chart', 'price_axis', 'price_column', 'time_axis', 'strip', 'panel', 'lower_window', 'inspector', 'top', 'menu', 'other', 'profile'];
   function uRegion(el, x, y) {
     if (!el || !el.closest) return 'other';
     if (el === cv && V) {
@@ -265,6 +282,7 @@
       if (y > V.plot.h - (V.stripOn ? V.bandOv || 0 : 0)) return 'strip';
       return 'chart';
     }
+    if (el.closest('#profbox')) return 'profile';
     if (el.closest('#det')) return 'lower_window';
     if (el.closest('#panel')) return 'panel';
     if (el.closest('#insp')) return 'inspector';
@@ -447,6 +465,10 @@
       // after the chart's own mousedown st.drag tells the zone of the gesture
       setTimeout(() => { if (USG.gest && st.drag) USG.gest.zone = st.drag.zone; }, 0);
     }, true);
+    cv.addEventListener('contextmenu', e => {
+      const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      if ((V && V.alHit || []).some(q => Math.abs(q.y - y) <= 6 && x <= V.plot.w)) uEmit('action', { feature: 'alert.del', via: 'right', data: uPoint(x, y) });
+    }, true);
     window.addEventListener('pointerup', e => {
       const g = USG.gest; USG.gest = null;
       if (!g || e.button !== 0) return;
@@ -458,6 +480,7 @@
         uAfter('mouse', null, region, x, y);
         return;
       }
+      USG.lastXY = [Math.round(e.clientX / innerWidth * 100) / 100, Math.round(e.clientY / innerHeight * 100) / 100];
       if (!moved) uAfter('mouse', g.t, uRegion(g.t, -1, -1), -1, -1);
     }, true);
     document.addEventListener('keydown', e => {

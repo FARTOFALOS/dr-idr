@@ -41,7 +41,7 @@ MAX_BODY = 512_000
 MAX_EVENTS = 400
 MAX_DATA = 16_000
 # the regions of the screen in the order of the page's codes (usage235.js U_REG)
-REGIONS = ['chart', 'price_axis', 'price_column', 'time_axis', 'strip', 'panel', 'lower_window', 'inspector', 'top', 'menu', 'other']
+REGIONS = ['chart', 'price_axis', 'price_column', 'time_axis', 'strip', 'panel', 'lower_window', 'inspector', 'top', 'menu', 'other', 'profile']
 _lock = threading.Lock()
 
 

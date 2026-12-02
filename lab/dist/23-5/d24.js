@@ -9632,7 +9632,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '686a17af0d32';
+  const BUILD235 = 'aedd10ee873b';
   const UQ = 'drlab.usage235.q', UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
   const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
@@ -9820,10 +9820,27 @@
     if (el.id) return ['top.' + el.id];
     return null;
   }
+  // operator 02.12: 91 clicks on «Профиль дня» (25.11-02.12) were logged as dead clicks, because the box was in no list.
+  // Its rows are named here; any other element nobody registered is named by its data attribute, id or first words.
+  function uFallback(t) {
+    if (!t || !t.closest || t === cv) return null;
+    const pr = t.closest('#profbox [data-pk]');
+    if (pr) return ['profile.select', (pr.dataset.pi || '') + '.' + pr.dataset.pk];
+    for (let el = t; el && el !== root && el !== document.body; el = el.parentElement) {
+      if (el === cv) return null;
+      const d = el.dataset || {}, k = Object.keys(d)[0];
+      // a control is what invites a click: a button, a data attribute, or the hand cursor (a bare id is a container)
+      if (!k && el.tagName !== 'BUTTON' && el.getAttribute('role') !== 'button' && getComputedStyle(el).cursor !== 'pointer') continue;
+      const box = el.parentElement && el.parentElement.closest('[id]');
+      const where = box && box !== root ? box.id : 'page';
+      return ['ui.' + where, k ? k + '=' + d[k] : el.id || String(el.textContent || '').trim().slice(0, 24)];
+    }
+    return null;
+  }
   // after an input: what changed is the action; the pending check is re-read once more for a change that lands later
   function uAfter(via, target, region, x, y, delay) {
     clearTimeout(USG.pendingT);
-    const ctl = uControl(target);
+    const ctl = uControl(target) || uFallback(target);
     USG.pending = { via, ctl, region, x, y, t: performance.now(), tries: 0, hov: USG.baseHover, base: USG.base || uSnap() };
     USG.pendingT = setTimeout(uResolve, delay || 90);
   }
@@ -9848,7 +9865,7 @@
     if (p.region && p.via === 'mouse') {
       // a click that changed nothing on screen: the place where he expected an answer
       const h = p.hov;
-      uEmit('dead_click', { feature: 'click.' + p.region, object: h ? uid(h.k + (uObj(h) ? '.' + uObj(h) : '')) : 'empty', via: 'mouse', data: p.x >= 0 ? uPoint(p.x, p.y, true) : undefined });
+      uEmit('dead_click', { feature: 'click.' + p.region, object: h ? uid(h.k + (uObj(h) ? '.' + uObj(h) : '')) : 'empty', via: 'mouse', data: p.x >= 0 ? uPoint(p.x, p.y, true) : USG.lastXY ? { sx: USG.lastXY[0], sy: USG.lastXY[1] } : undefined });
     }
   }
 
@@ -9874,7 +9891,7 @@
   }
 
   // ---------- where the pointer is: a region of the screen and, over the chart, the method's coordinates ----------
-  const U_REG = ['chart', 'price_axis', 'price_column', 'time_axis', 'strip', 'panel', 'lower_window', 'inspector', 'top', 'menu', 'other'];
+  const U_REG = ['chart', 'price_axis', 'price_column', 'time_axis', 'strip', 'panel', 'lower_window', 'inspector', 'top', 'menu', 'other', 'profile'];
   function uRegion(el, x, y) {
     if (!el || !el.closest) return 'other';
     if (el === cv && V) {
@@ -9884,6 +9901,7 @@
       if (y > V.plot.h - (V.stripOn ? V.bandOv || 0 : 0)) return 'strip';
       return 'chart';
     }
+    if (el.closest('#profbox')) return 'profile';
     if (el.closest('#det')) return 'lower_window';
     if (el.closest('#panel')) return 'panel';
     if (el.closest('#insp')) return 'inspector';
@@ -10066,6 +10084,10 @@
       // after the chart's own mousedown st.drag tells the zone of the gesture
       setTimeout(() => { if (USG.gest && st.drag) USG.gest.zone = st.drag.zone; }, 0);
     }, true);
+    cv.addEventListener('contextmenu', e => {
+      const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      if ((V && V.alHit || []).some(q => Math.abs(q.y - y) <= 6 && x <= V.plot.w)) uEmit('action', { feature: 'alert.del', via: 'right', data: uPoint(x, y) });
+    }, true);
     window.addEventListener('pointerup', e => {
       const g = USG.gest; USG.gest = null;
       if (!g || e.button !== 0) return;
@@ -10077,6 +10099,7 @@
         uAfter('mouse', null, region, x, y);
         return;
       }
+      USG.lastXY = [Math.round(e.clientX / innerWidth * 100) / 100, Math.round(e.clientY / innerHeight * 100) / 100];
       if (!moved) uAfter('mouse', g.t, uRegion(g.t, -1, -1), -1, -1);
     }, true);
     document.addEventListener('keydown', e => {
@@ -11063,6 +11086,12 @@
     if (key(st.hover) !== was) { animStrip(); redraw(true); } else redraw();
   });
   cv.addEventListener('mouseleave', () => { st.mx = -1; st.my = -1; clearTimeout(steady.timer); steady.rest = steady.next = null; if (!st.drag) { st.hover = null; tip.hidden = true; animStrip(); } redraw(true); });
+  // operator 02.12: a right click on an alert line removes it
+  cv.addEventListener('contextmenu', e => {
+    const [x, y] = local(e), al = alNear(x, y);
+    if (!al) return;
+    e.preventDefault(); ALERTS[A.inst] = alList().filter(q => q.id !== al.id); alSave(); redraw(true);
+  });
   cv.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
     const [x, y] = local(e), F = V.ctx.F;
@@ -11070,7 +11099,7 @@
     if (zone === 'plot' && F && (st.tool || e.shiftKey)) zone = 'draw';
     let al = null;
     if (alPlusAt(x, y)) zone = 'alAdd';
-    else if ((al = alNear(x, y))) zone = Math.abs(x - al.x) <= 8 ? 'alDel' : 'alDrag';
+    else if ((al = alNear(x, y))) zone = Math.abs(x - al.x) <= 12 ? 'alDel' : 'alDrag';
     st.drag = { x, y, zone, v0: st.v0, v1: st.v1, p0: V.p0, p1: V.p1, moved: false, h: st.hover, al: al && al.id };
     e.preventDefault();
   });
@@ -11176,8 +11205,11 @@
     else if (t.closest('#ancb')) { ANC.on = !ANC.on; ANC.memo = null; st.hover = null; st.pin = null; tip.hidden = true; render(true); }
     else if (t.id === 'refresh21') loadDay(true);
     else if (t.id === 'back') backLive();
+    else if (t.id === 'lay2') { st.menu = true; dom('menu').hidden = false; dom('cfgp').hidden = true; dom('cfgb').classList.remove('on'); dom('dayp').hidden = true; }
+    else if (t.closest('[data-aldel]')) { const id = t.closest('[data-aldel]').dataset.aldel; ALERTS[A.inst] = alList().filter(q => q.id !== id); alSave(); cfgPanel(); redraw(true); }
+    else if (t.id === 'alclear') { ALERTS[A.inst] = []; alSave(); cfgPanel(); redraw(true); }
     else if (t.id === 'lay') { st.menu = !st.menu; dom('menu').hidden = !st.menu; t.classList.toggle('on', st.menu); dom('cfgp').hidden = true; dom('cfgb').classList.remove('on'); dom('dayp').hidden = true; }
-    else if (t.id === 'cfgb') { const o = dom('cfgp').hidden; dom('cfgp').hidden = !o; t.classList.toggle('on', o); st.menu = false; dom('menu').hidden = true; dom('lay').classList.remove('on'); dom('dayp').hidden = true; }
+    else if (t.id === 'cfgb') { const o = dom('cfgp').hidden; if (o) cfgPanel(); dom('cfgp').hidden = !o; t.classList.toggle('on', o); st.menu = false; dom('menu').hidden = true; dom('lay').classList.remove('on'); dom('dayp').hidden = true; }
     else if (t.id === 'dayb' || t.closest('#modeb')) {
       // operator 24.11.2026: the clock's pill (LIVE / Повтор / История) opens the same picker under itself
       const at = t.id !== 'dayb', p = dom('dayp'), o = p.hidden || p.classList.contains('atclock') !== at;
@@ -11208,6 +11240,14 @@
     if (k) { st.L[k] = e.target.checked; if (k === 'det') { st.detPin = false; } render(true); }
   });
   // the settings panel: built from SCHEMA; every change redraws at once and is kept in this browser
+  // operator 02.12: «Слои ▾» left the top bar; it opens from here. The alert lines of this instrument are listed here too,
+  // each with ×, and «убрать все» (he had no way to remove them by hand that he could find).
+  function cfgTop() {
+    const al = alList();
+    return '<div class="cfgtop"><button type="button" id="lay2">Слои ▾</button>' +
+      (al.length ? al.map(a => '<button type="button" data-aldel="' + a.id + '" title="убрать линию">' + A.inst + ' ' + px(a.p) + ' ×</button>').join('') +
+        (al.length > 1 ? '<button type="button" id="alclear">Убрать все линии</button>' : '') : '') + '</div>';
+  }
   function cfgPanel() {
     const row = ([k, n, type, a, b, step]) => {
       const v = cfg[k];
@@ -11219,7 +11259,7 @@
     };
     let open = {};
     try { open = JSON.parse(localStorage.getItem('drlab.d235.cfgOpen') || '{}'); } catch (e) { /* optional */ }
-    dom('cfgp').innerHTML = '<div class="ch"><b>Настройки</b><button id="cfgReset">Сбросить</button></div>' + SCHEMA.map(([t, rows]) => '<details class="cgd"' + (open[t] ? ' open' : '') + ' data-g="' + t + '"><summary class="cg">' + t + '</summary>' + rows.map(row).join('') + '</details>').join('') + integrationSettings() + usageSettings();
+    dom('cfgp').innerHTML = '<div class="ch"><b>Настройки</b><button id="cfgReset">Сбросить</button></div>' + cfgTop() + SCHEMA.map(([t, rows]) => '<details class="cgd"' + (open[t] ? ' open' : '') + ' data-g="' + t + '"><summary class="cg">' + t + '</summary>' + rows.map(row).join('') + '</details>').join('') + integrationSettings() + usageSettings();
   }
   dom('cfgp').addEventListener('input', e => {
     if (e.target.dataset.trial) { setTrial(e.target.dataset.trial, e.target.checked); return; }
@@ -11319,6 +11359,7 @@
   const AL_KEY = 'drlab.d235.alerts';
   let ALERTS = {};
   try { ALERTS = JSON.parse(localStorage.getItem(AL_KEY) || '{}') || {}; } catch (e) { ALERTS = {}; }
+  for (const k of Object.keys(ALERTS)) ALERTS[k] = (ALERTS[k] || []).filter(a => !a.fired);   // lines that already worked
   const alSave = () => { try { localStorage.setItem(AL_KEY, JSON.stringify(ALERTS)); } catch (e) { /* not kept */ } };
   const alList = () => (ALERTS[A.inst] = ALERTS[A.inst] || []);
   const alTick = () => (A.day && A.day.tick) || 0.25;
@@ -11346,6 +11387,8 @@
       // not crossed: the forming candle's extremes become the baseline, so the next check counts only new prices
       if (!a.fired) { if (last.t > a.bt) { a.bt = last.t; a.bh = last.h; a.bl = last.l; } else if (last.t === a.bt) { a.bh = Math.max(a.bh, last.h); a.bl = Math.min(a.bl, last.l); } }
     }
+    // operator 02.12: a line that has worked is removed, not left grey; the note and the chime tell what happened
+    if (hits.length) ALERTS[A.inst] = alList().filter(a => !a.fired);
     alSave();
     if (hits.length) alFire(hits);
   }
@@ -11385,7 +11428,7 @@
       V.alHit.push({ id: a.id, y, x: xx });
     }
   }
-  const alNear = (x, y) => (V.alHit || []).find(q => Math.abs(q.y - y) <= 5 && x <= V.plot.w);
+  const alNear = (x, y) => (V.alHit || []).find(q => Math.abs(q.y - y) <= 6 && x <= V.plot.w);
   const alPlusAt = (x, y) => V.alPlus && x >= V.alPlus[0] && x <= V.alPlus[0] + V.alPlus[2] && y >= V.alPlus[1] && y <= V.alPlus[1] + V.alPlus[3];
   window.__d24 = { st, A, render, alerts: () => ALERTS, alAdd, alCheck, nowOf, phaseOf, reachOf, zoneLook, zoneClock, visitState, visitPaint, zonePaint, bandPaint, markerPaint, targetMarker, colorBindings: COLOR235, cur, hit: (x, y) => hit(x, y), get V() { return V; }, passports: () => P24.list.slice(), links: () => P24.links.slice(), openHist, openLive, filmOf, levelQuery, areaInfo, areaCount, zonesOf, zoneStatus,
     timeSd:()=>({data:tsData(cur()),trace:TS_TRACE.slice(),profile:'DR-LAB-TIME-SD-1.0'}),emphOf,
@@ -11415,7 +11458,7 @@
     if (['NQ', 'ES', 'YM'].includes(q.get('inst'))) A.inst = q.get('inst');
     if (SESS[q.get('session')]) { st.session = q.get('session'); st.userSession = true; }
     if (q.get('ev') === 'X') st.ev = 'X';
-    if (q.get('mode') === 'path') st.mode = 'path';
+    // operator 02.12: the map mode switch is gone, «Границы хода» always; #mode=path is ignored
     if (q.get('view') === 'conf') st.view = 'conf';
     if (q.get('det')) { st.detPin = true; }
     // the replay slice is always the close of an M5 (AGENTS.md rule 6, SC-1.1 CUT:LAST-CLOSED-M5-1): «&at=22:31» shows 22:30;
