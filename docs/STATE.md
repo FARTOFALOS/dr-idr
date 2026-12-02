@@ -54,5 +54,5 @@ result back as a commit on `main`.
    `archive/swpc-1.0-drafts`; kept, not needed.
 5. An empty `.git/index.lock` left over from 11.11 blocked every index write in the main checkout until 02.12, when it
    was removed. If git reports «index.lock exists» again, first check that no git process is running.
-6. `tv-palette` (TradingView palette, script versions, the bridge's receiver) is a local git repository without a
-   GitHub remote.
+6. `tv-palette` (TradingView palette «Dark», script versions, the bridge's receiver `push-levels`) is the private
+   repository `FARTOFALOS/tv-palette` since 02.12 (before that it was local only), branch `master`.
