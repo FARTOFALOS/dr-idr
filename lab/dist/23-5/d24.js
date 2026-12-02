@@ -4125,6 +4125,7 @@
     if (continuationMode()) continuationDraw(c,ctx);
     if (F && st.mode === 'path') drawFilm(c, ctx);
     drawLevels(c, ctx);
+    drawSd10Midnight(c, ctx);
     drawReference(c, ctx);
     if (F && st.mode === 'bounds' && !ancOn()) { if (st.L.zones) drawClouds(c, cloudCtx); drawMemberPath(c, mapCtx); }
     if (F && st.mode === 'bounds' && !continuationMode() && !ancOn()) drawMxCells(c, mapCtx);      // the layer «Клетки» (matrix235.js)
@@ -4413,6 +4414,32 @@
       c.fillStyle = j === 5 ? C.mid : C.text3; c.fillText(t, xb, ty);
     }
     c.textAlign = 'left';
+  }
+  // operator 02.12: as in TradingView (script 90, block «SD10 + 00:00 NY»): for each of today's sessions confirmed so far
+  // (ADR, ODR, RDR) the levels ±10 of its grid (IDR edge of the confirmation side ± 10 IDR widths), labelled «10»; and
+  // a horizontal at the price of the 00:00 NY open, labelled «00:00». Both disappear at the NY close (17:00, the end of
+  // the electronic session), so nothing hangs over from the day before. Colours lightened for the dark screen.
+  const SD10_C = '#C0703A', MID_C = '#FF8A3D', NY_CLOSE = 1020;
+  function drawSd10Midnight(c, ctx) {
+    const D = ctx.D;
+    if (!D || !D.bars.length || ctx.obs >= NY_CLOSE) return;
+    const x1 = V.plot.w;
+    const ray = (p, x0, col, w, dash, text) => {
+      const y = Math.round(V.Y(p)) + 0.5;
+      if (y < 0 || y > V.plot.h || x0 >= x1) return;
+      c.strokeStyle = rgba(col, 0.9); c.lineWidth = w; c.setLineDash(dash);
+      c.beginPath(); c.moveTo(Math.max(0, x0), y); c.lineTo(x1, y); c.stroke(); c.setLineDash([]);
+      c.font = '700 12px ' + FONT; c.textBaseline = 'bottom'; c.textAlign = 'left';
+      c.fillStyle = col; c.fillText(text, Math.max(4, x0 + 4), y - 2);
+    };
+    if (st.L.std) for (const k of ORDER) {
+      const s = sess(D, k, ctx.obs, ctx.live);
+      if (!s || !s.side || s.idrH == null || !(s.idrH > s.idrL)) continue;
+      const edge = s.side === 1 ? s.idrH : s.idrL, w = s.idrH - s.idrL, x0 = V.X(s.start);
+      for (const k10 of [10, -10]) ray(edge - s.side * k10 * w, x0, SD10_C, 2, [], k + ' 10');
+    }
+    const b0 = D.bars.find(b => b.t === 0);
+    if (b0 && ctx.obs >= 0) ray(b0.o, V.X(0), MID_C, 1.6, [6, 4], '00:00');
   }
   function brightLine(c, p, text) {
     const y = Math.round(V.Y(p)) + 0.5;
@@ -9632,7 +9659,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = 'aedd10ee873b';
+  const BUILD235 = 'e9548614da24';
   const UQ = 'drlab.usage235.q', UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
   const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
