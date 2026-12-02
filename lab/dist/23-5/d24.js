@@ -45,7 +45,7 @@
   };
   // everything a viewer can tune in «Настройки»; kept in this browser (localStorage), «Сбросить» restores these
   const DEF = {
-    R: '#EBA06C', X: '#72A9EC', path: '#9FB3D1', visitC: '#8BE7A1', visitMissC: '#FF7B86', projR: '#EBA06C', projX: '#72A9EC', projDoneC: '#5FA886',
+    R: '#EBA06C', X: '#72A9EC', path: '#9FB3D1', visitC: '#8BE7A1', visitMissC: '#FF7B86', projR: '#EBA06C', projX: '#72A9EC', projDoneC: '#7C8594', okC: '#46C985', workedC: '#93A4BF', missC: '#C8606A',
     ptA: 80, ptSize: 100, pastA: 35, cloudA: 100, threadA: 100, projA: 90, stripA: 80, heatA: 200,
     dr: '#EEF1F5', drA: 92, drW: 1.6, idr: '#AEBACB', idrA: 85, idrW: 1.2, idrDash: 'dash',
     mid: '#8B95A5', midA: 80, midDash: 'dots', std: '#A7B2C3', stdA: 75, stdOffA: 40,
@@ -91,6 +91,12 @@
     cfg.clockGreen235 = 1;
     try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* optional storage */ }
   }
+  // Operator 24.11: colour by STATE (spec/ekran-24/18-cveta-sostoyanij-23-5.md): what is still valid is green, what has
+  // passed is grey (worked: grey-blue, not worked: muted red). The column's «history before the slice» turns grey.
+  if (!cfg.state235) {
+    cfg.projDoneC = DEF.projDoneC; cfg.state235 = 1;
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* optional storage */ }
+  }
   // Operator 22.10: use screen 24's shading, not the former flat high-contrast column of this origin.
   if (!cfg.shading24_235) {
     try { localStorage.setItem(CFG_KEY + '.before-shading24', JSON.stringify(cfg)); } catch (e) { /* optional backup */ }
@@ -111,7 +117,7 @@
       ['calloutA', 'Выноски · непрозрачность, %', 'range', 20, 100, 5]]],
     ['Точки сессий', [['ptA', 'Яркость', 'range', 10, 100], ['ptSize', 'Размер', 'range', 50, 200], ['pastA', 'Прошедшие по часам · яркость', 'range', 5, 100],
       ['pathA', 'Путь сессии при наведении · яркость, %', 'range', 0, 300, 10]]],
-    ['Колонка у цены', [['projR', 'Откат R · цвет колонки', 'color'], ['projX', 'Продолжение X · цвет колонки', 'color'], ['projDoneC', 'История раньше среза · цвет колонки', 'color'], ['visitC', 'Приход сегодня · галочка и кружок', 'color'], ['visitMissC', 'Окно без прихода · крестик и кружок', 'color'], ['projA', 'Яркость', 'range', 10, 100], ['colSize', 'Размер цифр, %', 'range', 60, 160, 5], ['passedA', 'История раньше среза · яркость', 'range', 30, 100]]],
+    ['Колонка у цены', [['projR', 'Откат R · цвет колонки', 'color'], ['projX', 'Продолжение X · цвет колонки', 'color'], ['projDoneC', 'История раньше среза · цвет колонки', 'color'], ['okC', 'Валидно · цвет', 'color'], ['workedC', 'Отработало · цвет', 'color'], ['missC', 'Прошло, не отработало · цвет', 'color'], ['visitC', 'Приход сегодня · галочка и кружок', 'color'], ['visitMissC', 'Окно без прихода · крестик и кружок', 'color'], ['projA', 'Яркость', 'range', 10, 100], ['colSize', 'Размер цифр, %', 'range', 60, 160, 5], ['passedA', 'История раньше среза · яркость', 'range', 30, 100]]],
     ['Лента времени', [['stripA', 'Столбики · яркость', 'range', 10, 100], ['bandA', 'Вся лента · непрозрачность, %', 'range', 20, 100],
       ['bandH', 'Высота, % экрана', 'range', 8, 30], ['bandRise', 'Подъём в пустое место, % графика', 'range', 0, 50],
       ['capA', 'Капсулы зон · заливка', 'range', 20, 300, 10], ['capTxt', 'Капсулы зон · текст', 'range', 40, 150, 5],
@@ -3664,7 +3670,7 @@
    "value_form": "POINT"
   }
  },
- "registry_hash": "fc9831da55bdcb2d"
+ "registry_hash": "2d7188888cf3dce6"
 };
   // A violation belongs to the scene it was found in (DR-LAB-SWPC-1.1 M16): a passport's snapshot, one family response or
   // one NOW response (each its own number: a new answer to the same request starts clean), or the page itself ('*': a page without its registry,
@@ -3720,7 +3726,7 @@
     const own = !SC11 ? null : id.startsWith('FF:') ? SC11.facts[id] : (LBLC1.on && SC11.cforms && SC11.cforms[id]) || SC11.forms[id];
     // FF:PHASE-RULE exists only in the candidate edition (08.10); the candidate words of the accepted «Сейчас» forms are
     // never reached from here (tests/integration_faults.mjs), only by reviewLbl for the trial «nowmarks»
-    const candidateId=id.startsWith('EST:P-')||id.startsWith('EST:C-')||id.startsWith('EST:PB-')||id.startsWith('EST:TS-')||id==='EST:K-ARRIVE'||['FF:K-TARGET','FF:PRE-STATE','FF:FEW-SESSIONS','FF:PHASE-RULE','FF:CANDIDATE-STATUS','FF:TODAY-Z-PASSED','FF:TODAY-VISIT','FF:PB-TODAY','FF:PB-EPISODE','FF:R-BEFORE-X'].includes(id);
+    const candidateId=id.startsWith('EST:P-')||id.startsWith('EST:C-')||id.startsWith('EST:PB-')||id.startsWith('EST:TS-')||id==='EST:K-ARRIVE'||id.startsWith('EST:ANT-')||['FF:K-TARGET','FF:PRE-STATE','FF:FEW-SESSIONS','FF:PHASE-RULE','FF:CANDIDATE-STATUS','FF:TODAY-Z-PASSED','FF:TODAY-VISIT','FF:PB-TODAY','FF:PB-EPISODE','FF:R-BEFORE-X'].includes(id);
     const extra = candidateId && REVIEW && (id.startsWith('FF:') ? REVIEW.facts[id] : REVIEW.forms[id]);
     const box = own && own.labels[key] ? own : extra || own;
     const set = box && box.labels[key], t = set && (view && set[view] != null ? set[view] : set.ANY);
@@ -3814,10 +3820,13 @@
     // the case set of the passport: the family's own, or a set selected from it (CS:TP-DEPTH-AT-CUT-1, TP-2.0 §2.3); a
     // base family admits the descriptive C0, a TP set (OUTCOME_SUBGROUP) and a matched set the conditional C1 only —
     // a base estimand there takes its C1 twin (SC11.cforms; lab/contract.py::admissible_claims, claim_form_of)
-    const cs = p.case_set || F.cs, role = SC11 && SC11.case_sets[cs], c0 = role === 'BASE_FAMILY';
-    const e = SC11 && SC11.estimands[p.estimand], f = SC11 && (c0 ? SC11.forms[p.estimand] : (SC11.cforms && SC11.cforms[p.estimand]) || SC11.forms[p.estimand]), miss = e && e.params.find(k => !(k in p.params));
+    // «Слой от Anthropic» (ant235.js): its estimands, forms and case set exist only in the candidate edition (REVIEW)
+    const REG = /^EST:ANT-/.test(p.estimand) ? (SC11 && REVIEW) || null : SC11;
+    const cs = p.case_set || F.cs, role = REG && REG.case_sets[cs], c0 = role === 'BASE_FAMILY';
+    const e = REG && REG.estimands[p.estimand], f = REG && (c0 ? REG.forms[p.estimand] : (REG.cforms && REG.cforms[p.estimand]) || REG.forms[p.estimand]), miss = e && e.params.find(k => !(k in p.params));
     const sum = p.yes_count + p.unknown_count + p.no_event_count, diff = e && e.measure === 'SHARE_DIFFERENCE';
     const bad = !SC11 ? 'страница собрана без реестра контракта'
+      : !REG ? 'кандидатный реестр не загружен: ' + p.estimand
       : !e || !f ? 'an unregistered estimand ' + p.estimand
       : e.profile !== 'PROFILE:BASE-24' ? p.estimand + ' is not of the base profile'
       : !e.q4.includes(cs) ? p.estimand + ' is not defined on ' + cs
@@ -3934,7 +3943,10 @@
       }
     } catch (e) { VQ.fails++; }
     VQ.busy = false;
-    if (V?.tpFocus && !V.tpFocus.shown && V.tpFocus.pass.checked && !V.tpFocus.pass.violation) redraw(false);
+    const focus = V?.tpFocus;
+    if (focus && (!focus.shown || focus.count == null) &&
+      [focus.pass, ...focus.clocks].every(p => p.checked && !p.violation)) redraw(false);
+    if (V?.tpRDepthPending && VQ.last?.status === 'ok') redraw(false);
     if (VQ.fails > 2) kViolate('the reference check of the page’s numbers is unavailable (POST /api/d24/verify): ' + ((VQ.last && (VQ.last.status || VQ.last.error)) || 'no answer'), null, '*');
     else if (P24.list.some(p => !p.checked && !p.violation && p.req)) verifySoon();
     return VQ.last;
@@ -4095,6 +4107,7 @@
     if (st.pinZone && ctx.F) { st.pin = { k: 'zone', ev: st.ev, i: st.pinZone - 1 }; st.pinZone = null; }
     V = geom(ctx);
     V.win = null;
+    V.tpScenario = tpScenario(ctx);
     V.tpFocus = tpFocusOf(ctx);
     const c = g2;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -4108,31 +4121,43 @@
     if (st.L.prev) drawPrev(c, ctx);
     if (st.L.vib) drawVib(c, ctx);
     // the corridor of a hovered band first (its prices on the scale), then the link (its time on the axis), then the film
-    if (F && !continuationMode()) { drawHighlight(c, mapCtx); linkOf(mapCtx); }
+    if (F && !continuationMode() && !ancOn()) { drawHighlight(c, mapCtx); linkOf(mapCtx); }
     if (continuationMode()) continuationDraw(c,ctx);
     if (F && st.mode === 'path') drawFilm(c, ctx);
     drawLevels(c, ctx);
     drawReference(c, ctx);
-    if (F && st.mode === 'bounds') { if (st.L.zones) drawClouds(c, cloudCtx); drawMemberPath(c, mapCtx); }
-    if (F && st.mode === 'bounds' && !continuationMode()) drawMxCells(c, mapCtx);      // the layer «Клетки» (matrix235.js)
-    if (F && !continuationMode()) drawZones(c, cloudCtx, 'under');
-    if (F && F._tp && !continuationMode()) tpGhosts(c, cloudCtx, 'under');      // TP: the pullback places of the other windows (tp235.js)
+    if (F && st.mode === 'bounds' && !ancOn()) { if (st.L.zones) drawClouds(c, cloudCtx); drawMemberPath(c, mapCtx); }
+    if (F && st.mode === 'bounds' && !continuationMode() && !ancOn()) drawMxCells(c, mapCtx);      // the layer «Клетки» (matrix235.js)
+    if (F && !continuationMode() && !ancOn()) drawZones(c, cloudCtx, 'under');
+    if (F && F._tp && !continuationMode() && !ancOn()) tpGhosts(c, cloudCtx, 'under');      // TP: the pullback places of the other windows (tp235.js)
+    if (F && F._tp && st.mode === 'bounds' && V.projW && !continuationMode() && !ancOn()) tpReachLines(c, F);   // TP-2.0 Ч12: 70 % and 50 % across the chart (tp235.js)
     if (F && V.lk && V.lk.row && V.lk.k0 != null) drawBandProfile(c, ctx, V.lk, 'body');
+    if (F && ancOn()) ancChart(c, ctx);   // «От этой свечи» (anc235.js, operator 25.11): instead of the places and windows
     tpFocusPlot(c);
     drawCandles(c, ctx);
+    drawCircles90(c, ctx);   // script 90's 3-6-9 circles from TradingView (operator 27.11.2026)
+    tpFocusCount(c);
     if (F && !continuationMode()) drawNowRange(c, ctx);
     if (F && !continuationMode()) drawNowMarks(c, ctx);
     drawPills(c, ctx);
     if (!continuationMode()) drawNow(c, ctx);
-    if (F && !continuationMode()) drawLink(c, mapCtx);
-    if (F && st.mode === 'bounds' && st.L.pts) drawPoints(c, cloudCtx);
-    if (F && F._tp && !continuationMode()) tpGhosts(c, cloudCtx, 'over');
-    if (F && st.mode === 'bounds') drawPair(c, mapCtx);
+    if (F && F._tp && st.mode === 'bounds' && !continuationMode() && antOn() && !ancOn()) antChart(c, ctx);   // «Слой от Anthropic» (ant235.js)
+    if (F && F._tp && st.mode === 'bounds' && !continuationMode() && !antOn() && !ancOn()) tpReachChart(c, ctx);   // the levels 70 / 50 over the chart (operator 24.11)
+    if (F && F._tp) tpVoice(ctx);   // their voice on the minute data (lab/dr_voice.py), whatever is drawn
+    if (F && !continuationMode() && !ancOn()) drawLink(c, mapCtx);
+    if (V.tpWindowMarker) drawVisitRing(c, V.tpWindowMarker.F, V.tpWindowMarker.marker);
+    if (F && st.mode === 'bounds' && st.L.pts && !ancOn()) drawPoints(c, cloudCtx);
+    if (F && F._tp && !continuationMode() && !ancOn()) tpGhosts(c, cloudCtx, 'over');
+    if (F && st.mode === 'bounds' && !ancOn()) drawPair(c, mapCtx);
     if (F) drawSweeps(c, ctx);
-    if (F && !continuationMode()) drawZones(c, cloudCtx, 'over');
-    if (F && !continuationMode()) drawArea(c, mapCtx);
+    if (F && !continuationMode() && !ancOn()) drawZones(c, cloudCtx, 'over');
+    if (F && !continuationMode() && !ancOn()) drawArea(c, mapCtx);
     if (F && st.mini) drawMini(c, ctx);
+    if (F && !continuationMode() && !ancOn()) drawBandClockStars(c, mapCtx);
+    // the places' name boxes of this frame, for the next frame's lines to break under them (tpReachChart draws first)
+    TP_LBL = [...(V.zoneHit || []), ...(V.tpGhostHit || [])].map(q => q.box).filter(Boolean);
     drawTags(c, ctx);
+    if (!continuationMode()) profChart(c, ctx);   // «Профиль дня»: the lines that define the chosen profile (prof235.js)
     drawAlerts(c);
     drawCross(c);
     c.restore();
@@ -4141,10 +4166,12 @@
     if (F && V.projW) drawProj(c, pbProjectionContext(mapCtx));
     drawTimeAxis(c, ctx);
     drawLegend(c, ctx);
+    tpPulse(ctx);
     PB.paint = false;
     if (full) { toolbar(ctx); panelHtml(ctx); }
     else panelMarks();
     showTip(st.hover);
+    profBox(ctx);   // «Профиль дня» — the box under the family's snapshot (prof235.js, operator 25.11)
     details(ctx);
     if (st.geo) geoDump(ctx);
     placeNav();
@@ -4300,7 +4327,14 @@
     if (!h) return;
     if (h.k === 'arrive') { candidateHighlight(c, ctx, h); return; }
     if (h.k === 'now') { drawNowLevels(c, ctx, h.ev); return; }
-    const col = cfg[h.ev || st.ev];
+    let col = cfg[h.ev || st.ev];
+    // operator 24.11: a selected price band runs across the chart in its STATE — green while today's final event can
+    // still lie there, grey once it cannot; R / X is named in the inspector
+    if ((h.k === 'pcell' || h.k === 'mcell') && h.ev) {
+      const Rch = reachOf(F, ctx); let ok = false;
+      for (let k = h.k0; k < (h.k1 != null ? h.k1 : h.k0 + 1); k++) if (Rch.okK(h.ev, k)) { ok = true; break; }
+      col = ok ? cfg.okC : '#8A93A3';
+    }
     if (h.k === 'pcell') {
       const [ya, yb] = cellY(F, h.k0, h.k1);
       c.fillStyle = rgba(col, 0.09); c.fillRect(0, ya, V.plot.w, Math.max(1, yb - ya));
@@ -4312,15 +4346,20 @@
     if (h.k === 'tpwin' && F._tp) {                                 // TP-1.1: the hovered window's hours over the chart
       const tt = tpWinT(F, h.id);
       if (tt) {
-        const x0 = V.X(tt[0]), x1 = V.X(tt[1]), pk = tpWinPeak(F, h.id);
+        const x0 = V.X(tt[0]), x1 = V.X(tt[1]), pk = tpWinPeak(F, h.id), hit = tpWindowVisit(F, ctx, h.id);
         c.fillStyle = 'rgba(209,212,220,.04)'; c.fillRect(x0, 0, x1 - x0, V.plot.h);
         // operator 05.11: the window's peak 15 minutes over the chart and on the time axis — when its pullback is most frequent
-        if (pk) { c.fillStyle = rgba(cfg.R, 0.08); c.fillRect(V.X(pk.t0), 0, V.X(pk.t1) - V.X(pk.t0), V.plot.h); }
-        V.win = { t0: tt[0], t1: tt[1], pA: null, pB: null, col: cfg.R, peak: pk ? [pk.t0, pk.t1] : null };
+        if (pk) { c.fillStyle = rgba(pk.t1 <= sliceOf(ctx) ? cfg.projDoneC : cfg.okC, 0.08); c.fillRect(V.X(pk.t0), 0, V.X(pk.t1) - V.X(pk.t0), V.plot.h); }
+        // Use the window's visited place for the anchor. The active scenario is painted on the time column.
+        V.win = { t0: tt[0], t1: tt[1], pA: null, pB: null, col: tpWindowColor(F, ctx, h.id, hit), peak: pk ? [pk.t0, pk.t1] : null };
+        if (hit) V.tpWindowMarker = { F: hit.G, marker: targetMarker(hit.G, ctx, 'R', hit.z) };
       }
     }
     if (h.k === 'tcell') {
       const x0 = V.X(F.f + 15 * h.b0), x1 = V.X(F.f + 15 * h.b1);
+      const active = V.tpScenario?.active;
+      const hit = h.ev !== 'X' && (active?.b === h.b0 ? active : V.tpScenario?.visits.get(h.b0));
+      if (hit) V.tpWindowMarker = { F: hit.G, marker: targetMarker(hit.G, ctx, 'R', hit.z) };
       c.fillStyle = 'rgba(209,212,220,.05)'; c.fillRect(x0, 0, x1 - x0, V.plot.h);
       V.win = { t0: F.f + 15 * h.b0, t1: F.f + 15 * h.b1, pA: null, pB: null, col: '#C9CDD4' };
     }
@@ -4367,8 +4406,11 @@
     }
     c.textBaseline = 'middle'; c.textAlign = 'right';
     if (hpx > 90) for (let j = 1; j <= 9; j++) {
-      c.font = (j === 5 ? '700 ' + (cfg.fracLbl + 1) + 'px ' : cfg.fracLbl + 'px ') + FONT; c.fillStyle = j === 5 ? C.mid : C.text3;   // small (operator 2026-10-06)
-      c.fillText(num(j / 10, 1), xb, V.Y(s.idrL + j * w / 10));
+      c.font = (j === 5 ? '700 ' + (cfg.fracLbl + 1) + 'px ' : cfg.fracLbl + 'px ') + FONT;   // small (operator 2026-10-06)
+      // operator 24.11: on a dark plate, so the candles under them do not cut the figures
+      const t = num(j / 10, 1), ty = V.Y(s.idrL + j * w / 10), tw = c.measureText(t).width;
+      c.fillStyle = rgba(C.bg, 0.85); c.fillRect(xb - tw - 2, ty - cfg.fracLbl / 2 - 1.5, tw + 4, cfg.fracLbl + 3);
+      c.fillStyle = j === 5 ? C.mid : C.text3; c.fillText(t, xb, ty);
     }
     c.textAlign = 'left';
   }
@@ -4420,6 +4462,28 @@
     if (!F.brk && m.brk != null) tag(m.brk, 'слом DR ' + clk(m.brk), 'rgba(242,54,69,.9)');
     c.restore();
     void col;
+  }
+  // operator 27.11.2026: script 90's 3-6-9 circles as TradingView draws them (green entry, red exit, grey), read from
+  // TradingView by the server (lab/circles90.py, which also says a new one aloud); live day only, no boxes
+  const C90 = { key: '', at: 0, list: [] };
+  function drawCircles90(c, ctx) {
+    const day = ctx.D && (ctx.D.iso || ctx.D.d);
+    if (A.src !== 'live' || !day || !/^\d{4}-\d\d-\d\d$/.test(day)) return;
+    const key = A.inst + '|' + day;
+    if (key !== C90.key || Date.now() - C90.at > 10000) {
+      if (key !== C90.key) C90.list = [];
+      C90.key = key; C90.at = Date.now();
+      fetch('/api/circles90?instrument=' + A.inst + '&day=' + day).then(r => r.json())
+        .then(x => { if (C90.key === key) { C90.list = x.circles || []; render(); } }).catch(() => {});
+    }
+    for (const k of C90.list) {
+      if (!Number.isFinite(k.t)) continue;
+      const x = V.X(k.t + (k.interval === '5' ? 2.5 : 0.5)), y = V.Y(k.price);
+      if (x < 0 || x > V.plot.w) continue;
+      const col = k.color === 'green' ? '#00E676' : k.color === 'red' ? '#F23645' : '#787B86';
+      c.save(); c.globalAlpha = k.active ? 1 : 0.35; c.fillStyle = col;
+      c.beginPath(); c.arc(x, y, 7, 0, Math.PI * 2); c.fill(); c.restore();
+    }
   }
   // today's candles; after the slice (replay) shown faint, never used
   function drawCandles(c, ctx) {
@@ -4701,20 +4765,56 @@
       if (z && !zoneHeld(F, h.ev, h.i)) {          // a withheld zone draws no window (its inspector says «—»)
         const bs = z.cell_mask.map(q => q[1]), ks = z.cell_mask.map(q => q[0]), t0 = F.f + 15 * Math.min(...bs), t1 = F.f + 15 * (Math.max(...bs) + 1);
         const look = (F._pb && h.ev === 'R' ? zoneLook(F,ctx,h.ev) : zoneStatus(F,ctx,h.ev))[h.i], spent = expiredLook(look);
-        V.lk = { ev: h.ev, src: 'zone', t0, t1, k0: Math.min(...ks), k1: Math.max(...ks) + 1, sl: sliceOf(ctx), spent, hold: look === 'HOLDS', marker: targetMarker(F, ctx, h.ev, z) };
-        V.win = Object.assign({ pA: null, pB: null }, V.win || {}, { t0, t1, col: spent ? stateCol(cfg[h.ev], 'spent') : cfg[h.ev] });
+        const tl = targetLook(F, ctx, { t1, look, z });
+        V.lk = { ev: h.ev, src: 'zone', t0, t1, k0: Math.min(...ks), k1: Math.max(...ks) + 1, sl: sliceOf(ctx), spent, hold: look === 'HOLDS', tl, marker: targetMarker(F, ctx, h.ev, z) };
+        V.win = Object.assign({ pA: null, pB: null }, V.win || {}, { t0, t1, col: tl.col });
       }
       return;
     } else if (h.k === 'pcell' && h.ev && F._mx) mxLink(F, ctx, h);
     else if (h.k === 'pcell' && h.ev) {
       const yc = (V.Y(F.u2p(h.k0 / 10)) + V.Y(F.u2p(h.k1 / 10))) / 2;
-      const pk = peakAhead(F, ctx, F.ev[h.ev].pts.filter(q => q.k >= h.k0 && q.k < h.k1), h.ev, yc);
+      const points = F.ev[h.ev].pts.filter(q => q.k >= h.k0 && q.k < h.k1);
+      if (F._tp) V.bandClock = bandClockWindows(F, ctx, h, points);
+      const pk = peakAhead(F, ctx, points, h.ev, yc);
       if (pk) {
         const target = { event_id: h.ev, cell_mask: Array.from({ length: h.k1 - h.k0 }, (_, i) => [h.k0 + i, pk.b]), time_end: F.f + 15 * (pk.b + 1) };
         V.lk = { ev: h.ev, x: pk.x, y: yc, b: pk.b, n: pk.n, past: pk.past, k0: h.k0, k1: h.k1, src: 'pcell', marker: targetMarker(F, ctx, h.ev, target) };
       }
     }
     if (V.lk && V.lk.b != null) { const t0 = F.f + 15 * V.lk.b; V.win = Object.assign({ pA: null, pB: null }, V.win || {}, { t0, t1: t0 + 15, col: REVIEW ? V.lk.marker.paint.color : V.lk.past ? '#F23645' : cfg[V.lk.ev] }); }
+  }
+  function bandClockWindows(F, ctx, h, points) {
+    const sl = sliceOf(ctx), rg = { k0: h.k0, k1: h.k1 };
+    const later = points.filter(q => q.t + 5 > sl);
+    const bins = [...new Set(later.map(q => q.b))].sort((a, b) => a - b);
+    const remaining = cut => clockPass(F, h.ev, rg, 'LATER', cut, later.filter(q => q.t + 5 > cut).length);
+    const windows = [];
+    for (const b of bins) {
+      const t0 = F.f + 15 * b, t1 = Math.min(t0 + 15, F.end);
+      const start = Math.max(sl, t0), from = remaining(start), to = remaining(t1);
+      if (!from.violation && !to.violation && from.yes_count > to.yes_count) {
+        windows.push({ t0, t1, start, n: from.yes_count - to.yes_count, N: from.N });
+      }
+    }
+    return { ev: h.ev, ...rg, windows, green: reachOf(F, ctx).okK(h.ev, h.k0) };
+  }
+  function drawBandClockStars(c, ctx) {
+    const q = V.bandClock;
+    if (!q?.windows.length) return;
+    const [ya, yb] = cellY(ctx.F, q.k0, q.k1), y = (ya + yb) / 2;
+    const col = q.green ? cfg.okC : mixW(cfg.projDoneC, 0.28);
+    c.save();
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    for (const w of q.windows) {
+      const left = V.X(w.start), right = V.X(w.t1), x = (left + right) / 2;
+      c.fillStyle = rgba(col, 0.14); c.fillRect(left, ya, right - left, yb - ya);
+      c.strokeStyle = rgba(col, 0.65); c.lineWidth = 1; c.strokeRect(left + 0.5, ya + 0.5, Math.max(1, right - left - 1), Math.max(1, yb - ya - 1));
+      c.strokeStyle = C.bg; c.lineWidth = 3;
+      c.font = '700 15px ' + FONT; c.strokeText('★', x, y); c.fillStyle = col; c.fillText('★', x, y);
+      const text = w.n + '/' + w.N, labelY = yb + 7 < V.plot.h ? yb + 7 : ya - 7;
+      c.font = '600 10px ' + FONT; c.strokeText(text, x, labelY); c.fillStyle = '#F1F4F8'; c.fillText(text, x, labelY);
+    }
+    c.restore();
   }
   // a cell of the six windows under the mouse, framed on the main chart: its price band × its time (operator 2026-10-06)
   function drawMini(c, ctx) {
@@ -4810,21 +4910,22 @@
     const F = ctx.F, col = REVIEW && lk.marker ? lk.marker.paint.color : lk.past ? '#F23645' : lk.col || cfg[lk.ev], t0 = lk.t0 != null ? lk.t0 : F.f + 15 * lk.b, t1 = lk.t1 != null ? lk.t1 : t0 + 15, xa = V.X(t0), xb = V.X(t1);
     if (lk.src === 'zone') {
       const [y0, y1] = cellY(F, lk.k0, lk.k1), ya = Math.min(y0, y1), yb = Math.max(y0, y1), xs = clamp(V.X(lk.sl), xa, xb);
-      // a zone that holds today's extreme is today's answer so far, whatever the clock: its whole window in its (lighter)
-      // colour; a possible zone loses the passed part of its window; an impossible one is spent all over
-      const cz = lk.hold ? mixW(cfg[lk.ev], 0.25) : cfg[lk.ev], cs = stateCol(cfg[lk.ev], 'spent');
-      const xl = lk.hold ? xa : xs, live = !lk.spent && xb > xl;
-      // the passed part of a possible zone's window is GREEN (already traded by the clock); an impossible zone grey
-      if (lk.spent) { c.fillStyle = rgba(cs, 0.12); c.fillRect(xa, ya, xb - xa, yb - ya); }
-      else if (xl > xa) { c.fillStyle = rgba(cfg.doneC, 0.16); c.fillRect(xa, ya, xl - xa, yb - ya); }
-      if (live) {
-        const g = c.createLinearGradient(xl, 0, xb, 0);
-        g.addColorStop(0, rgba(cz, 0.18)); g.addColorStop(1, rgba(cz, 0.07));
-        c.fillStyle = g; c.fillRect(xl, ya, xb - xl, yb - ya);
-      }
-      c.setLineDash([3, 3]); c.lineWidth = 1;
-      c.strokeStyle = rgba(cs, 0.55); c.strokeRect(Math.round(xa) + 0.5, Math.round(ya) + 0.5, Math.max(2, Math.round(xb - xa) - 1), Math.max(2, Math.round(yb - ya) - 1));
-      if (live) { c.strokeStyle = rgba(cz, 0.75); c.strokeRect(Math.round(xl) + 0.5, Math.round(ya) + 0.5, Math.max(2, Math.round(xb - xl) - 1), Math.max(2, Math.round(yb - ya) - 1)); }
+      // operator 24.11 / 25.11: the fill says WHAT (R amber, X blue), the solid inner edge says the STATE (targetLook):
+      // green = still valid by time and price, white = holds now, grey ✓ = worked, red × = passed without it. A target
+      // still open: the passed part of its window grey, the part ahead in the role colour inside the green edge
+      const tl = lk.tl || targetLook(F, ctx, { t1, look: lk.hold ? 'HOLDS' : lk.spent ? 'IMPOSSIBLE' : 'POSSIBLE' }), W = xb - xa, H = yb - ya;
+      if (tl.state === 'VALID') {
+        if (xs > xa) { c.fillStyle = rgba(cfg.projDoneC, 0.16); c.fillRect(xa, ya, xs - xa, H); }
+        if (xb > xs) { const g = c.createLinearGradient(xs, 0, xb, 0); g.addColorStop(0, rgba(cfg[lk.ev], 0.26)); g.addColorStop(1, rgba(cfg[lk.ev], 0.1)); c.fillStyle = g; c.fillRect(xs, ya, xb - xs, H); }
+      } else { c.fillStyle = rgba(tl.state === 'HOLDS' ? cfg[lk.ev] : tl.col, tl.state === 'HOLDS' ? 0.28 : tl.state === 'IMPOSSIBLE' ? 0.1 : 0.16); c.fillRect(xa, ya, W, H); }
+      c.lineWidth = 1; c.setLineDash([3, 3]); c.strokeStyle = rgba(cfg[lk.ev], 0.6);
+      c.strokeRect(Math.round(xa) + 0.5, Math.round(ya) + 0.5, Math.max(2, Math.round(W) - 1), Math.max(2, Math.round(H) - 1));
+      c.setLineDash(tl.state === 'IMPOSSIBLE' || tl.state === 'UNKNOWN' ? [3, 3] : []);
+      const xo = tl.state === 'VALID' ? xs : xa;
+      if (xb > xo + 1) { c.strokeStyle = tl.state === 'HOLDS' ? 'rgba(255,255,255,.8)' : rgba(tl.col, 0.85); c.strokeRect(Math.round(xo) + 1.5, Math.round(ya) + 1.5, Math.max(2, Math.round(xb - xo) - 3), Math.max(2, Math.round(H) - 3)); }
+      c.setLineDash([]);
+      const mk = tl.state === 'WORKED' ? '✓' : tl.state === 'MISSED' ? '×' : '';
+      if (mk && !REVIEW) { c.font = '700 13px ' + FONT; c.textBaseline = 'bottom'; c.textAlign = 'right'; c.fillStyle = tl.col; c.fillText(mk, xb - 3, ya - 2); c.textAlign = 'left'; }
       c.setLineDash([]);
       if (REVIEW && lk.marker && visitSettled(lk.marker.visit)) drawVisitRing(c, F, lk.marker);
       return;
@@ -4860,6 +4961,17 @@
     const p = marker.paint;
     if (marker.time != null) { x = V.X(marker.time); y = V.Y(F.u2p(marker.u)); }
     if (x == null || y == null || marker.visit.state === 'WITHHELD' || marker.visit.state === 'NO_PERIOD') return;
+    if (marker.visit.state === 'VISITED' && marker.time != null) {
+      const dx = x + (x > V.plot.w - 35 ? -13 : 13), dy = y + (y < 28 ? 13 : -13);
+      c.save();
+      c.setLineDash([]); c.lineWidth = 1.6; c.strokeStyle = p.color; c.fillStyle = p.color;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(dx, dy); c.stroke();
+      c.beginPath(); c.arc(x, y, 2.8, 0, 2 * Math.PI); c.fill();
+      c.font = '700 17px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.lineWidth = 3; c.strokeStyle = '#0A0B0F'; c.strokeText('✓', dx, dy); c.fillText('✓', dx, dy);
+      c.restore();
+      return;
+    }
     c.save(); c.shadowColor = rgba(p.color, 0.7); c.shadowBlur = 8; c.strokeStyle = p.color; c.lineWidth = 1.8;
     c.setLineDash(p.dashed ? [2, 2] : []); c.beginPath(); c.arc(x, y, 7, 0, 6.2832); c.stroke();
     if (p.mark) { c.shadowBlur = 0; c.font = '700 10px ' + FONT; c.fillStyle = p.color; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.mark, x, y); }
@@ -4872,7 +4984,17 @@
     const F = ctx.F, a = st.area || (st.drag && st.drag.area);
     V.areaHit = null;
     if (!a) return;
-    const col = st.mode === 'path' ? '#E6EAF0' : cfg[a.ev || st.ev], live = st.drag && st.drag.area === a;
+    // operator 24.11: the selected area in its STATE — green while today's final event can still lie in its band (and its
+    // time is not over), grey once it cannot; a time-only area keeps the role colour
+    let col = st.mode === 'path' ? '#E6EAF0' : cfg[a.ev || st.ev];
+    const live = st.drag && st.drag.area === a;
+    if (st.mode !== 'path' && isFinite(a.k0)) {
+      const Rch = reachOf(F, ctx), ev0 = a.ev || st.ev; let ok = false;
+      for (let k = a.k0; k < a.k1; k++) if (Rch.okK(ev0, k)) { ok = true; break; }
+      if (ok && a.b0 != null && F.f + 15 * a.b1 <= sliceOf(ctx)) ok = false;
+      if (ok && a.b0 != null && !areaCount(F, ev0, a)) ok = false;   // no session of the family there: nothing to wait for
+      col = ok ? cfg.okC : '#8A93A3';
+    }
     const xE = Math.min(V.X(F.end) + 8, V.plot.w - 64);
     const hasBand = isFinite(a.k0);
     const x0 = a.b0 != null ? V.X(F.f + 15 * a.b0) : V.X(F.f), x1 = a.b0 != null ? V.X(F.f + 15 * a.b1) : V.X(F.end);
@@ -4894,13 +5016,15 @@
         c.strokeStyle = rgba(col, 0.9); c.lineWidth = 1.2;
         c.beginPath(); c.moveTo(x, top); c.lineTo(x, bot); c.moveTo(x - 4, top); c.lineTo(x, top); c.moveTo(x - 4, bot); c.lineTo(x, bot); c.stroke();
         const nb = areaCount(F, ev, { k0: a.k0, k1: a.k1 }), tb = ppTxt(evPass(F, ev, 'price_band', [a.k0, a.k1], null, nb)), yl = clamp((top + bot) / 2, 10, V.plot.h - 10);
+        // operator 24.11: on an opaque plate, over the names of the lines at the right edge
+        c.fillStyle = 'rgba(8,9,12,.95)'; c.fillRect(x + 2, yl - 9, c.measureText(tb).width + 6, 18);
         c.fillStyle = '#FFFFFF'; c.fillText(tb, x + 5, yl);
         V.areaHit = [{ box: [x - 6, top, c.measureText(tb).width + 14, Math.max(12, bot - top)], part: 'band' }];
       }
       if (a.b0 != null) {
         const nr = areaCount(F, ev, a), tr = ppTxt(evPass(F, ev, hasBand ? 'price_time' : 'time_band', hasBand ? [a.k0, a.k1] : null, [F.f + 15 * a.b0, F.f + 15 * a.b1], nr)), w = c.measureText(tr).width;
         const lx = clamp(x1 - w - 4, x0 + 2, V.plot.w - w - 4), ly = hasBand ? Math.max(10, ya - 9) : 12;
-        c.fillStyle = 'rgba(8,9,12,.8)'; c.fillRect(lx - 3, ly - 8, w + 6, 16);
+        c.fillStyle = 'rgba(8,9,12,.95)'; c.fillRect(lx - 3, ly - 8, w + 6, 16);
         c.fillStyle = col; c.fillText(tr, lx, ly + 0.5);
         (V.areaHit = V.areaHit || []).push({ box: [lx - 3, ly - 8, w + 6, 16], part: 'window' }, { box: [x0, ya, x1 - x0, yb - ya], part: 'frame' });
       }
@@ -5133,6 +5257,7 @@
     return Math.round(clamp(V.plot.h - yLow - 10, 0, V.plot.h * cfg.bandRise / 100));
   }
   function drawBand(c, ctx) {
+    if (ctx.F && ancOn()) return ancBand(c, ctx);                 // «От этой свечи» (anc235.js): 5-minute columns
     if (ctx.F && ctx.F._tp) return tpBand(c, ctx);                 // TP-1.1: the clock of T and its windows (tp235.js)
     const F = ctx.F, B0 = V.band, h = hv(), sl = sliceOf(ctx), lk = V.lk, N = F.N, dir = F.d0 > 0 ? { X: -1, R: 1 } : { X: 1, R: -1 };
     // the band's drawing area: its own strip plus the free height above it (operator 2026-10-06: the columns of X and R
@@ -5361,7 +5486,9 @@
     if (hh && hh.k === 'prev') tags.push([V.Y(hh.p), px(hh.p), '#8C95A3', '#0B0C10']);
     const lastP = s.priceNow != null ? s.priceNow : null;
     const hot = tags.filter(q => q[4]);
-    for (const [y, t, bg, fg, hv_] of tags) if (y > 0 && y < H && (hv_ || !hot.some(q => Math.abs(q[0] - y) < 18))) axisTag(c, y, t, bg, fg);
+    // operator 24.11: a tag that the last price's own tag would cover is left out (the line keeps its name on the chart)
+    const yP = lastP != null ? V.Y(lastP) : null, underP = y => yP != null && y > yP - 22 && y < yP + (ctx.live && A.src === 'live' ? 30 : 18);
+    for (const [y, t, bg, fg, hv_] of tags) if (y > 0 && y < H && (hv_ || (!hot.some(q => Math.abs(q[0] - y) < 18) && !underP(y)))) axisTag(c, y, t, bg, fg);
     // the last price on top of the other tags, with the countdown to the close of the current M5 under it (as TradingView)
     if (lastP != null) {
       const b = ctx.D.bars.filter(q => q.t + 5 <= (ctx.live ? NOW + 5 : ctx.obs)).pop(), y = V.Y(lastP), bg = b && b.c >= b.o ? C.up : C.dn;
@@ -5468,15 +5595,18 @@
         if (I.hzi != null) a = z === I.hzi ? Math.max(a, 0.6) : a * 0.4;
         if (mv && !mv.ans) a *= 0.3;
         if (on || inA) a = 1;
-        const len = Math.max(2, blen * n / mx), g = F._ts || okRow(ev, k) ? Math.min(n, gone[ev].get(k) || 0) : n, la = len * (n - g) / n, hh = Math.max(1, bot - top - 1);
+        const spent = !okRow(ev, k);
+        const len = Math.max(2, blen * n / mx), g = F._tp || F._ts || !spent ? Math.min(n, gone[ev].get(k) || 0) : n, la = len * (n - g) / n, hh = Math.max(1, bot - top - 1);
         // a withheld band share (its passport «—», SWPC-1.1 M14): no bar; the next segment keeps its place, the label says «—»
         if (mv ? ppHeld(F, 'EST:B-RX-REGION-' + ev, { k0: k, k1: k + 1, b0: mv.b, b1: mv.b + 1 }) : ppHeld(F, 'EST:B-RX-BAND-' + ev, { k0: k, k1: k + 1 })) { labels.push({ ev, k, y: (top + bot) / 2, xe: x + len, n, ahead: n - g, pk: false, on, z, rowH: bot - top, ok: okRow(ev, k), mv }); x += len; continue; }
-        const spent=F._ts&&!okRow(ev,k);
-        c.fillStyle = spent ? rgba(stateCol(cfg[ev], 'spent'),Math.min(1,a*cfg.projA/90)*cfg.passedA/100*1.8) : rgba(cfg[ev], Math.min(1, a * cfg.projA / 90)); c.fillRect(x, top + 0.5, la, hh);
+        // The later part of the band and its clock stars refer to the same historical cases.
+        c.fillStyle = spent ? rgba(F._tp ? mixW(cfg.projDoneC, 0.28) : SPENT, Math.min(1, a * cfg.projA / 90) * cfg.passedA / 100 * 1.8)
+          : rgba(cfg.okC, Math.min(1, a * cfg.projA / 90));
+        c.fillRect(x, top + 0.5, la, hh);
+        c.fillStyle = rgba(cfg[ev], Math.min(1, 0.35 + a)); c.fillRect(x, top + 0.5, Math.min(2, len), hh);
         if (g) {
-          const dead = !okRow(ev, k);
-          c.fillStyle = dead ? rgba(stateCol(cfg[ev], 'spent'), Math.min(1, Math.min(1, a * cfg.projA / 90) * cfg.passedA / 100 * 1.8))
-            : rgba(cfg.doneC, Math.min(1, Math.max(0.2, 0.75 * a * cfg.projA / 90 * cfg.passedA / 30)));
+          c.fillStyle = spent ? rgba(SPENT, Math.min(1, Math.min(1, a * cfg.projA / 90) * cfg.passedA / 100 * 1.8))
+            : rgba(cfg.projDoneC, Math.min(1, Math.max(0.2, 0.75 * a * cfg.projA / 90 * cfg.passedA / 30)));
           c.fillRect(x + la, top + 0.5, len - la, hh);
         }
         if (focusRow(ev, k)) {
@@ -5494,6 +5624,8 @@
     }
     // the labels: R left of the bar, X right of it; per side the hovered and the zones' peaks first, never overlapping
     const used = { R: [], X: [] };
+    // operator 24.11: the rows of the level words (70 % / 50 %) stay free of the column's own percentages
+    if (F._tp && !(typeof antOn === 'function' && antOn())) for (const y of tpReachRows(F, top0, bot0)) { used.R.push([y, 14]); used.X.push([y, 14]); }
     for (const L of labels.sort((a, b) => (+!!focusRow(b.ev, b.k) - +!!focusRow(a.ev, a.k)) || (b.on - a.on) || (b.pk - a.pk) || (b.n - a.n))) {
       if (focusRow(L.ev, L.k)) {
         const fs = (focus.active ? 13 : 9) * cfg.colSize / 100, wt = focus.active ? '700 ' : '';
@@ -5511,7 +5643,7 @@
       // with nothing ahead is grey and small: it has played out today (operator 2026-10-06)
       // grey only when today's final event can no longer lie in the band (reachability); a band whose family events are
       // all behind the clock but still reachable today is green (history clock) — DR-LAB-NOW-1.0 F2, the audit's D4
-      const dead = !L.on && (L.ahead <= 0 || (F._ts && !L.ok)), gone = dead && L.ok, r = str(L.ahead), q = L.ahead / m1, fs = (L.on ? 13 : dead ? 8.5 : L.z != null ? 8.5 + 5.5 * q : 8 + 1.2 * q) * cfg.colSize / 100;
+      const dead = !L.on && (L.ahead <= 0 || !L.ok), gone = dead && L.ok, r = str(L.ahead), q = L.ahead / m1, fs = (L.on ? 13 : dead ? 8.5 : L.z != null ? 8.5 + 5.5 * q : 8 + 1.2 * q) * cfg.colSize / 100;
       if (used[L.ev].some(u => Math.abs(u[0] - L.y) < (u[1] + fs) / 2 + 1)) continue;
       used[L.ev].push([L.y, fs]);
       const col = cfg[L.ev], wt = L.on || (!dead && q > 0.7) ? '700 ' : L.z != null && !dead ? '600 ' : '';
@@ -5519,18 +5651,27 @@
       const p = L.mv ? mxCellPass(F, L.ev, L.mv) : evPass(F, L.ev, 'price_cell', [L.k, L.k + 1], null, L.n), t = ppTxt(p), tw = pctW(c, t, wt, fs);
       if (L.mv) V.projLbl.push({ ev: L.ev, k: L.k, b: L.mv.b, n: L.mv.n, est: p.estimand, yes: p.yes_count, N: p.N });
       pctDraw(c, t, L.ev === 'R' ? Math.max(A_.x + 3, x0 - 3 - tw) : Math.min(L.xe + 3, A_.x + A_.w - tw - 6), L.y + 0.5, wt, fs,
-        L.on ? '#FFFFFF' : gone ? rgba(cfg.doneC, 0.75) : dead ? 'rgba(140,146,157,.5)' : L.z != null ? rgba(mixW(col, 0.45 * r), 0.5 + 0.5 * r) : C.text3);
+        L.on ? '#FFFFFF' : gone ? rgba(cfg.projDoneC, 0.85) : dead ? 'rgba(140,146,157,.5)' : L.z != null ? rgba(mixW(col, 0.45 * r), 0.5 + 0.5 * r) : C.text3);
     }
     // the zones' price extents: thin ticks at the right edge, one lane per overlap
     const ends = [];
+    const rDepth = F._tp && F.rbx && F === V.ctx.F && !antOn();
+    const rLook = rDepth ? zoneLook(F, ctx, 'R') : [];
     lanes.sort((a, b) => a.k0 - b.k0).forEach(o => {
       let ln = 0;
       while (ends[ln] != null && ends[ln] > o.k0) ln++;
       ends[ln] = o.k1;
       const [ya, yb] = cellY(F, o.k0, o.k1), y0 = Math.max(top0, ya), y1 = Math.min(bot0, yb);
-      if (y1 > y0) { c.fillStyle = rgba(cfg[o.ev], o.hot ? 1 : 0.7); c.fillRect(A_.x + A_.w - 4 - 3 * ln, y0, 2, y1 - y0); }
+      if (y1 <= y0) return;
+      const x = A_.x + A_.w - 4 - 3 * ln;
+      if (rDepth && o.ev === 'R') {
+        const live = rLook[o.i] === 'POSSIBLE' || rLook[o.i] === 'HOLDS';
+        c.strokeStyle = rgba(cfg.R, o.hot ? 1 : live ? 0.78 : 0.35);
+        c.lineWidth = 1; c.beginPath(); c.moveTo(x - 4, y0); c.lineTo(x, y0); c.lineTo(x, y1); c.lineTo(x - 4, y1); c.stroke();
+      } else { c.fillStyle = rgba(cfg[o.ev], o.hot ? 1 : 0.7); c.fillRect(x, y0, 2, y1 - y0); }
     });
-    if (F._tp) tpReachMarks(c, F, A_, top0, bot0);                   // TP-2.0 Ч12: the levels 70 % and 50 % of the window reached
+    if (F._tp) { if (antOn()) antMarks(c, F, A_, top0, bot0); else tpReachMarks(c, F, A_, top0, bot0); }   // TP-2.0 Ч12 (ant235.js: «Слой от Anthropic»)
+    if (rDepth) tpDrawRDepth(c, ctx, A_, top0, bot0);
     // the heads (R on the left, X on the right, as their percentages) and the shares beyond the frame
     c.textBaseline = 'top'; c.font = '700 10.5px ' + FONT;
     c.fillStyle = cfg.R; c.fillText('R откат', A_.x + 5, 3);
@@ -5547,6 +5688,7 @@
     c.restore();
   }
   function drawProj(c, ctx) {
+    if (ancOn()) return ancProj(c, ctx);                            // «От этой свечи» (anc235.js)
     if (st.mode === 'bounds') return drawProjRX(c, ctx);
     const F = ctx.F, A_ = V.proj, W = A_.w - 40, h = hv(), d = projData(ctx);
     c.fillStyle = C.axis; c.fillRect(A_.x, 0, A_.w, A_.h);
@@ -5641,6 +5783,8 @@
   function hit(x, y) { return swHit(x, y) || pbSemanticHit(hitMap(x, y)); }
   function hitMap(x, y) {
     const ctx = pbMapContext(V.ctx), F = ctx.F;
+    const depth = (V.tpRDepth || []).find(q => x >= q.box[0] && x <= q.box[2] && y >= q.box[1] && y <= q.box[3]);
+    if (depth) return { k: 'tpRDepth', level: depth.k, src: 'proj' };
     const f = V.tpFocusLabel;
     if (f && x >= f[0] && x <= f[2] && y >= f[1] && y <= f[3]) return { k: 'tpfocus', src: 'proj' };
     if (F && V.projW && x >= V.proj.x && y < V.plot.h) {
@@ -5678,7 +5822,7 @@
         if (H.up ? y < cy && y >= yh - 2 : y > cy && y <= yh + 2) return { k: 'zone', ev: H.ev, i: H.i, src: 'strip' };
       }
       const q = (V.bandCols || []).find(z => x >= z.x0 - 1 && x <= z.x1 + 1);
-      if (q) return F._mx ? { k: 'tcell', b0: q.b, b1: q.b + 1, src: 'strip', ev: (y < cy) === (F.d0 > 0) ? 'X' : 'R' } : { k: 'tcell', b0: q.b, b1: q.b + 1, src: 'strip' };
+      if (q) return F._mx || F._tp ? { k: 'tcell', b0: q.b, b1: q.b + 1, src: 'strip', ev: (y < cy) === (F.d0 > 0) ? 'X' : 'R' } : { k: 'tcell', b0: q.b, b1: q.b + 1, src: 'strip' };
       return { k: 'stripBg' };
     }
     if (st.area && V.areaHit) for (const a of V.areaHit) if (a.part !== 'frame' && x >= a.box[0] && x <= a.box[0] + a.box[2] && y >= a.box[1] && y <= a.box[1] + a.box[3]) return { k: 'area', part: a.part };
@@ -5733,9 +5877,14 @@
     return lbl(M_, d.all_x_before_all_r ? 'order_x_all' : 'order_x');
   }
   function tipHtml(h, ctx) {
-    if (h.k === 'tpfocus' && V.tpFocus?.shown) return sentence(V.tpFocus.pass);
+    if (h.k === 'tpfocus' && V.tpFocus?.shown) {
+      const q = V.tpFocus;
+      return sentence(q.pass) + '<div class="ir"><span>В клетке за всё окно</span><b>' + q.n + ' из ' + q.pass.N +
+        '</b></div>' + (q.count == null ? '' : '<div class="ir"><span>Ещё впереди по часам</span><b>' + q.count + ' из ' + q.pass.N + '</b></div>');
+    }
     const F = ctx.F, s = ctx.s;
     if (!h) return '';
+    if (F?._tp && h.k === 'tpRDepth') return tpRDepthTip(F, h);
     if (h.k === 'arrive' || h.k === 'pre') return candidateTip(h, ctx);
     if (h.k === 'mcell' && F && F._mx) return mxCellTip(F, h);
     if (F && F._tp && h.k === 'tpwin') return tpWinTip(F, h, ctx);     // TP-1.1 (tp235.js)
@@ -5765,10 +5914,21 @@
         (pk ? '<div class="il" style="color:' + (REVIEW ? cfg[ev] : lk.past ? '#F23645' : cfg[ev]) + '">' + lbl(pk.estimand, lk.past ? 'band_past' : 'band_ahead', { ev, window: clk(F.f + 15 * lk.b) + '–' + clk(F.f + 15 * lk.b + 15), pct: ppTxt(pk) }) + '</div>' : '') +
         (() => { const Rch = reachOf(F, ctx), gn = e => F.ev[e].pts.filter(q => q.k >= h.k0 && q.k < h.k1 && q.t + 5 <= sl).length, gX = gn('X'), gR = gn('R');
           const off = e => !Rch.okK(e, h.k0), E = 'EST:B-CLOCK-' + ev, ttl = ' title="' + esc(lbl(E, 'title')) + '"';
+          const lateR = sl < F.end ? clockPass(F, 'R', rg, 'LATER', sl, nR - gR) : null;
+          const lateX = sl < F.end ? clockPass(F, 'X', rg, 'LATER', sl, nX - gX) : null;
+          const late = ev === 'R' ? lateR : lateX;
+          let lateNote = '';
+          const clock = V?.bandClock;
+          if (F._tp && late?.yes_count && !late.violation && clock?.ev === ev && clock.k0 === h.k0 && clock.k1 === h.k1) {
+            lateNote = clock.windows.map(w => '<div class="il" style="color:' + (clock.green ? cfg.okC : mixW(cfg.projDoneC, 0.28)) +
+              '">★ История позже среза · ' + w.n + ' из ' + w.N + ' · ' + clk(w.t0) + '–' + clk(w.t1) + '</div>').join('');
+          }
           return (off(ev) ? '<div class="il" style="color:' + (REVIEW ? '#A8B5CB' : '#F23645') + '">' + lbl('FF:TODAY-Z', 'band_dead', { ev, why: lbl('FF:TODAY-Z', 'why_' + ev) }) + '</div>' : '') +
-            (sl >= F.end ? '' : '<div class="ir"' + ttl + '>' + lbl(E, 'later', { t: clk(sl) }) + '<b><span style="color:' + cfg.R + '">R ' + ppTxt(clockPass(F, 'R', rg, 'LATER', sl, nR - gR)) + '</span> · <span style="color:' + cfg.X + '">X ' + ppTxt(clockPass(F, 'X', rg, 'LATER', sl, nX - gX)) + '</span></b></div>' +
+            (sl >= F.end ? '' : lateNote + '<div class="ir"' + ttl + '>' + lbl(E, 'later', { t: clk(sl) }) + '<b><span style="color:' + cfg.R + '">R ' + ppTxt(lateR) + '</span> · <span style="color:' + cfg.X + '">X ' + ppTxt(lateX) + '</span></b></div>' +
             '<div class="ir dim"' + ttl + '>' + lbl(E, 'earlier', { t: clk(sl) }) + '<b>R ' + ppTxt(clockPass(F, 'R', rg, 'EARLIER', sl, gR)) + ' · X ' + ppTxt(clockPass(F, 'X', rg, 'EARLIER', sl, gX)) + '</b></div>'); })() +
-        (REVIEW ? '<div class="p24-clock-note" style="color:' + cfg.projDoneC + '">' + lbl('FF:TODAY-VISIT', 'clock', { time: clk(sl) }) + '</div>' : '') + (F._tp ? tpDepthLine(F, h) : '') +
+        (REVIEW ? '<div class="p24-clock-note" style="color:' + cfg.projDoneC + '">' + (F._tp
+          ? 'Звезда показывает время исторических случаев. Кружок отмечает посещение выбранного окна сегодня.'
+          : lbl('FF:TODAY-VISIT', 'clock', { time: clk(sl) })) + '</div>' : '') + (F._tp ? tpDepthLine(F, h) : '') +
         '<div class="ir">' + lbl('EST:B-VISIT-FULL', 'insp') + '<b>' + ppTxt(vf, true) + '</b></div><div class="ir">' + lbl('EST:B-VISIT-REST', 'insp', { t: clk(sl) }) + '<b>' + ppTxt(vr, true) + '</b></div>' + ifoot(F);
     }
     if (h.k === 'tcell' && F) {
@@ -5963,8 +6123,8 @@
   // Three different questions stay distinct: immutable R/X mass; its historical clock; today's actual visit.
   // A zone uses its exact cells and window. A column band has no zone-window: its horizon is (activation, block end].
   // YES survives gaps; absence is asserted only with every relevant closed M5. A forming/replay-future bar is excluded.
-  function visitState(F, ctx, k0, k1, z) {
-    if (!ctx || !REVIEW) return { state: 'UNKNOWN', t: null };
+  function visitState(F, ctx, k0, k1, z, force) {
+    if (!ctx || (!REVIEW && !force)) return { state: 'UNKNOWN', t: null };
     if (F.held.has('today.zones')) return { state: 'WITHHELD', t: null };
     if (z && z.event_id && F.zones && F.zones[z.event_id]) {
       const i = F.zones[z.event_id].zones.findIndex(q => q.zone_id === z.zone_id);
@@ -6007,6 +6167,22 @@
       out.time = F.f + 15 * b + 7.5; out.u = (k + 0.5) / 10;
     }
     return out;
+  }
+  // Operator 24.11 (spec/ekran-24/18-cveta-sostoyanij-23-5.md): ONE state of a time × price target (a zone, a window)
+  // for its box, its capsule and its price / time tags. Time, price and the observed fact stay three questions; the
+  // colour is their combination: VALID green (the window not over, the price still reachable), HOLDS bright green
+  // (today's extreme inside), WORKED grey-blue (a closed M5 came into its own cells in its window), MISSED muted red
+  // (the window over, every M5 known, no visit), PAST grey (the window over, the fact not established), IMPOSSIBLE dark
+  // grey (the window still open, the price already beyond), UNKNOWN (status withheld / incomplete).
+  function targetLook(F, ctx, o) {
+    const sl = sliceOf(ctx), v = o.z ? visitState(F, ctx, null, null, o.z, true) : { state: 'UNKNOWN', t: null };
+    if (o.look === 'WITHHELD' || v.state === 'WITHHELD') return { state: 'UNKNOWN', col: '#A8B5CB', v };
+    if (o.look === 'HOLDS') return { state: 'HOLDS', col: mixW(cfg.okC, 0.3), v };
+    if (v.state === 'VISITED') return { state: 'WORKED', col: cfg.workedC, v };
+    if (o.t1 != null && o.t1 <= sl) return v.state === 'MISSED' ? { state: 'MISSED', col: cfg.missC, v } : { state: 'PAST', col: cfg.projDoneC, v };
+    if (expiredLook(o.look)) return { state: 'IMPOSSIBLE', col: SPENT, v };
+    if (o.look === 'STATUS_UNKNOWN') return { state: 'UNKNOWN', col: '#A8B5CB', v };
+    return { state: 'VALID', col: cfg.okC, v };
   }
   function zonePaint(F, ctx, ev, z, status) {
     const v = { ...visitState(F, ctx, null, null, z), start: z.time_start };
@@ -6137,6 +6313,10 @@
     for (const b of dom('mode').querySelectorAll('button')) b.classList.toggle('on', b.dataset.m === st.mode);
     const vw = F ? VW(F) : ctx.s.failed ? 'BRK' : 'CONF', nm = F ? F.names : { R: lbl('FF:PASSPORT-VIEW', 'name_R', null, vw), X: lbl('FF:PASSPORT-VIEW', 'name_X', null, vw) };
     // A freehand area belongs to the event currently in focus. Make that semantic choice explicit before the drag.
+    const an = dom('antb');                                         // «Слой от Anthropic» (ant235.js): with TP and the candidate registry
+    if (an) { an.hidden = !antAvail(); an.classList.toggle('on', antOn()); an.setAttribute('aria-pressed', antOn() ? 'true' : 'false'); }
+    const ancb = dom('ancb');                                       // «От этой свечи» (anc235.js, operator 25.11)
+    if (ancb) { ancb.classList.toggle('on', ancOn()); ancb.setAttribute('aria-pressed', ancOn() ? 'true' : 'false'); }
     const ab = dom('areab');
     if (ab) { ab.textContent = '▭ Область · ' + st.ev; ab.title = 'Выбрать область ' + st.ev + ' мышью: цена или цена × время; R/X меняется вместе с текущим фокусом'; }
     // R and X are on the chart together (operator 2026-10-01): the toolbar names them, there is no switch
@@ -6158,9 +6338,9 @@
     cmp.style.display = A.src === 'live' ? '' : 'none';
     cmp.href = compare24Href(ctx);
     dom('clock').innerHTML = A.src === 'hist'
-      ? '<div style="display:flex;gap:6px"><div class="pill hs"><span class="dot"></span>' + (st.rp != null ? 'История ' + st.session + ' · ' + clk(ctx.obs) : 'История · день закрыт') + '</div>' + (st.rp != null ? '<button id="back">К концу дня</button>' : '') + '</div>'
-      : ctx.live ? '<div class="pill"><span class="dot"></span><span id="live">LIVE ' + clk(NOW) + ' ET</span></div>'
-        : '<div style="display:flex;gap:6px"><div class="pill rp"><span class="dot"></span>Повтор ' + ctx.s.k + ' · ' + clk(ctx.obs) + '</div><button id="back">К текущему</button></div>';
+      ? '<div style="display:flex;gap:6px"><button type="button" id="modeb" class="pill hs" title="Режим: сегодня LIVE, история, случайный день"><span class="dot"></span>' + (st.rp != null ? 'История ' + st.session + ' · ' + clk(ctx.obs) : 'История · день закрыт') + ' ▾</button>' + (st.rp != null ? '<button id="back">К концу дня</button>' : '') + '</div>'
+      : ctx.live ? '<button type="button" id="modeb" class="pill" title="Режим: сегодня LIVE, история, случайный день"><span class="dot"></span><span id="live">LIVE ' + clk(NOW) + ' ET</span> ▾</button>'
+        : '<div style="display:flex;gap:6px"><button type="button" id="modeb" class="pill rp" title="Режим: сегодня LIVE, история, случайный день"><span class="dot"></span>Повтор ' + ctx.s.k + ' · ' + clk(ctx.obs) + ' ▾</button><button id="back">К текущему</button></div>';
     dom('menu').innerHTML = LAYERS.map(([k, n, col]) => '<label><input type="checkbox" data-l="' + k + '"' + (st.L[k] ? ' checked' : '') + '><span class="sw" style="background:' + col + '"></span>' + n + '</label>').join('');
     // DR-LAB-SWPC-1.1 §8.4 (W01, A1): the cut is never hidden — when the clock's pill would leave the window (a break
     // day's longer event names at 1600 px) the event names of the toolbar fold, as they already do below 1500 px
@@ -6182,8 +6362,13 @@
   }
   function dayPicker() {
     const d = A.date || '2025-12-17';
-    dom('dayp').innerHTML = '<div class="dr"><button id="dprev" title="Предыдущий торговый день">‹</button><input type="date" id="dinput" min="2006-01-03" max="2025-12-31" value="' + d + '" title="Любой день 2006–2025: его семьи берутся только из сессий раньше него"><button id="dnext" title="Следующий торговый день">›</button></div>' +
-      '<div class="dr"><button id="drand">Случайный день</button><div class="sp"></div><button id="dlive"' + (A.src === 'live' ? ' disabled' : '') + '>Сегодня · LIVE</button></div>';
+    const onLive = A.src === 'live' && st.rp == null;
+    const now_ = A.src === 'hist' ? 'История · ' + d.split('-').reverse().join('.') + (st.rp != null ? ' · ' + st.session + ' ' + clk(st.rp) : '') : st.rp != null ? 'Повтор сегодня · ' + st.session + ' ' + clk(st.rp) : 'Сегодня · LIVE';
+    dom('dayp').innerHTML = '<div class="k">Сейчас: ' + esc(now_) + '</div>' +
+      '<div class="dr"><button id="dlive" class="big"' + (onLive ? ' disabled' : '') + '>● Сегодня · LIVE</button></div>' +
+      '<div class="dr"><button id="drand" class="big">Случайный день</button></div>' +
+      '<div class="k">История · любой день</div>' +
+      '<div class="dr"><button id="dprev" title="Предыдущий торговый день">‹</button><input type="date" id="dinput" min="2006-01-03" max="2025-12-31" value="' + d + '" title="Любой день 2006–2025: его семьи берутся только из сессий раньше него"><button id="dnext" title="Следующий торговый день">›</button></div>';
   }
   // the trading dates of the base on which the chosen session has an established confirmation (a family to show)
   async function ensureDates() {
@@ -6201,12 +6386,14 @@
     st.pin = null; st.hover = null; st.area = null; st.col = null; st.view = 'auto';
     try { history.replaceState(null, '', '#date=' + date + '&inst=' + A.inst + '&session=' + st.session); } catch (e) { /* optional */ }
     loadDay(false);
+    if (!dom('dayp').hidden) dayPicker();
   }
   function openLive() {
     A.src = 'live'; A.date = null; A.day = null; A.D = null; A.fams.clear();
     st.rp = null; st.pin = null; st.hover = null; st.area = null; st.col = null; st.view = 'auto'; st.userSession = false;
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* optional */ }
     loadDay(false);
+    if (!dom('dayp').hidden) dayPicker();
   }
 
   // One publication scene; accepted SC11 remains the registry of BASE/NOW. Review profiles have their own edition.
@@ -8066,15 +8253,62 @@
     }
     return out;
   }
+  // the same levels over the whole chart (operator 24.11: «чтобы она переходила прямо на весь график»), in the column's
+  // dash; a level already reached today is not carried over the chart
+  let TP_LBL = [];   // the places' name boxes of the last frame (app.js render), where the level lines break
+  function tpReachChart(c, ctx) {
+    const F = ctx.F;
+    if (!F._tp || !F._tp.w) return;
+    const Rch = reachOf(F, ctx), topK = Rch.cur.X ? Rch.cur.X.k : null;
+    for (const L of tpLevels(F)) {
+      if (L.p.pct == null || (topK != null && topK >= L.k)) continue;
+      const y = Math.round(V.Y(F.u2p(L.k / 10))) + 0.5;
+      if (y < 0 || y > V.plot.h) continue;
+      // operator 24.11: the line breaks under a place's name (its words stay readable)
+      const gaps = TP_LBL.filter(b => b && y > b[1] - 2 && y < b[1] + b[3] + 2).map(b => [b[0] - 4, b[0] + b[2] + 4]).sort((a, b) => a[0] - b[0]);
+      c.save(); c.strokeStyle = rgba(cfg.X, 0.7); c.lineWidth = 1; c.setLineDash(L.q === 70 ? [] : [3, 3]);
+      c.beginPath(); let x0 = 0;
+      for (const [ga, gb] of gaps) { if (ga > x0) { c.moveTo(x0, y); c.lineTo(ga, y); } x0 = Math.max(x0, gb); }
+      if (x0 < V.plot.w) { c.moveTo(x0, y); c.lineTo(V.plot.w, y); }
+      c.stroke(); c.restore();
+    }
+  }
+  // the voice of these levels (operator 24.11: «уведомления про достижение 70 % и 50 %»): the page hands the levels it
+  // shows for the running session to the local server, whose minute poll says when the price reaches them
+  // (lab/dr_voice.py; a level reached before it was handed over is not said)
+  let TP_VOICE = { sig: null, t: 0 };
+  function tpVoice(ctx) {
+    const F = ctx.F;
+    if (!F || !F._tp || !F._tp.w || F.brk || A.src !== 'live' || st.rp != null || !ctx.s) return;
+    const levels = tpLevels(F).filter(L => L.p.pct != null).map(L => ({ q: L.q, price: F.u2p(L.k / 10) }));
+    const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels }), t = Date.now();
+    if (body === TP_VOICE.sig && t - TP_VOICE.t < 60000) return;
+    TP_VOICE = { sig: body, t };
+    fetch('/api/voice/levels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch(() => { /* no voice, the chart stays */ });
+  }
   function tpReachMarks(c, F, A_, top0, bot0) {
     for (const L of tpLevels(F)) {
-      const y = Math.round(V.Y(F.u2p(L.k / 10))) + 0.5;
+      const y = Math.round(V.Y(F.u2p(L.k / 10)));                 // 2 px wide: on the pixel edge (operator 25.11: bolder)
       if (y < top0 || y > bot0) continue;
-      c.save(); c.strokeStyle = rgba(cfg.X, 0.8); c.lineWidth = 1; c.setLineDash(L.q === 70 ? [] : [3, 3]);
+      c.save(); c.strokeStyle = rgba(cfg.X, 0.9); c.lineWidth = 2; c.setLineDash(L.q === 70 ? [] : [6, 4]);
       c.beginPath(); c.moveTo(A_.x + 2, y); c.lineTo(A_.x + A_.w - 2, y); c.stroke(); c.restore();
-      c.font = '700 9.5px ' + FONT; c.textBaseline = 'bottom'; c.fillStyle = rgba(cfg.X, 0.95);
-      const t = 'дошли ' + L.q + ' % · ' + sd(L.k / 10);
-      c.fillText(t, A_.x + A_.w - c.measureText(t).width - 6, y - 1);
+      // operator 24.11: the words UNDER their line, on a dark plate, never over the bars' numbers (drawProjRX keeps
+      // their rows free: tpReachRows)
+      c.font = '700 9.5px ' + FONT; c.textBaseline = 'top';
+      const t = L.q + '% · ' + sd(L.k / 10), tw = c.measureText(t).width, tx = A_.x + A_.w - tw - 6;
+      c.fillStyle = 'rgba(11,12,16,.88)'; c.fillRect(tx - 3, y + 1, tw + 6, 12);
+      c.fillStyle = rgba(cfg.X, 0.95); c.fillText(t, tx, y + 2);
+    }
+  }
+  // the rows the level words take in the price column, so its percentages there step aside
+  const tpReachRows = (F, top0, bot0) => tpLevels(F).map(L => Math.round(V.Y(F.u2p(L.k / 10))) + 7).filter(y => y > top0 && y < bot0);
+  // the same levels across the whole chart, under the candles (operator 24.11: the lines do not stop at the column)
+  function tpReachLines(c, F) {
+    for (const L of tpLevels(F)) {
+      const y = Math.round(V.Y(F.u2p(L.k / 10)));                 // 2 px wide: on the pixel edge (operator 25.11: bolder)
+      if (y < 0 || y > V.plot.h) continue;
+      c.save(); c.strokeStyle = rgba(cfg.X, 0.7); c.lineWidth = 2; c.setLineDash(L.q === 70 ? [] : [6, 4]);
+      c.beginPath(); c.moveTo(0, y); c.lineTo(V.plot.w, y); c.stroke(); c.restore();
     }
   }
   // ---------- TP-2.0 Ч13: how the DR ended for the family's sessions that by this clock had gone as deep ----------
@@ -8136,20 +8370,67 @@
     for (const q of F.ev.R.pts) {
       if (q.b < W[0] || q.b >= W[1]) continue;
       const key = q.k + '|' + q.b;
-      const cell = cells.get(key) || { k: q.k, b: q.b, n: 0, t0: F.f + 15 * q.b, t1: F.f + 15 * (q.b + 1) };
+      const cell = cells.get(key) || { k: q.k, b: q.b, n: 0, ahead: 0, t0: F.f + 15 * q.b, t1: F.f + 15 * (q.b + 1) };
       cell.n++;
+      if (q.t + 5 > reach.sl) cell.ahead++;
       cells.set(key, cell);
     }
-    const ordered = [...cells.values()];
-    const ahead = ordered.filter(q => q.t1 > reach.sl && reach.okCell('R', q.k, q.b));
-    const pool = ahead.length ? ahead : ordered;
-    pool.sort((a, b) => b.n - a.n || (ahead.length ? a.b - b.b : b.b - a.b) || b.k - a.k);
+    const pool = [...cells.values()].filter(q => q.ahead > 0 && reach.okCell('R', q.k, q.b));
+    pool.sort((a, b) => b.n - a.n || a.b - b.b || b.k - a.k);
     const q = pool[0];
     if (!q) return null;
     const pass = evPass(F, 'R', 'region', [q.k, q.k + 1], [q.t0, q.t1], q.n);
-    return { ...q, pass, active: !!ahead.length, shown: !!pass.checked && !pass.violation };
+    // At an interior M5 cut, subtract two verified clock counts on the same price band.
+    const clocks = reach.sl > q.t0 && reach.sl < q.t1 ? [reach.sl, q.t1].map(cut => {
+      const n = F.ev.R.pts.filter(p => p.k === q.k && p.t + 5 > cut).length;
+      return clockPass(F, 'R', { k0: q.k, k1: q.k + 1 }, 'LATER', cut, n);
+    }) : [];
+    const remaining = clocks.length ? clocks[0].yes_count - clocks[1].yes_count : q.n;
+    const shown = !!pass.checked && !pass.violation;
+    const count = shown && clocks.every(p => p.checked && !p.violation) && remaining === q.ahead ? remaining : null;
+    return { ...q, pass, clocks, count, active: true, shown };
   }
   function tpFocusColor(q) { return q.active ? mixW(cfg.R, 0.38) : cfg.projDoneC; }
+  // One active-zone marker across R and X. The clock and today's closed M5 decide visibility.
+  function tpPulse(ctx) {
+    const el = dom('tp-pulse'), F = ctx.F;
+    if (!F?._tp || st.mode !== 'bounds' || !st.L.zones || continuationMode() || ancOn() || antOn() || ctx.s.failed != null) {
+      el.hidden = true; return;
+    }
+    const reach = reachOf(F, ctx), sl = reach.sl;
+    if (!F._tp.w || !reach.known || !reach.cur.X || sl >= F.end) { el.hidden = true; return; }
+    const activeR = [{ w: F._tp.w, G: F }, ...tpOthers(ctx)].find(({ w }) => {
+      const W = tpWinT(F, w);
+      return W && sl >= W[0] && sl < W[1];
+    });
+    const cells = [];
+    for (const [ev, G] of [['R', activeR?.G], ['X', F]]) {
+      if (!G) continue;
+      const r = G === F ? reach : reachOf(G, ctx);
+      if (!r.known) continue;
+      const zones = G.zones[ev]?.zones || [], status = zoneStatus(G, ctx, ev), counts = new Map(), eligible = new Map();
+      for (const q of G.ev[ev].pts) {
+        const t0 = G.f + 15 * q.b, key = q.k + '|' + q.b;
+        if (q.t + 5 <= sl || sl < t0 || sl >= t0 + 15 || !r.okCell(ev, q.k, q.b)) continue;
+        const i = G.zcell[ev].get(key);
+        if (i == null || status[i] !== 'POSSIBLE' || zoneHeld(G, ev, i)) continue;
+        if (!eligible.has(i)) eligible.set(i, visitState(G, ctx, null, null, zones[i], true).state === 'PENDING');
+        if (!eligible.get(i)) continue;
+        const cell = counts.get(key) || { ev, G, k: q.k, t0, n: 0 };
+        cell.n++; counts.set(key, cell);
+      }
+      cells.push(...counts.values());
+    }
+    cells.sort((a, b) => b.n - a.n || a.ev.localeCompare(b.ev) || a.k - b.k);
+    for (const q of cells) {
+      const [top, bot] = cellY(q.G, q.k, q.k + 1);
+      const end = Math.min(q.t0 + 15, q.G.end), x = V.X((sl + end) / 2), y = (top + bot) / 2;
+      if (x < 8 || x > V.plot.w - 8 || y < 8 || y > V.plot.h - (V.bandOv || 0) - 8) continue;
+      el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.color = cfg[q.ev];
+      el.dataset.event = q.ev; el.hidden = false; return;
+    }
+    el.hidden = true;
+  }
   function tpFocusPlot(c) {
     const q = V.tpFocus;
     if (!q?.shown) return;
@@ -8162,6 +8443,24 @@
     if (!q.active) c.setLineDash([3, 3]);
     c.fillRect(x0, top, x1 - x0, bot - top);
     c.strokeRect(x0, top, x1 - x0, bot - top);
+    c.restore();
+  }
+  function tpFocusCount(c) {
+    const q = V.tpFocus;
+    if (q?.count == null) return;
+    const [top, bot] = cellY(V.ctx.F, q.k, q.k + 1), x0 = V.X(q.t0), x1 = V.X(q.t1);
+    const text = q.count + '/' + q.pass.N, fs = Math.min(9, bot - top - 4);
+    if (fs < 7) return;
+    c.save();
+    c.font = '500 ' + fs + 'px ' + FONT;
+    const tw = c.measureText(text).width, w = Math.min(tw, x1 - x0 - 4);
+    if (w >= tw * 0.8) {
+      const x = (x0 + x1) / 2, y = (top + bot) / 2;
+      c.fillStyle = q.active ? 'rgba(255,255,255,.76)' : 'rgba(255,255,255,.50)';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(text, x, y, w);
+      V.tpFocusCountLabel = text;
+    }
     c.restore();
   }
   function tpBand(c, ctx) {
@@ -8191,6 +8490,7 @@
     const mx = Math.max(mxE.R, mxE.X), yOf = (ev, s) => cy + dir[ev] * (1 + half * Math.min(1, Math.max(0, s) / mxE[ev]));
     const bunchOf = b => tp.bunches.find(u => b >= u.b0 && b < u.b1), xc = P.xc, xBunchOf = b => xc && xc.bunches.find(u => b >= u.b0 && b < u.b1);
     const Wsel = P.w && tp.windows[P.w];
+    const scenario = V.tpScenario;
     V.bandCols = []; V.bandVals = []; V.caps = []; V.hills = []; V.tpCaps = []; V.tpLines = [];
     const labels = [];
     for (let b = 0; b < F.nb; b++) {
@@ -8210,9 +8510,23 @@
         if (closeX) a *= 0.55;                                // the tops of the last 15 minutes: a move not ended before the close
         if (lit) a = Math.max(a, 0.5);
         if (bu) a = Math.max(a, (past ? 0.3 : 0.5) + 0.45 * share / mxE[ev]);   // a bunch: brighter (the author's darker time mode)
-        c.fillStyle = rgba(cfg[ev], Math.min(1, a * cfg.stripA / 80));
+        // operator 25.11: the hue says WHAT (R amber, X blue), grey says the 15 minutes are over; whether the window is
+        // still open is said by its capsule (green / grey), not by the columns
+        c.fillStyle = rgba(past ? cfg.projDoneC : cfg[ev], Math.min(1, a * cfg.stripA / 80));
         const y = yOf(ev, share);
         c.fillRect(x0, Math.min(cy + dir[ev], y), x1 - x0, Math.abs(y - cy) - 1);
+        const visit = ev === 'R' && scenario?.visits.get(b);
+        if (visit) {
+          const active = scenario.active?.b === b, top = Math.min(cy + dir.R, y), height = Math.abs(y - cy) - 1;
+          c.save();
+          c.strokeStyle = cfg.visitC;
+          if (active && height > 1) { c.lineWidth = 2; c.strokeRect(x0 + 1, top + 1, Math.max(1, x1 - x0 - 2), Math.max(1, height - 2)); }
+          if (x1 - x0 >= 12 && height >= 11) {
+            c.font = '700 13px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = cfg.visitC;
+            c.fillText('✓', (x0 + x1) / 2, top + height / 2);
+          }
+          c.restore();
+        }
         if (closeX && Math.abs(y - cy) > 3) { c.save(); c.strokeStyle = rgba(cfg.X, 0.55); c.lineWidth = 1; c.setLineDash([2, 2]); c.strokeRect(Math.round(x0) + 0.5, Math.round(Math.min(cy + dir.X, y)) + 0.5, Math.max(1, Math.round(x1 - x0) - 1), Math.max(1, Math.round(Math.abs(y - cy) - 1) - 1)); c.restore(); }
         if (lit) labels.push({ x: (x0 + x1) / 2, y: dir[ev] < 0 ? y - 7 : y + 8, t: ppTxt(ev === 'R' ? tpShare(F, b, b + 1) : evPass(G, ev, 'time_cell', null, [t0, t0 + 15], n)).replace('%', ''), col: cfg[ev] });
       }
@@ -8223,7 +8537,8 @@
       if (p.pct == null) continue;
       // beyond the apex column's end, or inside it when the column fills its half (the window lane stays clear)
       const n = nR.get(u.peak) || 0, x = (V.X(F.f + 15 * u.peak) + V.X(F.f + 15 * u.peak + 15)) / 2, y = yOf('R', n / NR), inside = Math.abs(y - cy) > half - 10;
-      labels.push({ x, y: y + dir.R * (inside ? -8 : 9), t: ppTxt(p), col: inside ? '#F4F1EC' : mixW(cfg.R, 0.25), big: true });
+      const active = scenario?.active && scenario.active.b >= u.b0 && scenario.active.b < u.b1;
+      labels.push({ x, y: y + dir.R * (inside ? -8 : 9), t: ppTxt(p), col: active ? cfg.visitC : inside ? '#F4F1EC' : mixW(cfg.R, 0.25), big: true });
     }
     // the same for the window's tops X (their share of T_W)
     if (xc) for (const u of xc.bunches) {
@@ -8233,6 +8548,7 @@
       labels.push({ x, y: y + dir.X * (inside ? -8 : 9), t: ppTxt(p), col: inside ? '#EEF5FF' : mixW(cfg.X, 0.25), big: true });
     }
     // the lines of the clock: the median solid, the 70 % mark dashed, each in its event's half
+    const lineMarks = [];
     for (const L of tpLines(F)) {
       const x = Math.round(V.X(L.cut)) + 0.5;
       if (x < B.x || x > B.x + B.w) continue;
@@ -8240,11 +8556,21 @@
       c.save(); c.strokeStyle = rgba(cfg[L.ev], held ? 0.25 : on ? 1 : 0.85); c.lineWidth = on ? 2 : 1.3; c.setLineDash(L.id === 'p70' ? [4, 3] : []);
       c.beginPath(); c.moveTo(x, y0); c.lineTo(x, y1); c.stroke(); c.restore();
       // a short mark at the outer end, the median one row further out than the 70 % mark, so close lines stay readable
-      c.font = '700 9.5px ' + FONT; c.textBaseline = 'middle'; c.fillStyle = rgba(cfg[L.ev], held ? 0.4 : 0.95);
-      c.fillText(L.id === 'median' ? '½' : '70%', x + 3, cy + dir[L.ev] * (half - (L.id === 'median' ? 4 : 15)));
-      V.tpLines.push({ ev: L.ev, id: L.id, x, y0: Math.min(y0, y1), y1: Math.max(y0, y1) });
+      // operator 24.11: the mark on a dark plate right of its line; the column numbers nearby step aside (below)
+      c.font = '700 9.5px ' + FONT; c.textBaseline = 'middle';
+      const mt = L.id === 'median' ? '½' : '70%', mw = c.measureText(mt).width, my = cy + dir[L.ev] * (half - (L.id === 'median' ? 4 : 15));
+      c.fillStyle = 'rgba(10,11,15,.85)'; c.fillRect(x + 1, my - 6, mw + 4, 12); lineMarks.push([x + 1, my - 6, x + mw + 5, my + 6]);
+      c.fillStyle = rgba(cfg[L.ev], held ? 0.4 : 0.95); c.fillText(mt, x + 3, my);
+      V.tpLines.push({ ev: L.ev, id: L.id, x, y0: Math.min(y0, y1), y1: Math.max(y0, y1), ly: cy + dir[L.ev] * (half - (L.id === 'median' ? 4 : 15)) });
     }
-    for (const L of labels) { c.font = (L.big ? '700 10.5px ' : '700 10.5px ') + FONT; c.fillStyle = L.col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(L.t, L.x, Math.max(B.y + 7, Math.min(B.y + B.h - 7, L.y))); c.textAlign = 'left'; }
+    const placedL = [];
+    for (const L of labels) {
+      c.font = '700 10.5px ' + FONT; const w = c.measureText(L.t).width, ly = Math.max(B.y + 7, Math.min(B.y + B.h - 7, L.y)), r = [L.x - w / 2 - 2, ly - 7, L.x + w / 2 + 2, ly + 7];
+      const hit = q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1];
+      if (!L.big && (lineMarks.some(hit) || placedL.some(hit))) continue;   // operator 24.11: no number over another or over ½ / 70 %
+      placedL.push(r);
+      c.fillStyle = L.col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(L.t, L.x, ly); c.textAlign = 'left';
+    }
     // the windows in the place of the zone capsules: the selected one outlined, the others a soft fill; «до окна» and «позже»
     // quieter. Each carries its name and its share of T (core §7: «у W % true-сессий откат до вершины был в этом окне»).
     const shares = TP_WINDOWS.filter(w => tp.windows[w]).map(w => ({ w, W: tp.windows[w], p: tpShare(F, tp.windows[w][0], tp.windows[w][1]) }));
@@ -8253,20 +8579,21 @@
       const x0 = V.X(F.f + 15 * W[0]) + 1, x1 = V.X(F.f + 15 * W[1]) - 1, wd = x1 - x0, y0 = dir.R < 0 ? B.y + 3 : B.y + B.h - 3 - LH + 2;
       if (x1 < B.x || x0 > B.x + B.w || wd < 4) continue;
       const on = w === P.w, hov = !!(h && (h.k === 'tpwin' || h.k === 'tpzone') && h.id === w), side = w === 'BEFORE' || w === 'LATE', r = Math.pow((p.pct || 0) / capMax, 0.7);
+      const hit = tpWindowVisit(F, ctx, w), cc = tpWindowColor(F, ctx, w, hit);
       c.save(); c.globalAlpha = on || hov ? 1 : 0.8;
-      c.fillStyle = rgba(cfg.R, Math.min(1, ((on ? 0.3 : 0.1 + 0.16 * r) * (side ? 0.6 : 1) + (hov ? 0.08 : 0)) * cfg.capA / 100)); roundRect(c, x0, y0, wd, LH, LH / 2); c.fill();
-      if (on || hov) { c.strokeStyle = rgba(cfg.R, on ? 0.75 : 0.5); c.lineWidth = 1; roundRect(c, x0 + 0.5, y0 + 0.5, wd - 1, LH - 1, LH / 2); c.stroke(); }
+      c.fillStyle = rgba(cc, Math.min(1, ((on ? 0.3 : 0.1 + 0.16 * r) * (side ? 0.6 : 1) + (hov ? 0.08 : 0)) * cfg.capA / 100)); roundRect(c, x0, y0, wd, LH, LH / 2); c.fill();
+      if (on || hov) { c.strokeStyle = rgba(cc, on ? 0.75 : 0.5); c.lineWidth = 1; roundRect(c, x0 + 0.5, y0 + 0.5, wd - 1, LH - 1, LH / 2); c.stroke(); }
       c.beginPath(); c.rect(x0 + 2, y0, wd - 4, LH); c.clip();
       c.textBaseline = 'middle';
       let x = x0 + 9;
       c.font = '700 10.5px ' + FONT;
       const nw = c.measureText(TP_NAME[w]).width, pw = pctW(c, ppTxt(p), '700 ', 10.5 + (on ? 1 : 0));
-      c.font = '700 10.5px ' + FONT; c.fillStyle = rgba(side ? '#B8BEC9' : mixW(cfg.R, 0.2), Math.min(1, (on ? 1 : 0.85) * cfg.capTxt / 100));
+      c.font = '700 10.5px ' + FONT; c.fillStyle = rgba(side && !hit ? '#B8BEC9' : mixW(cc, 0.35), Math.min(1, (on ? 1 : 0.85) * cfg.capTxt / 100));
       if (wd >= nw + 14) { c.fillText(TP_NAME[w], x, y0 + LH / 2 + 0.5); x += nw + 6; }
       // a narrow window keeps its name; its share is then in its title and in the panel
-      if (wd >= nw + pw + 20) pctDraw(c, ppTxt(p), x, y0 + LH / 2 + 0.5, '700 ', 10.5 + (on ? 1 : 0), rgba(mixW(cfg.R, 0.35), Math.min(1, (on ? 1 : 0.8) * cfg.capTxt / 100)));
+      if (wd >= nw + pw + 20) pctDraw(c, ppTxt(p), x, y0 + LH / 2 + 0.5, '700 ', 10.5 + (on ? 1 : 0), rgba(mixW(cc, 0.45), Math.min(1, (on ? 1 : 0.8) * cfg.capTxt / 100)));
       c.restore();
-      V.tpCaps.push({ id: w, box: [x0, y0, wd, LH] });
+      V.tpCaps.push({ id: w, box: [x0, y0, wd, LH], color: cc, visitedAt: hit?.t ?? null });
     }
     // the centre line, the slice, the names of the halves, the unknown mass (R of T, X of the window), as drawBand
     const xF = V.X(F.f), xE = V.X(F.end);
@@ -8295,9 +8622,14 @@
   }
   function tpHit(x, y) {
     const inBox = a => x >= a.box[0] && x <= a.box[0] + a.box[2] && y >= a.box[1] && y <= a.box[1] + a.box[3];
-    const w = (V.tpCaps || []).find(inBox);
+    // a capsule under the mouse holds it a few pixels beyond its edge, so a small tremor of the hand does not flip the
+    // screen between the window and a 15-minute column (operator 24.11: «мельтешит»)
+    const h0 = st.hover, held = a => h0 && h0.k === 'tpwin' && h0.id === a.id && x >= a.box[0] - 4 && x <= a.box[0] + a.box[2] + 4 && y >= a.box[1] - 8 && y <= a.box[1] + a.box[3] + 8;
+    const w = (V.tpCaps || []).find(held) || (V.tpCaps || []).find(inBox);
     if (w) return { k: 'tpwin', id: w.id, src: 'strip' };
-    const L = (V.tpLines || []).find(q => Math.abs(x - q.x) <= 3 && y >= q.y0 - 2 && y <= q.y1 + 2);
+    // a line of the clock answers only at its mark («½», «70%»), not along its whole height: passing the mouse across the
+    // columns no longer flips between a column and a line (operator 24.11)
+    const L = (V.tpLines || []).find(q => x >= q.x - 3 && x <= q.x + 24 && Math.abs(y - q.ly) <= 7);
     if (L) return { k: 'tpline', ev: L.ev, id: L.id, src: 'strip' };
     return null;
   }
@@ -8312,6 +8644,55 @@
     let best = null;
     for (const [b, n] of tp.cells) if (b >= W[0] && b < W[1] && (!best || n > best.n)) best = { b, n };
     return best && { b: best.b, n: best.n, t0: F.f + 15 * best.b, t1: F.f + 15 * best.b + 15 };
+  }
+  // Colour reflects an observed visit to a registered R place, never the passage of time alone.
+  function tpWindowVisit(F, ctx, w) {
+    const G = tpSnap(ctx.D, ctx.s, w, F._tp.T);
+    let first = null;
+    for (const z of G?.zones.R?.zones || []) {
+      const v = visitState(G, ctx, null, null, z, true);
+      if (v.state === 'VISITED' && (!first || v.t < first.t)) first = { G, z, t: v.t };
+    }
+    return first;
+  }
+  function tpWindowColor(F, ctx, w, hit = tpWindowVisit(F, ctx, w)) {
+    const W = F._tp.clock.windows[w];
+    return hit ? cfg.workedC : F.f + 15 * W[1] <= sliceOf(ctx) ? cfg.projDoneC : cfg.okC;
+  }
+  // The candles provide ordered evidence for a visit and a separate extension.
+  function tpScenario(ctx) {
+    const F = ctx.F;
+    if (!F?._tp) return null;
+    const cut = Math.min(sliceOf(ctx), F.end), visits = new Map();
+    const rows = todayRows(F, ctx).filter(r => r.T <= cut);
+    const byTime = new Map(rows.map(r => [r.T, r]));
+    const extremes = new Map();
+    let high = actClose(F, ctx), complete = high != null;
+    for (let t = F.act0 + 5; t <= cut; t += 5) {
+      const row = byTime.get(t);
+      if (!row || !complete) { complete = false; break; }
+      high = Math.max(high, row.hi);
+      extremes.set(t, high);
+    }
+    let active = null;
+    for (const w of TP_WINDOWS) {
+      if (!F._tp.clock.windows[w]) continue;
+      const G = tpSnap(ctx.D, ctx.s, w, F._tp.T);
+      for (const z of G?.zones.R?.zones || []) {
+        const visit = visitState(G, ctx, null, null, z, true);
+        if (visit.state !== 'VISITED') continue;
+        const t = visit.t, b = Math.floor((t - 5 - F.f) / 15);
+        const threshold = extremes.get(t);
+        const extension = threshold == null ? null : rows.find(r => r.T > t && extremes.has(r.T) &&
+          (!ctx.s.failed || r.T < ctx.s.failed) && r.hi > threshold)?.T ?? null;
+        const evidence = { G, z, w, t, b, extension };
+        const prev = visits.get(b);
+        if (!prev || (extension != null && prev.extension == null) ||
+          ((extension == null) === (prev.extension == null) && t < prev.t)) visits.set(b, evidence);
+        if (extension != null && (!active || t > active.t)) active = evidence;
+      }
+    }
+    return { visits, active: complete && !ctx.s.failed && cut < F.end ? active : null };
   }
   // ---------- the pullback places of the other windows, always on the chart (operator 05.11) ----------
   // «Почему… на откат R я вижу только одно созвездие в W1… сделай так, чтобы я видел позже созвездие, тоже откаты, а не
@@ -8388,8 +8769,9 @@
     if (!z || zoneHeld(G, 'R', h.i)) return;
     const bs = z.cell_mask.map(q => q[1]), ks = z.cell_mask.map(q => q[0]), t0 = G.f + 15 * Math.min(...bs), t1 = G.f + 15 * (Math.max(...bs) + 1);
     const look = zoneStatus(G, ctx, 'R')[h.i], spent = expiredLook(look);
-    V.lk = { ev: 'R', src: 'zone', t0, t1, k0: Math.min(...ks), k1: Math.max(...ks) + 1, sl: sliceOf(ctx), spent, hold: look === 'HOLDS', marker: targetMarker(G, ctx, 'R', z) };
-    V.win = Object.assign({ pA: null, pB: null }, V.win || {}, { t0, t1, col: spent ? stateCol(cfg.R, 'spent') : cfg.R });
+    const tl = targetLook(G, ctx, { t1, look, z });
+    V.lk = { ev: 'R', src: 'zone', t0, t1, k0: Math.min(...ks), k1: Math.max(...ks) + 1, sl: sliceOf(ctx), spent, hold: look === 'HOLDS', tl, marker: targetMarker(G, ctx, 'R', z) };
+    V.win = Object.assign({ pA: null, pB: null }, V.win || {}, { t0, t1, col: tl.col });
   }
   // a click on such a place puts its window on screen and keeps the place under the inspector
   function tpPinGhost(h) { TP.pin = h.id; st.ev = 'R'; st.pin = null; st.pinZone = h.i + 1; st.hover = null; tip.hidden = true; render(true); }
@@ -8401,7 +8783,8 @@
     const P = F._tp, tp = P.clock, W = tp.windows[h.id];
     if (!W) return '';
     const p = tpShare(F, W[0], W[1]), on = P.w === h.id, G = ctx ? tpSnap(ctx.D, ctx.s, h.id, P.T) : null, set = 'сессий окна ' + TP_NAME[h.id];
-    let when = '';
+    const seen = ctx && tpWindowVisit(F, ctx, h.id);
+    let when = seen ? '<div class="il" style="color:' + cfg.visitC + '">Посещено место ' + esc(seen.z.label) + ' · ' + clk(seen.t) + '</div>' : '';
     const pk = tpWinPeak(F, h.id);
     if (G && pk) {
       const n = G.ev.R.T.get(pk.b) || 0, pP = evPass(G, 'R', 'time_cell', null, [pk.t0, pk.t1], n);
@@ -8445,19 +8828,67 @@
     const u = P.clock.bunches.find(q => b >= q.b0 && b < q.b1), w = TP_WINDOWS.find(k => P.clock.windows[k] && b >= P.clock.windows[k][0] && b < P.clock.windows[k][1]);
     const xu = P.xc && P.xc.bunches.find(q => b >= q.b0 && b < q.b1), close = P.xc && b1 > P.xc.bHi;
     const row = (ev, p, set) => '<div class="ib"><i style="color:' + cfg[ev] + '">' + lbl(p.estimand, 'two_row', { ev, name: (ev === 'R' ? T : F).names[ev].toLowerCase() }) + '</i><span class="k"> ' + set + ' </span><b>' + ppTxt(p) + '</b></div>';
-    return '<div class="ih">' + clk(t0) + '–' + clk(t1) + (w ? ' · ' + TP_NAME[w] : '') + (u ? ' · пучок ' + clk(F.f + 15 * u.b0) + '–' + clk(F.f + 15 * u.b1) : '') + '</div>' +
+    const s = h.ev !== 'X' && (V.tpScenario?.active?.b === b ? V.tpScenario.active : V.tpScenario?.visits.get(b));
+    const observed = s ? '<div class="is">Посещение в ' + clk(s.t) + (s.extension == null ? '' : ' → расширение в ' + clk(s.extension)) + '</div>' : '';
+    return '<div class="ih">' + clk(t0) + '–' + clk(t1) + (w ? ' · ' + TP_NAME[w] : '') + (u ? ' · пучок ' + clk(F.f + 15 * u.b0) + '–' + clk(F.f + 15 * u.b1) : '') + '</div>' + observed +
       '<div class="iq">' + lbl('FF:R-BEFORE-X', 'q_window') + '</div>' + row('R', pR, 'true') + row('X', pX, TP_NAME[P.w || 'W1']) +
       (xu ? '<div class="is" style="color:' + cfg.X + '">пучок вершин ' + clk(F.f + 15 * xu.b0) + '–' + clk(F.f + 15 * xu.b1) + '</div>' : '') +
       (close ? '<div class="is">Вершина в последние 15 минут сессии: ход не кончился до закрытия — это не место вершины.</div>' : '') + ifoot(T, lbl('FF:SHARE-STEP', 'foot_time'));
   }
   // the R-side depth under the mouse in the price column (operator 03.11: not drawn, only a number when asked): of the
   // window's sessions, those whose pullback went deeper than this band's lower edge (EST:B-RX-BAND-R over the deeper cells)
+  function tpDepthPass(F, k) {
+    const D = F.ev.R, n = D.pts.filter(q => q.k < k).length;
+    return pp(F, { estimand: 'EST:B-RX-BAND-R', params: { k0: -100000, k1: k }, event_id: 'R', region_kind: 'price_band', exact_price_bounds: [-100000, k], time_bounds: null, start_rule: F.from, end_rule: 'до ' + clk(F.end),
+      yes_count: n, unknown_count: D.unknown, no_event_count: D.none, display_scope: 'inspector', phrase: lbl('EST:B-RX-BAND-R', 'phrase', { name: F.names.R.toLowerCase(), ev: 'R', what: F.what.R, band: '< ' + sd(k / 10) }), horizon: hzOf(F) });
+  }
   function tpDepthLine(F, h) {
     if (!F._tp || (h.ev || st.ev) !== 'R') return '';
-    const n = F.ev.R.pts.filter(q => q.k < h.k0).length, D = F.ev.R;
-    const p = pp(F, { estimand: 'EST:B-RX-BAND-R', params: { k0: -100000, k1: h.k0 }, event_id: 'R', region_kind: 'price_band', exact_price_bounds: [-100000, h.k0], time_bounds: null, start_rule: F.from, end_rule: 'до ' + clk(F.end),
-      yes_count: n, unknown_count: D.unknown, no_event_count: D.none, display_scope: 'inspector', phrase: lbl('EST:B-RX-BAND-R', 'phrase', { name: F.names.R.toLowerCase(), ev: 'R', what: F.what.R, band: '< ' + sd(h.k0 / 10) }), horizon: hzOf(F) });
+    const p = tpDepthPass(F, h.k0);
     return '<div class="ir">глубже ' + sd(h.k0 / 10) + ' SD у сессий окна ' + TP_NAME[F._tp.w || 'W1'] + '<b>' + ppTxt(p) + '</b></div>';
+  }
+  function tpDrawRDepth(c, ctx, A_, top, bottom) {
+    const F = ctx.F, w = F._tp.w, W = tpWinT(F, w), points = F.ev.R.pts;
+    if (!W || points.length < 5) return;
+    const ks = points.map(q => q.k).sort((a, b) => b - a);
+    const k50 = ks[Math.ceil(ks.length / 2) - 1], k70 = ks[Math.ceil(0.7 * ks.length) - 1];
+    const y = k => V.Y(F.u2p(k / 10)), near = Math.abs(y(k50) - y(k70)) < 15;
+    const windowName = TP_NAME[w];
+    const marks = near ? [{ k: k70, median: k50, text: '½ · 70-й R · ' + windowName }]
+      : [{ k: k50, text: '½ R' }, { k: k70, text: '70-й R · ' + windowName }];
+    const sl = sliceOf(ctx), reached = reachOf(F, ctx).ext.R, x = A_.x + A_.w - 10;
+    V.tpRDepth = [];
+    c.save(); c.font = '600 9px ' + FONT; c.textAlign = 'right'; c.textBaseline = 'middle';
+    for (const m of marks) {
+      const yy = y(m.k);
+      if (yy < top + 7 || yy > bottom - 7) continue;
+      const opacity = sl >= W[1] ? 0.40 : sl < W[0] || (reached != null && m.k * F.w0t >= reached) ? 0.60 : 0.96;
+      const p = tpDepthPass(F, m.k), median = m.median != null ? tpDepthPass(F, m.median) : null;
+      if ((!p.checked && !p.violation) || median && !median.checked && !median.violation) V.tpRDepthPending = true;
+      if (!p.checked || p.violation || median && (!median.checked || median.violation)) continue;
+      const width = c.measureText(m.text).width, left = x - 11 - width;
+      c.fillStyle = C.axis; c.fillRect(left - 2, yy - 6, width + 3, 12);
+      c.fillStyle = rgba('#F6C9A6', opacity); c.fillText(m.text, x - 11, yy);
+      c.strokeStyle = c.fillStyle; c.beginPath(); c.moveTo(x - 8, yy); c.lineTo(x, yy); c.stroke();
+      if (median && m.median !== m.k && y(m.median) >= top && y(m.median) <= bottom) {
+        c.beginPath(); c.moveTo(x - 5, y(m.median)); c.lineTo(x, y(m.median)); c.stroke();
+      }
+      V.tpRDepth.push({ ...m, p, w, opacity, box: [left - 3, yy - 7, x + 1, yy + 7] });
+    }
+    c.restore();
+  }
+  function tpRDepthTip(F, h) {
+    const m = (V.tpRDepth || []).find(q => q.k === h.level);
+    if (!m) return '';
+    const line = (k, p, name) => {
+      const known = p.N - p.unknown_count - p.no_event_count;
+      return '<div class="ir"><span>' + name + ' · ' + sd(k / 10) + ' SD · ' + px(F.u2p(k / 10)) +
+        '</span><b>' + (known - p.yes_count) + ' из ' + known + ' мельче или в этой полосе · ' + p.yes_count + ' глубже</b></div>';
+    };
+    return '<div class="ih">Глубина ' + TP_NAME[m.w] + '</div>' +
+      (m.median != null && m.median !== m.k ? line(m.median, tpDepthPass(F, m.median), '½ R') : '') +
+      line(m.k, m.p, m.median === m.k ? '½ · 70-й R' : m.text.startsWith('½') && m.median == null ? '½ R' : '70-й R') +
+      '<div class="if">Из сессий выбранного окна, в которых DR устоял и известна глубина отката до вершины.</div>';
   }
   // the X-side ladder at a place of tops (core 1.4, the author's «targets»): of the window's sessions, those whose top
   // reached this band's lower edge or went further (EST:B-RX-BAND-X from the edge up; a top of the last 15 minutes
@@ -8524,6 +8955,445 @@
       });
     }
     return out.join('');
+  }
+
+  // ---------- «Слой от Anthropic»: the candidate DR-LAB-ANT-0.1 over 23.5 (meaning/28-sloj-ot-anthropic.md) ----------
+  // Operator 22.11.2026: «сделай рядом, где у меня сверху область и R … слева еще одну … назови его слой от антропика …
+  // если я буду нажимать на эту плашку … я буду видеть, что показывают именно твои предложенные изменения». Off — 23.5
+  // exactly as TP-2.0; on — over the same drawing, Claude's proposal of 22.11 (PROPOSED, not accepted; its estimands live in
+  // the candidate edition DR-LAB-CANDIDATES-1, integration/candidates/registry/97-ant-layer.yaml):
+  // - «дошли после {cut}»: of the family's sessions that at today's last closed M5 were like today (CS:ANT-LIKE-NOW-1: own
+  //   activation before it, every M5 up to it, the DR whole up to it, the first M5 of the deepest low so far in the window
+  //   of T's clock that holds today's, the top so far within a quarter of the IDR width of today's — the tolerance of
+  //   «Сейчас»), those that after it got to the level (an M5 high at its 0.1-SD cell or further) before their own DR broke
+  //   (EST:ANT-REACH-AHEAD); the farthest levels that 70 % and 50 % of them reached are lines on the price column and over
+  //   the hours ahead (only with as many of them as a place needs, TP-2.0 §3), a ladder in the panel;
+  // - the window's levels «дошли 70 % / 50 %» (TP-2.0 Ч12) stay, dimmer, named by their condition («если true · W1»),
+  //   «пройден» once today's top is at them; the panel says how many of the same sessions ended so (DR held, the pullback
+  //   before the top in today's window; EST:ANT-COND-WINDOW).
+  // Every number is a passport the server re-derives through the candidate gate (lab/server.py → lab/contract.py::
+  // ref_ant_like_now); every word is a registered label of CF:ANT-*. The page's one pass per session (antAhead) is the
+  // reference outcome level by level (tests/ant235.py). Never name a variable here after a shared one (tp235.js rule 6).
+  const ANT = { on: /(?:^|[#&])ant=1(?:&|$)/.test(location.hash) };
+  const ANT_C = '#CDEB6B', ANT_Y = '#F2D25C';   // ANT_Y: the window's levels 70 / 50 while the layer is on (operator 24.11: yellow, not blue)
+  const antAvail = () => TP.on && !!REVIEW && !!REVIEW.estimands && !!REVIEW.estimands['EST:ANT-REACH-AHEAD'];
+  const antOn = () => ANT.on && antAvail();
+  const antPct = (p, n) => p.pct == null || !n ? '—' : pct(100 * p.yes_count / n);
+  // one member after the cut: the farthest 0.1-SD cell its M5 highs reached before the first hole and before the M5 that
+  // closed beyond its own opposite DR (that M5 not counted), and whether a hole came first. For a level k: top >= k — got
+  // there; else a hole — unknown (a break could hide in it); else no (the DR broke first or the block ended).
+  function antAhead(Fb, m, cut) {
+    let top = null, gap = false;
+    for (let j = 0; j < Fb.grid.length; j++) {
+      const T = Fb.grid[j];
+      if (T <= cut || T > Fb.end) continue;
+      const q = m.path[j];
+      if (q == null) { gap = true; continue; }
+      if (q[2] < m.oppv) break;
+      if (!gap) { const k = fdiv(10 * q[1], m.w); if (top == null || k > top) top = k; }
+    }
+    return { top, gap };
+  }
+  // the state of the layer at today's cut on the family of the screen (P.A), or why there is none
+  function antNow(F) {
+    const P = F._tp, Fb = P && P.A, today = P && P.today;
+    if (!Fb || !Fb.grid || !Fb.r.today) return { why: 'none' };
+    const key = Fb.r.snapshot_id + '|' + P.T.r.snapshot_id + '|' + (today ? today.sl + ':' + today.lo + ':' + today.rows.length : '-');
+    if (P._ant && P._ant.key === key) return P._ant;
+    const out = { key, why: null };
+    P._ant = out;
+    if (!today) { out.why = 'wait'; return out; }
+    const sl = today.sl, wt = Fb.w0t, rows = today.rows, opp = Fb.side === 1 ? Fb.r.today.drL : Fb.r.today.drH;
+    const oppv = Fb.d0 * (tk(opp) - Fb.e0t), xt = Math.max(...rows.map(r => r.hi));
+    Object.assign(out, { cut: sl, xt, wt, kt: fdiv(10 * xt, wt) });
+    if (sl >= Fb.end) { out.why = 'ended'; return out; }
+    if (rows.some(r => r.cl < oppv)) { out.why = 'broken'; return out; }
+    const W = today.w && P.clock.windows[today.w];
+    if (!W) { out.why = 'nowin'; return out; }
+    const [b0, b1] = W, set = [];
+    for (const m of Fb.M) {
+      const pre = [], at = [];
+      for (let j = 0; j < Fb.grid.length; j++) if (Fb.grid[j] > m.act && Fb.grid[j] <= sl) { pre.push(m.path[j]); at.push(j); }
+      if (!pre.length || pre.some(q => q == null) || pre.some(q => q[2] < m.oppv)) continue;
+      let i = 0;
+      for (let a = 1; a < pre.length; a++) if (pre[a][0] < pre[i][0]) i = a;
+      const b = Math.floor((Fb.grid[at[i]] - 5 - Fb.f) / 15);
+      if (b < b0 || b >= b1) continue;
+      const xm = Math.max(...pre.map(q => q[1]));
+      if (4 * Math.abs(xm * wt - xt * m.w) > m.w * wt) continue;          // the top so far within ¼ of today's (NOW-1.0 M1X)
+      set.push(Object.assign({ m }, antAhead(Fb, m, sl)));
+    }
+    const n = set.length, need = tpNeed(Fb.N), tops = set.map(q => q.top).filter(v => v != null).sort((a, b) => b - a);
+    const params = { cut: sl, b0, b1 };
+    const reach = k => {
+      const yes = set.filter(q => q.top != null && q.top >= k).length, unk = set.filter(q => !(q.top != null && q.top >= k) && q.gap).length;
+      return pp(Fb, { estimand: 'EST:ANT-REACH-AHEAD', case_set: 'CS:ANT-LIKE-NOW-1', params: Object.assign({}, params, { k }), event_id: 'X', region_kind: 'level',
+        exact_price_bounds: [k, 100000], time_bounds: [sl, Fb.end], start_rule: 'после ' + clk(sl), end_rule: 'до ' + clk(Fb.end), yes_count: yes, unknown_count: unk, no_event_count: n - yes - unk,
+        display_scope: 'panel', phrase: lbl('EST:ANT-REACH-AHEAD', 'row', { lvl: sd(k / 10) }), horizon: lbl('FF:PASSPORT-VIEW', 'horizon_after', { t: clk(sl), end: clk(Fb.end) }) });
+    };
+    // L_q: the farthest cell above today's top that at least ceil(q n / 100) of them reached (the need-th highest top)
+    const lvlOf = q => { const k = Math.ceil(q * n / 100); return n && tops.length >= k && tops[k - 1] > out.kt ? tops[k - 1] : null; };
+    const L70 = lvlOf(70), L50 = lvlOf(50);
+    const yes = set.filter(q => q.m.outcome === 'held' && q.m.R.s === 'known' && Math.floor((q.m.R.t - Fb.f) / 15) >= b0 && Math.floor((q.m.R.t - Fb.f) / 15) < b1).length;
+    const unk = set.filter(q => q.m.outcome === 'unknown' || (q.m.outcome === 'held' && q.m.R.s === 'unknown')).length;
+    const cond = n ? pp(Fb, { estimand: 'EST:ANT-COND-WINDOW', case_set: 'CS:ANT-LIKE-NOW-1', params, event_id: 'R', region_kind: 'time_band', exact_price_bounds: null,
+      time_bounds: [Fb.f + 15 * b0, Fb.f + 15 * b1], start_rule: Fb.from, end_rule: 'до ' + clk(Fb.end), yes_count: yes, unknown_count: unk, no_event_count: n - yes - unk, display_scope: 'panel',
+      phrase: lbl('EST:ANT-COND-WINDOW', 'row', { w: TP_NAME[today.w] }), horizon: hzOf(Fb) }) : null;
+    // the ladder: every 0.1 SD from the cell above today's top to the farthest one that at least a tenth of them reached,
+    // at most 12 rows (a wider step then, the lines' levels always in)
+    const tenth = Math.max(1, Math.ceil(n / 10)), kEnd = n && tops.length >= tenth ? Math.max(out.kt + 1, tops[tenth - 1]) : out.kt + 1, step = Math.max(1, Math.ceil((kEnd - out.kt) / 12));
+    const ks = [];
+    for (let k = out.kt + 1; k <= kEnd; k += step) ks.push(k);
+    for (const k of [L70, L50]) if (k != null && !ks.includes(k)) ks.push(k);
+    ks.sort((a, b) => a - b);
+    Object.assign(out, { b0, b1, w: today.w, n, need, step, cond, ladder: n ? ks.map(k => ({ k, p: reach(k) })) : [],
+      lines: n >= need ? [[70, L70], [50, L50]].filter(([, k]) => k != null).map(([q, k]) => ({ q, k, p: reach(k) })) : [], L70, L50 });
+    return out;
+  }
+  // the price column (app.js::drawProjRX), instead of tpReachMarks while the layer is on: the window's levels named by their
+  // condition and dimmer, «пройден» once today's top is at them; then the layer's own lines
+  function antMarks(c, F, A_, top0, bot0) {
+    const s = antNow(F), w = F._tp.w, used = [];
+    // a pair of labels never covers another: the line stays at its level, its words move to the nearest free place
+    const place = y => {
+      for (const dy of [0, 24, -24, 48, -48, 72, -72]) {
+        const m = y + dy, a = m - 13, b = m + 12;
+        if (a < top0 - 30 || b > bot0 + 14 || used.some(([u0, u1]) => a < u1 && b > u0)) continue;
+        used.push([a, b]); return m;
+      }
+      return y;
+    };
+    const two = (y0, a, b, col, aa, ab) => {
+      const y = place(y0);
+      c.font = '700 9.5px ' + FONT; c.textBaseline = 'bottom'; c.fillStyle = rgba(col, aa);
+      c.fillText(a, A_.x + A_.w - c.measureText(a).width - 6, y - 1);
+      c.font = '600 8.5px ' + FONT; c.textBaseline = 'top'; c.fillStyle = rgba(col, ab);
+      c.fillText(b, A_.x + A_.w - c.measureText(b).width - 6, y + 1);
+    };
+    for (const L of tpLevels(F)) {
+      const y = Math.round(V.Y(F.u2p(L.k / 10))) + 0.5;
+      if (y < top0 || y > bot0) continue;
+      const passed = s.xt != null && 10 * s.xt >= L.k * s.wt;
+      c.save(); c.strokeStyle = rgba(ANT_Y, passed ? 0.35 : 0.65); c.lineWidth = 1; c.setLineDash(L.q === 70 ? [] : [3, 3]);   // yellow under the layer (operator 24.11)
+      c.beginPath(); c.moveTo(A_.x + 2, y); c.lineTo(A_.x + A_.w - 2, y); c.stroke(); c.restore();
+      const cond = lbl('EST:ANT-COND-WINDOW', 'cond', { w: TP_NAME[w] || '' });
+      two(y, 'дошли ' + L.q + ' % · ' + sd(L.k / 10), passed ? lbl('EST:ANT-COND-WINDOW', 'passed') + ' · ' + cond : cond, ANT_Y, passed ? 0.45 : 0.7, passed ? 0.4 : 0.6);
+    }
+    for (const L of s.lines || []) {
+      if (L.p.pct == null) continue;                                     // a withheld number draws no line
+      const y = Math.round(V.Y(F.u2p(L.k / 10))) + 0.5;
+      if (y < top0 || y > bot0) continue;
+      c.save(); c.strokeStyle = rgba(ANT_C, 0.9); c.lineWidth = 1.3; c.setLineDash(L.q === 70 ? [] : [4, 3]);
+      c.beginPath(); c.moveTo(A_.x + 2, y); c.lineTo(A_.x + A_.w - 2, y); c.stroke(); c.restore();
+      two(y, lbl('EST:ANT-REACH-AHEAD', 'line_q', { q: L.q, lvl: sd(L.k / 10) }), lbl('EST:ANT-REACH-AHEAD', 'line_when', { cut: clk(s.cut) }), ANT_C, 1, 0.8);
+    }
+  }
+  // over the hours ahead: the layer's lines from the cut to the block end, quiet, with their share at the cut
+  function antChart(c, ctx) {
+    const F = ctx.F, s = antNow(F);
+    if (!s.lines || !s.lines.length) return;
+    const x0 = Math.max(0, Math.round(V.X(s.cut))), x1 = Math.min(V.plot.w, Math.round(V.X(F._tp.A.end)));
+    if (x1 <= x0) return;
+    for (const L of s.lines) {
+      if (L.p.pct == null) continue;
+      const y = Math.round(V.Y(F.u2p(L.k / 10))) + 0.5;
+      if (y < 0 || y > V.plot.h) continue;
+      c.save(); c.strokeStyle = rgba(ANT_C, 0.55); c.lineWidth = 1; c.setLineDash(L.q === 70 ? [6, 4] : [2, 4]);
+      c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke(); c.restore();
+      c.font = '700 9px ' + FONT; c.textBaseline = 'bottom'; c.fillStyle = rgba(ANT_C, 0.85);
+      c.fillText(L.q + ' %', x0 + 4, y - 1);
+    }
+  }
+  // the panel: first under the DR outcome while the layer is on (panel.js)
+  function antPanel(F, ctx) {
+    const s = antNow(F), out = [], E = 'EST:ANT-REACH-AHEAD', CW = 'EST:ANT-COND-WINDOW', cut = s.cut != null ? clk(s.cut) : clk(sliceOf(ctx));
+    out.push('<div class="p21-h second"><span title="' + esc(lbl(E, 'head_title', { cut })) + '" style="color:' + ANT_C + '">' + lbl(E, 'head', { cut }) + '</span><span>' + lbl(E, 'head_r') + '</span></div>');
+    if (s.why) return out.join('') + '<div class="p21-note">' + lbl(E, s.why === 'none' ? 'wait' : s.why) + '</div>';
+    if (!s.n) return out.join('') + '<div class="p21-note">' + lbl(E, 'none', { cut }) + '</div>';
+    const W = F._tp.clock.windows[s.w];
+    out.push('<div class="p21-note">' + lbl(E, 'like', { cut, n: s.n, w: TP_NAME[s.w], t0: clk(F.f + 15 * W[0]), t1: clk(F.f + 15 * W[1]), top: sd(Math.round(100 * s.xt / s.wt) / 100) }) +
+      (s.n < 20 ? ' · ' + lbl(E, 'few', { n: s.n }) : '') + (s.step > 1 ? ' · ' + lbl(E, 'step', { step: num(s.step / 10, 1) }) : '') + '</div>');
+    for (const r of s.ladder) {
+      const p = r.p, line = s.lines.find(L => L.k === r.k), tt = lbl(E, 'row_title', { n: s.n, cut, lvl: sd(r.k / 10), yes: p.yes_count, no: p.no_event_count, unknown: p.unknown_count });
+      out.push('<div class="p21-link mc" style="cursor:default" title="' + esc(tt) + '">' + prow('<span>' + lbl(E, 'row', { lvl: sd(r.k / 10) }) + (line ? ' <i style="color:' + ANT_C + '">· ' + line.q + ' %</i>' : '') + '</span>',
+        line ? '<span style="color:' + ANT_C + '">' + antPct(p, s.n) + '</span>' : antPct(p, s.n)) + '</div>');
+    }
+    const lv = q => { const k = q === 70 ? s.L70 : s.L50; return k != null ? lbl(E, 'level', { q, lvl: sd(k / 10) }) : lbl(E, 'level_none', { q }); };
+    out.push('<div class="p21-note">' + lv(70) + ' · ' + lv(50) + (s.n < s.need ? ' · ' + lbl(E, 'thin', { need: s.need }) : '') + '</div>');
+    // the window's own levels (Ч12) and how often days like today ended as those levels assume
+    const lvls = tpLevels(F), name = TP_NAME[F._tp.w] || '';
+    out.push('<div class="p21-note">' + (lvls.length ? lbl(CW, 'note', { w: name, levels: lvls.map(L => L.q + ' % ' + sd(L.k / 10)).join(' · ') }) : lbl(CW, 'note_none', { w: name })) + '</div>');
+    if (s.cond) {
+      const p = s.cond;
+      out.push('<div class="p21-link mc" style="cursor:default" title="' + esc(lbl(CW, 'row_title', { w: TP_NAME[s.w], n: s.n, cut, yes: p.yes_count, no: p.no_event_count, unknown: p.unknown_count })) + '">' +
+        prow('<span>' + lbl(CW, 'row', { w: TP_NAME[s.w] }) + '</span>', antPct(p, s.n)) + '</div>');
+    }
+    out.push('<div class="p21-note" style="opacity:.8">' + lbl(E, 'check') + '</div>');
+    return out.join('');
+  }
+  // tests/ant235_page.mjs
+  function antState(F) {
+    const s = F && F._tp && antOn() ? antNow(F) : null;          // nothing is counted while the layer is off
+    return { avail: antAvail(), on: antOn(), why: s ? s.why : antOn() ? 'no-tp' : 'off', cut: s && s.cut, n: s && s.n, need: s && s.need, w: s && s.w, kt: s && s.kt,
+      L70: s && s.L70, L50: s && s.L50, lines: s && s.lines ? s.lines.map(L => ({ q: L.q, k: L.k, yes: L.p.yes_count, unknown: L.p.unknown_count, no: L.p.no_event_count, held: L.p.pct == null })) : [],
+      ladder: s && s.ladder ? s.ladder.map(r => ({ k: r.k, yes: r.p.yes_count, unknown: r.p.unknown_count, no: r.p.no_event_count })) : [],
+      cond: s && s.cond ? { yes: s.cond.yes_count, unknown: s.cond.unknown_count, no: s.cond.no_event_count } : null };
+  }
+
+  // ---------- «От этой свечи» (MVP v4, operator 25–26.11.2026; not a contract estimand, nothing is sent to /verify) ----------
+  // Operator 25.11: «нажимаю и вижу … пятиминутные кластеры … вместо всех вот этих боксов»; then «примени тот же смысл,
+  // что в DR-сессии, только в меньшем масштабе … вверх расширение и вниз расширение только считаем … не лесенка».
+  // The DR rules of TP-2.0 (meaning/25 §2.4–2.5, lab/tp11.py) on a smaller frame:
+  // - the box is the anchor M5 (the last closed one; in replay the chosen one): its high and low play the DR;
+  // - the family: every historical session of the same instrument, session and side (all weekdays, the base lab/.runtime
+  //   via lab/anchor235_build.py, dates before today) that at the SAME clock M5 was confirmed, had its DR whole and closed
+  //   as far from its IDR edge in SD as today (±0,25 SD; ±0,5 when fewer than ANC_MIN) — M of them, one vote each;
+  // - two facts per session over the horizon: the extension up (its farthest high beyond the anchor's high, the first M5
+  //   reaching it) and the extension down (its farthest low beyond the anchor's low); no extension on a side is its own
+  //   row, never a zero; an extreme in the horizon's last M5 is a move cut by the horizon («ещё шли»), not a place;
+  // - time: counts of the extremes' M5 → bunches by the TP rule (tpRegions), marks ½ and 70 %;
+  // - price: counts per ANC_STEP SD beyond the anchor → places by the same rule; a bunch or a place needs tpNeed(M);
+  // - every number is a share of M. History of similar moments, not a forecast.
+  // - on the chart (operator 25.11 evening and 26.11: «не нужно показывать звезды … самый максимальный кластер … его
+  //   границы протягивались на весь экран налево», «выделяй не весь блок», «более прозрачно», «не надо дублировать»): of
+  //   each place only its ONE cluster, the 5 min × 0,1 SD cell with the most ends, translucent, with a faint long
+  //   rectangle at its two SD bounds from the left edge up to it and one label at that edge; the place's block is not
+  //   drawn (its rows stay in the price column). The rules for agents: spec/ekran-24/19-ot-etoj-svechi-23-5.md.
+  const ANC = { on: /(?:^|[#&])anc=1(?:&|$)/.test(location.hash), lib: {}, load: {}, Hs: [6, 12, 0], hi: 1, memo: null };
+  const ANC_MIN = 20, ANC_STEP = 0.1;   // the price cell: 0,1 SD of the DR grid, as TP-2.0 (operator 25.11: «уровни, которые относятся к DR»)
+  window.__anc = ANC;   // for checks from the console
+  const ancOn = () => ANC.on;
+  const ancPct = v => (Math.round(v * 1000) / 10).toFixed(1).replace('.', ',').replace(/,0$/, '');
+  const ancSd = r => (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r).toFixed(1).replace('.', ',');
+  const ancHName = () => ANC.Hs[ANC.hi] ? ANC.Hs[ANC.hi] * 5 + ' мин' : 'до конца блока';
+  function ancLib(key) {
+    if (ANC.lib[key]) return ANC.lib[key];
+    if (!ANC.load[key]) ANC.load[key] = fetch('anchor/' + key + '.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null)
+      .then(j => { ANC.lib[key] = j || { err: 1 }; ANC.memo = null; render(true); }).catch(() => { ANC.lib[key] = { err: 1 }; render(true); });
+    return null;
+  }
+  function ancNow(ctx) {
+    const F = ctx.F;
+    if (!F || !ctx.s.conf) return { why: 'Нет подтверждения — не от чего считать' };
+    if (ctx.s.failed) return { why: 'DR сегодня сломан — этот режим считает только для целого DR' };
+    const lib = ancLib(A.inst + '_' + ctx.s.k);
+    if (!lib) return { why: 'Загружаю историю сессий…' };
+    if (lib.err) return { why: 'Нет файла истории: запустите python -B lab/anchor235_build.py' };
+    const T = sliceOf(ctx), j = lib.grid.indexOf(T), b = ctx.D.bars.find(q => q.t + 5 === T);
+    if (j < 0 || !b) return { why: 'Срез вне часов сессии' };
+    const dir = p => F.d0 * (tk(p) - F.e0t), c0 = dir(b.c), h0 = Math.max(dir(b.h), dir(b.l)), l0 = Math.min(dir(b.h), dir(b.l));
+    const u0 = c0 / F.w0t, iso = ctx.D.iso || '9999', H = ANC.Hs[ANC.hi];
+    const key = [A.inst, ctx.s.k, T, c0, h0, l0, iso, H, F.d0].join('|');
+    if (ANC.memo && ANC.memo.key === key) return ANC.memo;
+    const g1 = H ? Math.min(lib.grid.length - 1, j + H) : lib.grid.length - 1, L = g1 - j, cand = [];
+    if (L < 2) return { why: 'До конца блока меньше двух M5' };
+    for (const s of lib.sessions) {
+      if (s.s !== F.d0 || s.d >= iso || s.c > T) continue;
+      const pj = s.p[j];
+      if (!pj) continue;
+      let broke = false;
+      for (let g = 0; g <= j && !broke; g++) { const q = s.p[g]; if (q && lib.grid[g] > s.c && q[2] < s.o) broke = true; }
+      if (broke) continue;
+      cand.push({ s, dist: Math.abs(pj[2] / s.w - u0) });
+    }
+    let tol = 0.25, MS = cand.filter(q => q.dist <= tol);
+    if (MS.length < ANC_MIN) { tol = 0.5; MS = cand.filter(q => q.dist <= tol); }
+    const ev = { X: { pts: [], none: 0, open: 0, unk: 0 }, R: { pts: [], none: 0, open: 0, unk: 0 } };
+    for (const { s } of MS) {
+      const aH = s.p[j][1], aL = s.p[j][0];
+      let hi = null, lo = null, gH = 0, gL = 0, gap = false;
+      for (let g = j + 1; g <= g1; g++) {
+        const q = s.p[g];
+        if (!q) { gap = true; continue; }
+        if (hi == null || q[1] > hi) { hi = q[1]; gH = g; }
+        if (lo == null || q[0] < lo) { lo = q[0]; gL = g; }
+      }
+      if (hi == null || gap) { ev.X.unk++; ev.R.unk++; continue; }      // a missing M5 could hold the extreme: unknown
+      for (const [e, ext, u, g] of [['X', hi - aH, hi / s.w, gH], ['R', aL - lo, lo / s.w, gL]]) {
+        if (ext <= 0) { ev[e].none++; continue; }                        // never beyond the anchor on this side
+        if (g === g1) { ev[e].open++; continue; }                        // still going when the horizon ended
+        // the end on the session's OWN DR grid (u from its IDR edge in its IDR widths), as the screen's SD levels
+        ev[e].pts.push({ u, k: Math.floor(u / ANC_STEP + 1e-9), c: g - j - 1, t: lib.grid[g] - 5, d: s.d });
+      }
+    }
+    const M = MS.length, need = tpNeed(M);
+    for (const e of ['X', 'R']) {
+      const E = ev[e], tc = new Array(L).fill(0);
+      for (const p of E.pts) tc[p.c]++;
+      E.tc = tc;
+      E.bunches = tpRegions(tc).map(([lo, hi, ap]) => ({ c0: lo, c1: hi + 1, ap, n: tc.slice(lo, hi + 1).reduce((x, y) => x + y, 0) })).filter(u => u.n >= need);
+      const ts = E.pts.map(p => p.t).sort((x, y) => x - y);
+      E.half = tpQuant(ts, 1, 2); E.p70 = tpQuant(ts, 7, 10);
+      const kmin = E.pts.reduce((m, p) => Math.min(m, p.k), Infinity), kmax = E.pts.reduce((m, p) => Math.max(m, p.k), -Infinity);
+      const pc = E.pts.length ? new Array(kmax - kmin + 1).fill(0) : [];
+      for (const p of E.pts) pc[p.k - kmin]++;
+      E.pc = pc; E.kmin = E.pts.length ? kmin : 0;
+      E.places = tpRegions(pc).map(([lo, hi, ap]) => {
+        const mem = E.pts.filter(p => p.k - E.kmin >= lo && p.k - E.kmin <= hi), ts2 = mem.map(p => p.t).sort((x, y) => x - y);
+        // the box's hours: the middle half of its sessions' ends (first and third quarter), so the accent shows
+        const q1 = tpQuant(ts2, 1, 4), q3 = tpQuant(ts2, 3, 4);
+        // the place's own cluster (operator 25.11 «один самый максимальный кластер»): its 5 min × 0,1 SD cell with the most
+        // ends; ties — the earlier time, then the cell nearer the place's apex row
+        const occ = new Map();
+        for (const p of mem) { const kk = p.t + '|' + p.k; occ.set(kk, (occ.get(kk) || 0) + 1); }
+        let top = null;
+        for (const [kk, n] of occ) {
+          const [t, k] = kk.split('|').map(Number), cand = { t, k, n };
+          if (!top || n > top.n || (n === top.n && (t < top.t || (t === top.t && Math.abs(k - E.kmin - ap) < Math.abs(top.k - E.kmin - ap))))) top = cand;
+        }
+        return { k0: E.kmin + lo, k1: E.kmin + hi + 1, ap: E.kmin + ap, n: mem.length, t0: q1.t, t1: q3.t + 5, tq: tpQuant(ts2, 1, 2), top };
+      }).filter(z => z.n >= need).sort((a, b2) => a.k0 - b2.k0);
+      E.places.forEach((z, i) => { z.name = e + (i + 1); });
+      E.out = E.pts.length - E.places.reduce((x, z) => x + z.n, 0);
+    }
+    ANC.memo = { key, T, j, g1, L, c0, h0, l0, u0, tol, M, need, pool: cand.length, ev, t1: lib.grid[g1], H };
+    return ANC.memo;
+  }
+  // a level u of the DR grid (directed SD from today's IDR edge) on today's chart
+  const ancY = (F, u) => V.Y(F.u2p(u));
+  // the nearest free height for a label [x0, x1] around y (half height hh, step dy), alternating up and down, inside the
+  // chart below its header line
+  const ancFree = (placed, x0, x1, y, hh, dy) => {
+    for (const off of [0, -1, 1, -2, 2, -3, 3, -4, 4]) {
+      const yy = y + off * dy;
+      if (yy < 54 || yy > V.plot.h - 10) continue;
+      if (!placed.some(q => x0 < q[2] && x1 > q[0] && yy - hh < q[3] && yy + hh > q[1])) return yy;
+    }
+    return y;
+  };
+  const ancWord = (F, e) => (e === 'X') === (F.d0 > 0) ? 'вверх' : 'вниз';
+  function ancChart(c, ctx) {
+    const F = ctx.F, a = ancNow(ctx);
+    V.ancHdr = null;
+    c.save();
+    c.font = '600 11px ' + FONT; c.textBaseline = 'top'; c.textAlign = 'left';
+    const head = a.why || ('От свечи ' + clk(a.T - 5) + '–' + clk(a.T) + ' · похожих ' + a.M + ' · все дни · DR цел · ±' + String(a.tol).replace('.', ',') +
+      ' SD · ' + ancHName() + ' ▾' + (a.M < ANC_MIN ? ' · мало сессий' : ''));
+    const hw = c.measureText(head).width;
+    c.fillStyle = 'rgba(8,9,12,.9)'; c.fillRect(8, 26, hw + 12, 18);
+    c.fillStyle = a.why ? '#A3A8B3' : '#E6EAF0'; c.fillText(head, 14, 29);
+    V.ancHdr = [8, 26, 20 + hw, 44];
+    if (a.why || !a.M) { c.restore(); return; }
+    const xA = V.X(a.T), xB = V.X(a.t1);
+    // the anchor M5 as the small box: its high and low over the horizon, the line of the anchor
+    c.strokeStyle = 'rgba(230,234,240,.45)'; c.setLineDash([2, 3]); c.lineWidth = 1;
+    c.beginPath(); c.moveTo(Math.round(xA) + 0.5, 0); c.lineTo(Math.round(xA) + 0.5, V.plot.h); c.stroke();
+    for (const u of [a.h0 / F.w0t, a.l0 / F.w0t]) { const y = Math.round(V.Y(F.u2p(u))) + 0.5; c.beginPath(); c.moveTo(V.X(a.T - 5), y); c.lineTo(xB, y); c.stroke(); }
+    c.setLineDash([]);
+    const placedL = [];
+    for (const e of ['R', 'X']) {
+      const E = a.ev[e];
+      // the places: the band of the extensions' ends × the hours they came, the share of M
+      for (const z of E.places) {
+        // operator 26.11: not the place's block («со всем блоком я сам разберусь»), only its one main cluster, not bright
+        // («более прозрачно, чтобы я видел график»), and a faint long rectangle from the left edge up to it («откуда он
+        // выходит и где его ожидать по времени»); one label, no duplicated words
+        const T0 = z.top;
+        if (!T0) continue;
+        const ca = ancY(F, T0.k * ANC_STEP), cb = ancY(F, (T0.k + 1) * ANC_STEP), cy0 = Math.min(ca, cb), ch = Math.max(3, Math.abs(cb - ca));
+        const cx0 = V.X(T0.t), cx1 = Math.max(cx0 + 4, V.X(T0.t + 5));
+        // the faint rectangle at the cell's two SD bounds, from the left edge to the cell
+        c.fillStyle = rgba(cfg[e], 0.07); c.fillRect(0, cy0, cx0, ch);
+        c.strokeStyle = rgba(cfg[e], 0.22); c.lineWidth = 1;
+        for (const y of [Math.round(cy0) + 0.5, Math.round(cy0 + ch) - 0.5]) { c.beginPath(); c.moveTo(0, y); c.lineTo(cx0, y); c.stroke(); }
+        // the cluster itself: translucent fill, a thin edge in the role's colour
+        c.fillStyle = rgba(cfg[e], 0.28); c.fillRect(cx0, cy0, cx1 - cx0, ch);
+        c.strokeStyle = rgba(cfg[e], 0.8); c.lineWidth = 1; c.strokeRect(Math.round(cx0) + 0.5, Math.round(cy0) + 0.5, Math.round(cx1 - cx0) - 1, Math.round(ch) - 1);
+        // its one label at the left edge: the name, the SD, the 5 minutes and its share of M
+        const rng = ancSd(T0.k / 10) + '…' + ancSd((T0.k + 1) / 10).replace(/^[+−]/, '');
+        const lt = z.name + ' ' + rng + ' · ' + clk(T0.t) + ' · ' + ancPct(T0.n / a.M) + '%';
+        c.font = '600 10px ' + FONT; c.textBaseline = 'middle'; c.textAlign = 'left';
+        const lw = c.measureText(lt).width, ly = ancFree(placedL, 6, 12 + lw, clamp(cy0 + ch / 2, 54, V.plot.h - 8), 7, 15);
+        placedL.push([6, ly - 7, 12 + lw, ly + 7]);
+        c.fillStyle = 'rgba(8,9,12,.72)'; c.fillRect(6, ly - 7, lw + 6, 14); c.fillStyle = rgba(cfg[e], 0.95); c.fillText(lt, 9, ly);
+      }
+    }
+    c.restore();
+  }
+  // the time band in 5-minute columns: when the extensions up (X half) and down (R half) ended; bunches framed with their
+  // share of M, the marks ½ and 70 %
+  function ancBand(c, ctx) {
+    const F = ctx.F, a = ancNow(ctx), B = V.band, dir = F.d0 > 0 ? { X: -1, R: 1 } : { X: 1, R: -1 };
+    V.bandOv = 0;
+    c.save(); c.beginPath(); c.rect(B.x, B.y, B.w, B.h); c.clip();
+    c.fillStyle = '#0A0B0F'; c.fillRect(B.x, B.y, B.w, B.h); c.fillStyle = C.grid; c.fillRect(B.x, B.y, B.w, 1);
+    const cy = Math.round(B.y + B.h / 2) + 0.5, half = B.h / 2 - 4;
+    c.fillStyle = C.grid; c.fillRect(B.x, cy, B.w, 1);
+    c.font = '600 10px ' + FONT; c.textBaseline = 'middle'; c.textAlign = 'left';
+    for (const e of ['X', 'R']) { c.fillStyle = rgba(cfg[e], 0.9); c.fillText((e === 'X' ? 'X ' : 'R ') + ancWord(F, e) + ' · когда кончилось расширение', B.x + 6, cy + dir[e] * (half - 4)); }
+    if (!a.why && a.M) {
+      const mx = Math.max(1, ...a.ev.X.tc, ...a.ev.R.tc), cx = i => V.X(lib5(a, i));
+      const placedB = [];
+      for (const e of ['X', 'R']) {
+        const E = a.ev[e], inB = i => E.bunches.some(u => i >= u.c0 && i < u.c1);
+        E.tc.forEach((n, i) => {
+          if (!n) return;
+          const x0 = cx(i) + 1, x1 = cx(i + 1) - 1, hh = Math.max(2, (half - 14) * n / mx), y = dir[e] < 0 ? cy - hh : cy + 1;
+          c.fillStyle = rgba(cfg[e], (inB(i) ? 0.55 : 0.22) + 0.35 * n / mx); c.fillRect(x0, y, Math.max(1, x1 - x0), hh);
+        });
+        for (const u of E.bunches) {
+          const x0 = cx(u.c0) + 0.5, x1 = cx(u.c1) - 0.5, yy = dir[e] < 0 ? cy - half + 10 : cy + 2, hh = half - 12;
+          c.strokeStyle = rgba(cfg[e], 0.9); c.lineWidth = 1; c.strokeRect(Math.round(x0) + 0.5, Math.round(yy) + 0.5, Math.round(x1 - x0), Math.round(hh));
+          c.font = '700 11px ' + FONT; c.textAlign = 'center'; c.fillStyle = mixW(cfg[e], 0.25);
+          const lt = ancPct(u.n / a.M) + '%', lw = c.measureText(lt).width, lx = (x0 + x1) / 2, ly = dir[e] < 0 ? yy + 5 : yy + hh - 6;
+          if (placedB.some(q => q[2] === e && Math.abs(q[0] - lx) < (q[1] + lw) / 2 + 3)) continue;   // no number over another
+          placedB.push([lx, lw, e]); c.fillText(lt, lx, ly);
+        }
+        for (const [q, nm] of [[E.half, '½'], [E.p70, '70%']]) {
+          if (!q) continue;
+          const x = Math.round(V.X(q.t + 5)) + 0.5;
+          c.strokeStyle = rgba(cfg[e], 0.9); c.setLineDash(nm === '½' ? [] : [4, 3]); c.beginPath(); c.moveTo(x, cy + dir[e]); c.lineTo(x, cy + dir[e] * (half + 2)); c.stroke(); c.setLineDash([]);
+          c.font = '700 9.5px ' + FONT; c.textAlign = 'left'; c.fillStyle = rgba(cfg[e], 0.95); c.fillText(nm, x + 3, cy + dir[e] * (nm === '½' ? 8 : 18));
+        }
+      }
+    }
+    c.restore();
+  }
+  const lib5 = (a, i) => a.T + 5 * i;   // the open minute of the i-th M5 after the anchor
+  // the price column: where the extensions ended, per ANC_STEP SD beyond the anchor (a density, not «хотя бы до»); the
+  // rows of a place brighter, its name and share at its apex row
+  function ancProj(c, ctx0) {
+    const ctx = V.ctx || ctx0, F = ctx.F, a = ancNow(ctx), A_ = V.proj;
+    c.fillStyle = C.axis; c.fillRect(A_.x, 0, A_.w, A_.h); c.fillStyle = C.grid; c.fillRect(A_.x, 0, 1, A_.h);
+    V.projBars = [];
+    c.save(); c.beginPath(); c.rect(A_.x, 0, A_.w, A_.h); c.clip();
+    if (!a.why && a.M) {
+      const x0 = A_.x + 46, blen = A_.w - 46 - 50;
+      for (const e of ['X', 'R']) {
+        const E = a.ev[e], mx = Math.max(1, ...E.pc), yE = Math.round(ancY(F, e === 'X' ? a.h0 / F.w0t : a.l0 / F.w0t)) + 0.5;
+        c.strokeStyle = 'rgba(230,234,240,.5)'; c.beginPath(); c.moveTo(A_.x, yE); c.lineTo(A_.x + A_.w, yE); c.stroke();
+        E.pc.forEach((n, i) => {
+          if (!n) return;
+          const k = E.kmin + i, ya = ancY(F, k * ANC_STEP), yb = ancY(F, (k + 1) * ANC_STEP), y0 = Math.min(ya, yb), hh = Math.max(1, Math.abs(yb - ya) - 1);
+          if (y0 > A_.h - 38 || y0 + hh < 0) return;
+          const z = E.places.find(q => k >= q.k0 && k < q.k1);
+          c.fillStyle = rgba(cfg[e], z ? 0.85 : 0.3); c.fillRect(x0, y0, Math.max(1, blen * n / mx), hh);
+          if (z && k === z.ap) {
+            c.font = '700 10px ' + FONT; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillStyle = mixW(cfg[e], 0.2);
+            c.fillText(z.name + ' ' + ancPct(z.n / a.M) + '%', x0 + blen * n / mx + 3, y0 + hh / 2);
+          }
+          if (hh >= 9 && (z || n / mx >= 0.5)) { c.font = '500 9px ' + FONT; c.textBaseline = 'middle'; c.textAlign = 'right'; c.fillStyle = '#8D93A0'; c.fillText(ancSd(k / 10), A_.x + 42, y0 + hh / 2); }
+        });
+      }
+    }
+    // the footer: the count, the horizon (a click changes it) and the rows that are not places
+    c.fillStyle = 'rgba(10,11,15,.96)'; c.fillRect(A_.x + 1, A_.h - 52, A_.w - 1, 52);
+    c.textBaseline = 'bottom'; c.textAlign = 'left'; c.font = '700 10px ' + FONT; c.fillStyle = '#C9CED8';
+    c.fillText(a.why ? 'От этой свечи' : 'От ' + clk(a.T) + ' · похожих ' + a.M, A_.x + 6, A_.h - 36);
+    c.font = '500 9.5px ' + FONT; c.fillStyle = '#8D93A0'; c.fillText('горизонт: ' + ancHName() + ' ▾', A_.x + 6, A_.h - 22);
+    if (!a.why && a.M) {
+      const r = e => { const E = a.ev[e]; return e + ': нет ' + ancPct(E.none / a.M) + '% · ещё шли ' + ancPct(E.open / a.M) + '%'; };
+      c.fillText(r('X') + ' · ' + r('R'), A_.x + 6, A_.h - 8);
+    }
+    V.ancFoot = [A_.x, A_.h - 52, A_.x + A_.w, A_.h];
+    c.restore();
+  }
+  // a click on the chart's header or the column's footer: the next horizon (30 / 60 min / to the block end)
+  function ancClick(x, y) {
+    const inR = r => r && x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
+    if (!inR(V.ancHdr) && !inR(V.ancFoot)) return false;
+    ANC.hi = (ANC.hi + 1) % ANC.Hs.length; ANC.memo = null; render(true);
+    return true;
   }
 
   // ================= 23.5 · «Съёмы лоу» — the local layer (operator 2026-10-26) =================
@@ -8746,6 +9616,738 @@
   }
   // for the checks (tests/sweeps235_page.mjs, the browser): the model of the family on screen
   window.__sw235 = () => { const c = cur(); return c.F ? swModel(c.F) : null; };
+
+  // ---------- the usage journal of 23.5 (spec/DR-LAB-23-5-USAGE-TRACKER.md, lab/usage235.py; operator 23.11.2026) ----------
+  // What the operator's hand does with this screen, read from the screen's own state, never from the market: an action is
+  // a change of the view state (st, A, TP, ANT) that follows his input, named by what changed; a click that changed
+  // nothing is «клик без отклика»; a view is an object the interface itself recognised under the mouse (st.hover) shown
+  // for at least 800 ms; an open detail is a pinned or open thing and how long it stayed on screen; the trace of the
+  // mouse is kept in the screen's semantic coordinates: the region, the window fraction, the minute from the box start,
+  // the position against the IDR (0 low, 1 high, an STD step 0.5), the family's SD from the edge in play and the named
+  // line within 6 px (operator 23.11: «куда я вожу мышкой» — e.g. along the 70 % level to the left where no line is drawn).
+  // No prices, no candles, no page text, no pixels of the chart. The chart never waits for the journal: events are
+  // queued in this browser and posted in packets; a failure only delays them.
+  const USG = {
+    on: !/(?:^|[#&])usage=0(?:&|$)/.test(location.hash), visit: null, seq: 0, q: [], dropped: 0, rejected: 0, fail: 0, busy: false, saved: 0,
+    lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
+    pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
+  };
+  const BUILD235 = '72249e979ccf';
+  const UQ = 'drlab.usage235.q', UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
+  try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
+  const uid = v => v == null ? undefined : String(v).replace(/[^A-Za-z0-9_.:+\-|%/<>=]/g, '_').slice(0, 64) || undefined;
+  const r2 = (v, q) => v == null || !isFinite(v) ? null : Math.round(v / q) * q;
+  const rnd = (v, d) => v == null || !isFinite(v) ? null : +v.toFixed(d);
+  function etDate() {
+    const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    return p;
+  }
+  function uMode() { return A.src === 'hist' ? 'history' : st.rp != null ? 'replay' : 'live'; }
+  function uLayers() {
+    const on = Object.keys(st.L).filter(k => st.L[k]);
+    if (typeof ANT !== 'undefined' && ANT.on) on.push('ant');
+    if (typeof TRIAL !== 'undefined') for (const k of Object.keys(TRIAL)) if (TRIAL[k]) on.push('t.' + k);
+    return on.join(',').slice(0, 160);
+  }
+  function uCtx() {
+    const s = V && V.ctx && V.ctx.s, F = V && V.ctx && V.ctx.F;
+    return {
+      instrument: A.inst, trading_date: A.src === 'hist' ? A.date : etDate(), session: st.session, mode: uMode(),
+      at: Math.round(st.rp != null ? st.rp : NOW), status: (s && s.status) || null,
+      window: (typeof TP !== 'undefined' && (TP.pin || TP.last)) || null, event: st.ev, view: st.mode,
+      layers: uLayers(), map: F ? (F._tp ? 'tp' : F.brk ? 'break' : 'table') : null
+    };
+  }
+  // the object the interface recognised, named by its own identifiers (a window W1, a place R2, a level u2, a cell band)
+  function uObj(h) {
+    if (!h) return undefined;
+    switch (h.k) {
+      case 'tpwin': return uid(h.id);
+      case 'tpzone': return uid(h.id + '.' + (h.ev || 'R') + (h.i + 1));
+      case 'tpline': return uid((h.id || '') + '.' + (h.ev || ''));
+      case 'zone': return uid((h.ev || '') + (h.i + 1));
+      case 'lvl': return uid(h.id);
+      case 'prev': return uid(h.id + '.' + (h.nm || ''));
+      case 'pcell': case 'pbpcell': return uid((h.ev || '') + ':k' + h.k0 + '-' + h.k1);
+      case 'tcell': case 'pbtcell': return uid((h.ev || '') + ':b' + h.b0 + '-' + h.b1);
+      case 'hcell': return uid((h.ev || '') + ':k' + h.kk + 'b' + h.b);
+      case 'fcell': case 'col': return uid('j' + h.j);
+      case 'order': return uid(h.key);
+      default: return uid([h.ev, h.id, h.i, h.j, h.part, h.cat].filter(v => v != null && v !== '').join('.')) || undefined;
+    }
+  }
+  function uEmit(kind, f) {
+    if (!USG.on || !USG.visit) return;
+    const e = Object.assign({ schema_version: 1, event_id: uuid(), visit_id: USG.visit, seq: USG.seq++, started_at_utc: new Date().toISOString(), kind, build: BUILD235 }, f);
+    if (e.feature) e.feature = uid(e.feature);   // an identifier the server accepts (review 23.11: one event refused by its name)
+    for (const k of Object.keys(e)) if (e[k] === undefined || e[k] === null) delete e[k];
+    if (!e.context) e.context = uCtx();
+    USG.q.push(e);
+    if (USG.q.length > QMAX) { const n = USG.q.length - QMAX; USG.q.splice(0, n); USG.dropped += n; }
+    if (USG.q.length >= 60) uFlush(false);
+  }
+  function uSave(force) {
+    const t = performance.now();
+    if (!force && t - USG.saved < 3000) return;
+    USG.saved = t;
+    try { localStorage.setItem(UQ, JSON.stringify(USG.q)); } catch (e) {
+      // the browser's store is full: keep the newer half, say so in the journal
+      const n = Math.ceil(USG.q.length / 2); USG.q.splice(0, n); USG.dropped += n;
+      try { localStorage.setItem(UQ, JSON.stringify(USG.q)); } catch (x) { /* optional */ }
+    }
+  }
+  function uGapNote() {
+    if (USG.dropped || USG.rejected) {
+      const d = USG.dropped, r = USG.rejected; USG.dropped = 0; USG.rejected = 0;
+      uEmit('gap', { feature: d ? 'queue.overflow' : 'events.rejected', data: { dropped: d, rejected: r } });
+    }
+  }
+  async function uFlush(beacon) {
+    if (!USG.q.length) return;
+    uGapNote();
+    // a packet is bounded by its size, not only by its count: the server refuses a body over 512 000 bytes (a trace of
+    // 120 points is ~5 kB), and a beacon carries at most 64 kB (PR #30 review)
+    const limit = beacon ? 60000 : 400000, batch = [], url = '/api/usage/23-5/events';
+    let size = 40;
+    for (const e of USG.q) {
+      const n = JSON.stringify(e).length + 1;
+      if (batch.length && (batch.length >= (USG.cap || 250) || size + n > limit)) break;
+      batch.push(e); size += n;
+    }
+    const body = JSON.stringify({ schema_version: 1, events: batch });
+    if (beacon) {
+      // leaving or hiding the page: no answer is awaited; the events stay queued and the next opening resends them (the
+      // server ignores an event_id it already has)
+      try { navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' })); } catch (e) { /* optional */ }
+      uSave(true);
+      return;
+    }
+    if (USG.busy) return;
+    USG.busy = true;
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.status === 'ok') {
+        const done = new Set(j.accepted || []);
+        for (const x of j.rejected || []) if (x.event_id) done.add(x.event_id);
+        USG.rejected += (j.rejected || []).length;
+        USG.q = USG.q.filter(e => !done.has(e.event_id)); USG.fail = 0; uSave(true);
+      } else if (r.status === 400 && batch.length === 1) {
+        // one event the server cannot take as a packet at all: drop it alone and note the gap
+        USG.q.splice(0, 1); USG.rejected += 1; USG.fail++; uSave(true);
+      } else if (r.status === 400) {
+        // a refused packet of several events stays queued (valid events are never dropped with it); the next packets
+        // are halved until the one the server cannot take is alone
+        USG.cap = Math.max(1, Math.floor(batch.length / 2)); USG.fail++;
+      } else USG.fail++;
+      if (r.ok) USG.cap = 0;
+    } catch (e) { USG.fail++; }
+    USG.busy = false;
+  }
+
+  // ---------- activity: the page visible, focused, the pointer inside it, an input within 30 s ----------
+  const uVisible = () => document.visibilityState === 'visible';
+  function uActive() {
+    if (!uVisible()) return 'hidden';
+    if (!document.hasFocus()) return 'blur';
+    if (USG.idle) return 'idle';
+    return null;
+  }
+  function uInput(e) {
+    USG.lastInput = performance.now();
+    if (USG.idle) { USG.idle = false; }
+    if (!USG.visit) uBegin();
+  }
+
+  // ---------- the state the operator changes: one snapshot, diffed after each of his inputs ----------
+  const U_FIELDS = ['inst', 'date', 'src', 'session', 'mode', 'ev', 'scope', 'view', 'tpPin', 'pin', 'area', 'col', 'rp', 'tool', 'ant', 'layers', 'trials', 'detPin', 'stripPin', 'panel', 'menu', 'cfg', 'day', 'auto'];
+  const U_NAME = {
+    inst: 'instrument', date: 'history.day', src: 'history.source', session: 'session', mode: 'map.mode', ev: 'event.focus', scope: 'family.scope',
+    view: 'family.view', tpPin: 'tp.window_pin', pin: 'detail.pin', area: 'area.select', col: 'column.select', rp: 'replay.slice', tool: 'area.tool',
+    ant: 'layer.ant', layers: 'layers', trials: 'trials', detPin: 'lower_window.pin', stripPin: 'strip.pin', panel: 'summary.panel',
+    menu: 'menu.layers', cfg: 'menu.settings', day: 'menu.history', auto: 'price.autoscale'
+  };
+  function uSnap() {
+    const a = st.area;
+    return {
+      inst: A.inst, date: A.date || '', src: A.src, session: st.session, mode: st.mode, ev: st.ev, scope: st.scope, view: st.view,
+      tpPin: (typeof TP !== 'undefined' && TP.pin) || '', pin: st.pin ? st.pin.k + ':' + (uObj(st.pin) || '') : '',
+      area: a ? [isFinite(a.k0) ? a.k0 : '', isFinite(a.k1) ? a.k1 : '', a.b0 ?? '', a.b1 ?? '', a.ev || ''].join('/') : '',
+      col: st.col ?? '', rp: st.rp ?? '', tool: !!st.tool, ant: typeof ANT !== 'undefined' && !!ANT.on, layers: Object.keys(st.L).filter(k => st.L[k]).join(','),
+      trials: typeof TRIAL !== 'undefined' ? Object.keys(TRIAL).filter(k => TRIAL[k]).join(',') : '', detPin: !!st.detPin, stripPin: !!st.stripPin,
+      panel: !root.classList.contains('panel21closed'), menu: !!st.menu, cfg: !dom('cfgp').hidden, day: !dom('dayp').hidden, auto: !!st.auto
+    };
+  }
+  function uValue(k, s, o) {
+    if (k === 'layers' || k === 'trials') {
+      const a = new Set(String(o[k]).split(',').filter(Boolean)), b = new Set(String(s[k]).split(',').filter(Boolean));
+      const on = [...b].filter(x => !a.has(x)), off = [...a].filter(x => !b.has(x));
+      return (on.length ? '+' + on.join('+') : '') + (off.length ? '-' + off.join('-') : '');
+    }
+    if (k === 'pin') return s.pin || 'none';
+    if (k === 'rp') return s.rp === '' ? 'live' : 'm' + s.rp;
+    const v = s[k];
+    return v === true ? 'on' : v === false ? 'off' : v === '' ? 'none' : String(v);
+  }
+  // the control the operator pressed, named by its identifiers (never its text)
+  function uControl(t) {
+    if (!t || !t.closest) return null;
+    const el = t.closest('button, input, select, summary, a, label, [data-l21], [data-scope], [data-view], [data-clear]');
+    if (!el || !root.contains(el)) return null;
+    const box = el.closest('#inst, #sess, #mode, #ev, #step21, #nav, #menu, #cfgp, #dayp, #panel, #det, #apibar, #insp');
+    const d = el.dataset || {};
+    if (box) {
+      const b = box.id;
+      if (b === 'inst') return ['top.instrument', d.i];
+      if (b === 'sess') return ['top.session', d.s];
+      if (b === 'mode') return ['top.mode', d.m];
+      if (b === 'ev') return ['top.event', d.e];
+      if (b === 'step21') return ['top.replay_step', d.step];
+      if (b === 'nav') return ['chart.nav', d.z];
+      if (b === 'menu') return ['layers.' + (d.l || el.id || 'item')];
+      if (b === 'cfgp') return [d.trial ? 'trial.' + d.trial : d.c ? 'settings.' + d.c : d.g ? 'settings.group' : 'settings.' + (el.id || (el.closest('details') || {}).dataset?.g || 'item')];
+      if (b === 'dayp') return ['history.' + (el.id || 'item')];
+      if (b === 'panel' || b === 'det') {
+        if (d.scope) return [b + '.scope', d.scope];
+        if (d.view) return [b + '.view', d.view];
+        if (d.clear) return [b + '.clear', d.clear];
+        if (d.l21 != null && typeof P24 !== 'undefined') { const L = P24.links[+d.l21]; return [b + '.' + (L ? L.k : 'link'), uObj(L)]; }
+        return [b + '.' + (el.id || el.tagName.toLowerCase())];
+      }
+      if (b === 'apibar') return ['top.' + (el.id || 'api')];
+    }
+    if (el.id) return ['top.' + el.id];
+    return null;
+  }
+  // after an input: what changed is the action; the pending check is re-read once more for a change that lands later
+  function uAfter(via, target, region, x, y, delay) {
+    clearTimeout(USG.pendingT);
+    const ctl = uControl(target);
+    USG.pending = { via, ctl, region, x, y, t: performance.now(), tries: 0, hov: USG.baseHover, base: USG.base || uSnap() };
+    USG.pendingT = setTimeout(uResolve, delay || 90);
+  }
+  function uResolve() {
+    const p = USG.pending; if (!p) return;
+    const s = uSnap(), o = p.base;
+    const changed = U_FIELDS.filter(k => String(s[k]) !== String(o[k]));
+    if (!changed.length && p.tries === 0 && p.ctl) { p.tries = 1; USG.pendingT = setTimeout(uResolve, 700); return; }
+    USG.pending = null; USG.base = null;
+    const from = p.ctl ? p.ctl[0] : p.region;
+    if (changed.length) {
+      // the primary function: the first by intent that took a value (clearing a pin after a switch is its consequence)
+      const pos = changed.find(k => s[k] !== '' && s[k] !== false && s[k] !== 'none') || changed[0];
+      const data = { from, changed: changed.filter(k => k !== pos).map(k => k + '=' + uValue(k, s, o)).slice(0, 8) };
+      if (p.region === 'chart' && p.x >= 0) Object.assign(data, uPoint(p.x, p.y, true));
+      if (!data.changed.length) delete data.changed;
+      uEmit('action', { feature: U_NAME[pos] || pos, object: uid(uValue(pos, s, o)), via: p.via, data });
+      uAvailability();
+      return;
+    }
+    if (p.ctl) { uEmit('action', { feature: p.ctl[0], object: uid(p.ctl[1]), via: p.via }); return; }
+    if (p.region && p.via === 'mouse') {
+      // a click that changed nothing on screen: the place where he expected an answer
+      const h = p.hov;
+      uEmit('dead_click', { feature: 'click.' + p.region, object: h ? uid(h.k + (uObj(h) ? '.' + uObj(h) : '')) : 'empty', via: 'mouse', data: p.x >= 0 ? uPoint(p.x, p.y, true) : undefined });
+    }
+  }
+
+  // ---------- gestures on the chart: a pan, a zoom of time or price, a reset; one record per finished gesture ----------
+  const uView = () => ({ v0: st.v0, v1: st.v1, p0: V ? V.p0 : st.p0, p1: V ? V.p1 : st.p1, auto: !!st.auto });
+  function uIdrW() { const s = V && V.ctx && V.ctx.s; return s && s.idrH != null && s.idrH > s.idrL ? s.idrH - s.idrL : null; }
+  function uGesture(kind, via, g0, from) {
+    const g1 = uView(), w = uIdrW();
+    const dl = g1.v0 - g0.v0, ds = (g1.v1 - g1.v0) / Math.max(1, g0.v1 - g0.v0);
+    // with the price scale on auto the screen fits the prices itself: only a manual scale is his gesture
+    const manual = !(g0.auto && g1.auto);
+    const dp = manual && w && g0.p0 != null && g1.p0 != null ? ((g1.p0 + g1.p1) - (g0.p0 + g0.p1)) / 2 / w : null;
+    const ps = manual && g0.p0 != null && g1.p0 != null && g0.p1 !== g0.p0 ? (g1.p1 - g1.p0) / (g0.p1 - g0.p0) : null;
+    if (Math.abs(dl) < 0.5 && Math.abs(ds - 1) < 0.01 && !(dp && Math.abs(dp) > 0.01) && !(ps && Math.abs(ps - 1) > 0.01) && g0.auto === g1.auto) return false;
+    // 23.5 keeps the right edge at the session end: a horizontal drag or the wheel only adds or removes the past on the
+    // left (operator 06.10), so the time gesture is named by that: more of the past, less of it
+    const time = Math.abs(dl) >= 0.5 || Math.abs(ds - 1) >= 0.01, price = (dp && Math.abs(dp) > 0.01) || (ps && Math.abs(ps - 1) > 0.01) || g0.auto !== g1.auto;
+    const f = kind || (time ? 'view.time' : 'view.price');
+    const obj = kind ? undefined : time ? (dl < 0 ? 'more_past' : 'less_past') : g1.auto && !g0.auto ? 'auto' : ps && Math.abs(ps - 1) > 0.01 ? (ps > 1 ? 'wider' : 'narrower') : dp > 0 ? 'up' : 'down';
+    uEmit('action', { feature: f, object: obj, via,
+      data: { from, left_min: rnd(dl, 1), span_x: rnd(ds, 3), price_idr: rnd(dp, 3), price_span_x: rnd(ps, 3), span_min: Math.round(g1.v1 - g1.v0), also_price: time && price ? true : undefined } });
+    return true;
+  }
+
+  // ---------- where the pointer is: a region of the screen and, over the chart, the method's coordinates ----------
+  const U_REG = ['chart', 'price_axis', 'price_column', 'time_axis', 'strip', 'panel', 'lower_window', 'inspector', 'top', 'menu', 'other'];
+  function uRegion(el, x, y) {
+    if (!el || !el.closest) return 'other';
+    if (el === cv && V) {
+      if (x > V.plot.w && x < V.plot.w + V.axisW && y < V.plot.h) return 'price_axis';
+      if (V.projW && x >= V.proj.x && y < V.plot.h) return 'price_column';
+      if (y > V.taxisY) return 'time_axis';
+      if (y > V.plot.h - (V.stripOn ? V.bandOv || 0 : 0)) return 'strip';
+      return 'chart';
+    }
+    if (el.closest('#det')) return 'lower_window';
+    if (el.closest('#panel')) return 'panel';
+    if (el.closest('#insp')) return 'inspector';
+    if (el.closest('#menu, #cfgp, #dayp')) return 'menu';
+    if (el.closest('#tb')) return 'top';
+    return 'other';
+  }
+  function uPoint(x, y, full) {
+    // x, y: canvas pixels; returned: minute from the box start, position against the IDR, SD of the family from its
+    // edge in play, the named line within 6 px
+    if (!V || !V.ctx) return {};
+    const s = V.ctx.s, F = V.ctx.F, p = V.P(y), out = {};
+    const m = V.T(x) - SESS[st.session].start;
+    out.min = r2(m, 1);
+    if (s && s.idrH != null && s.idrH > s.idrL) out.idr = rnd((p - s.idrL) / (s.idrH - s.idrL), 2);
+    if (F && F.u2p && F.w0) { const u = (p - F.e0) / (F.d0 * F.w0); if (isFinite(u)) out.sd = rnd(u, 2); }
+    let best = 6.01, near = null;
+    try {
+      for (const l of levels(s)) { if (!stdShown(s, l)) continue; const d = Math.abs(V.Y(l.p) - y); if (d < best) { best = d; near = l.id; } }
+      if (F && F._tp && typeof tpLevels === 'function') for (const L of tpLevels(F)) { const d = Math.abs(V.Y(F.u2p(L.k / 10)) - y); if (d < best) { best = d; near = 'reach' + L.q; } }
+    } catch (e) { /* the family is being rebuilt */ }
+    if (near) out.near = near;
+    return out;
+  }
+  // a stroke: the pointer's path while the page is active; a point is [ms spent there, region, x/width, y/height,
+  // minute from the box start, position to the IDR, family SD, near line]; consecutive equal points add up their time
+  function uTrace(t) {
+    const a = uActive() || (!USG.ptr.in ? 'pointer_left_page' : null);
+    if (a || !USG.visit) { uStrokeEnd(); return; }
+    const P = USG.ptr, reg = uRegion(P.el, P.cx, P.cy);
+    let pt = [0, U_REG.indexOf(reg), r2(P.x / innerWidth, 0.01), r2(P.y / innerHeight, 0.01), null, null, null, null];
+    if (P.el === cv && (reg === 'chart' || reg === 'strip' || reg === 'price_column' || reg === 'price_axis')) {
+      const q = uPoint(P.cx, P.cy);
+      pt[4] = reg === 'price_column' || reg === 'price_axis' ? null : q.min ?? null; pt[5] = q.idr ?? null; pt[6] = q.sd ?? null; pt[7] = q.near || null;
+    }
+    pt = pt.map(v => typeof v === 'number' ? +v.toFixed(2) : v);
+    if (!USG.stroke) USG.stroke = { t0: new Date().toISOString(), last: t, tStart: t, p: [], ctx: uCtx() };
+    const S = USG.stroke, dt = Math.round(t - S.last); S.last = t;
+    const prev = S.p[S.p.length - 1];
+    if (prev && prev.slice(1).every((v, i) => v === pt[i + 1])) prev[0] += dt;
+    else { if (prev) prev[0] += dt; S.p.push(pt); }
+    if (S.p.length >= 120 || t - S.tStart > 30000) uStrokeEnd();
+  }
+  function uStrokeEnd() {
+    const S = USG.stroke; USG.stroke = null;
+    if (!S || !S.p.length) return;
+    while (S.p.length && S.p[S.p.length - 1][0] === 0) S.p.pop();
+    if (!S.p.length) return;
+    const ms = S.p.reduce((a, q) => a + q[0], 0);
+    if (ms < 100) return;
+    uEmit('trace', { feature: 'pointer', started_at_utc: S.t0, duration_ms: ms, context: S.ctx, data: { p: S.p.map(q => { const r = q.slice(); while (r.length > 4 && r[r.length - 1] == null) r.pop(); return r; }) } });
+  }
+
+  // ---------- views: an object under the mouse at least 800 ms; an open or pinned detail and how long it stayed ----------
+  function uHoverNow() {
+    const h = st.hover;
+    if (!h || h.k === 'stripBg' || h.k === 'paxis' || h.k === 'taxis') return null;
+    const reg = uRegion(USG.ptr.el, USG.ptr.cx, USG.ptr.cy);
+    const where = reg === 'lower_window' ? 'lower_window' : reg === 'panel' ? 'panel' : 'chart';
+    const feature = where + '.' + h.k, object = uObj(h);
+    return { key: feature + '|' + (object || ''), feature, object };
+  }
+  function uOpensNow() {
+    const m = new Map(), add = (feature, object) => m.set(feature + '|' + (object || ''), { feature, object });
+    if (st.pin) add('open.pin.' + st.pin.k, uObj(st.pin));
+    if (typeof TP !== 'undefined' && TP.pin) add('open.tp_window', uid(TP.pin));
+    if (st.area) add('open.area', uid(st.area.b0 != null ? (isFinite(st.area.k0) ? 'price_time' : 'time') : 'price'));
+    if (st.col != null) add('open.column', uid('j' + st.col));
+    if (st.detPin) add('open.lower_window_pin');
+    if (st.menu) add('open.menu.layers');
+    if (!dom('cfgp').hidden) add('open.menu.settings');
+    if (!dom('dayp').hidden) add('open.menu.history');
+    if (typeof ANT !== 'undefined' && ANT.on) add('open.layer.ant');
+    return m;
+  }
+  function uEndView(kind, v, reason, t) {
+    const ms = Math.round(t - v.t0);
+    if (ms >= HOVER_MS) uEmit(kind, { feature: v.feature, object: v.object, duration_ms: ms, end_reason: reason, started_at_utc: v.wall, context: v.ctx });
+  }
+  function uViews(t) {
+    const inact = uActive();
+    const out = inact || (!USG.ptr.in ? 'pointer_left_page' : null);
+    // hover: needs the pointer inside the page; a flicker under 200 ms between the same object keeps one episode
+    const h = out ? null : uHoverNow();
+    const cur = USG.hov;
+    if (cur && (!h || h.key !== cur.key)) {
+      if (!h && !out && !USG.hovGrace) USG.hovGrace = t;
+      if (h || out || t - USG.hovGrace > 200) { uEndView('hover_view', cur, out || (h ? 'replaced' : 'pointer_left_object'), USG.hovGrace && !h && !out ? USG.hovGrace : t); USG.hov = null; USG.hovGrace = 0; }
+    } else USG.hovGrace = 0;
+    if (h && !USG.hov) USG.hov = Object.assign({ t0: t, wall: new Date().toISOString(), ctx: uCtx() }, h);
+    // open details: the page visible, focused, not idle and the pointer inside it (review 23.11: with the pointer gone to
+    // another screen the detail's time is not counted; it resumes as a new episode when the pointer returns)
+    const now = out ? new Map() : uOpensNow();
+    for (const [k, v] of USG.opens) if (!now.has(k)) { uEndView('open_view', v, out || 'closed', t); USG.opens.delete(k); }
+    for (const [k, v] of now) if (!USG.opens.has(k)) USG.opens.set(k, Object.assign({ t0: t, wall: new Date().toISOString(), ctx: uCtx() }, v));
+  }
+  function uEndAll(reason) {
+    const t = performance.now();
+    if (USG.hov) { uEndView('hover_view', USG.hov, reason, t); USG.hov = null; }
+    for (const v of USG.opens.values()) uEndView('open_view', v, reason, t);
+    USG.opens.clear();
+    uStrokeEnd();
+    if (reason !== 'idle') uAwayEnd(reason, t);   // looking at another screen is not idleness of this one
+  }
+  // the pointer outside the page while the page stays visible and focused: a look at another screen (TradingView on
+  // the second monitor); at least 800 ms, at most 5 minutes (then he is not at the screens at all)
+  const AWAY_MAX = 300000;
+  function uAway(t) {
+    const here = uVisible() && document.hasFocus();
+    if (USG.away) {
+      if (USG.ptr.in) uAwayEnd('returned', t);
+      else if (!here) uAwayEnd(uActive() || 'blur', t);
+      else if (t - USG.away.t0 > AWAY_MAX) uAwayEnd('idle', USG.away.t0 + AWAY_MAX);
+    } else if (USG.visit && here && !USG.ptr.in && USG.ptr.x >= 0 && !USG.awayDone) {
+      USG.away = { t0: t, wall: new Date().toISOString(), ctx: uCtx() };
+    }
+    if (USG.ptr.in) USG.awayDone = false;
+  }
+  function uAwayEnd(reason, t) {
+    const a = USG.away; if (!a) return;
+    USG.away = null;
+    if (reason === 'idle') USG.awayDone = true;   // one record until the pointer comes back
+    const ms = Math.round(t - a.t0);
+    if (ms >= HOVER_MS) uEmit('away', { feature: 'pointer.away', duration_ms: ms, end_reason: reason, started_at_utc: a.wall, context: a.ctx });
+  }
+
+  // ---------- availability: which functions were on screen and usable, once per visit and context ----------
+  function uAvailability() {
+    if (!USG.visit) return;
+    const c = uCtx(), ck = [c.instrument, c.session, c.mode].join('|');
+    const seen = (f) => { const k = f + '|' + ck; if (USG.avail.has(k)) return; USG.avail.add(k); uEmit('available', { feature: f, context: c }); };
+    const vis = el => el && !el.hidden && el.offsetParent !== null && !el.disabled;
+    for (const el of root.querySelectorAll('#inst button, #sess button, #mode button, #ev button, #step21 button, #nav button')) if (vis(el)) { const ctl = uControl(el); if (ctl) seen(ctl[0]); }
+    for (const id of ['areab', 'antb', 'dayb', 'panel21toggle', 'lay', 'cfgb', 'cmp22', 'back', 'refresh21', 'deth']) { const el = dom(id); if (vis(el)) seen('top.' + id); }
+    if (st.menu) for (const el of root.querySelectorAll('#menu input[data-l]')) if (vis(el)) seen('layers.' + el.dataset.l);
+    // what the chart offers under the mouse right now (the interface's own hit kinds)
+    if (V) {
+      seen('chart.view');   // the chart's own gestures: a drag, the wheel, a double click, Alt+R
+      // a window is pinned and an area selected by a click on the chart itself (no button): their availability is
+      // what makes them pressable (review 23.11: «доступность не подтверждена» beside their use)
+      if ((V.tpCaps || []).length) { seen('chart.tpwin'); seen('tp.window_pin'); }
+      if ((V.zoneHit || []).length) seen('chart.zone');
+      if ((V.projBars || []).length) seen('chart.pcell');
+      if ((V.projBars || []).length || V.stripOn) seen('area.select');
+      if (V.ctx && V.ctx.s && V.ctx.s.drH != null) seen('chart.lvl');
+    }
+    for (const el of root.querySelectorAll('#panel [data-l21]')) { if (!vis(el) || typeof P24 === 'undefined') continue; const L = P24.links[+el.dataset.l21]; if (L) seen('panel.' + L.k); }
+  }
+
+  // ---------- the visit: begins when the page is first visible and focused; a reload is a new visit ----------
+  function uBegin() {
+    if (USG.visit || !USG.on || !uVisible() || !document.hasFocus()) return;
+    // the opening is named in the session the screen shows: wait for its data (at most 10 s), not the default context
+    // before loading (review 23.11: «before» and RDR at every opening)
+    if (!(V && V.ctx && V.ctx.s) && performance.now() < 10000) return;
+    USG.visit = uuid(); USG.seq = 0;
+    const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+    uEmit('visit', { feature: 'page.open', via: uid(nav.type || 'navigate'), data: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, queued: USG.q.length } });
+    uAvailability();
+  }
+  function uStart() {
+    if (USG.started) return;
+    USG.started = true;
+    try { const q = JSON.parse(localStorage.getItem(UQ) || '[]'); if (Array.isArray(q)) USG.q = q.slice(-QMAX); } catch (e) { /* optional */ }
+    const cap = { capture: true, passive: true };
+    document.addEventListener('pointermove', e => {
+      const inside = e.clientX >= 0 && e.clientY >= 0 && e.clientX < innerWidth && e.clientY < innerHeight;
+      USG.ptr.in = inside; USG.ptr.x = e.clientX; USG.ptr.y = e.clientY; USG.ptr.el = e.target;
+      if (e.target === cv) { const r = cv.getBoundingClientRect(); USG.ptr.cx = e.clientX - r.left; USG.ptr.cy = e.clientY - r.top; }
+      if (inside) uInput(e);
+    }, cap);
+    document.addEventListener('pointerout', e => { if (!e.relatedTarget) { USG.ptr.in = false; } }, cap);
+    document.documentElement.addEventListener('pointerleave', () => { USG.ptr.in = false; }, { passive: true });
+    document.addEventListener('pointerdown', e => {
+      uInput(e);
+      if (e.button !== 0) return;
+      // the state before the press (this capture listener runs before the page's own handlers)
+      USG.base = uSnap(); USG.baseHover = st.hover;
+      USG.gest = { t: e.target, x: e.clientX, y: e.clientY, view: uView() };
+      // after the chart's own mousedown st.drag tells the zone of the gesture
+      setTimeout(() => { if (USG.gest && st.drag) USG.gest.zone = st.drag.zone; }, 0);
+    }, true);
+    window.addEventListener('pointerup', e => {
+      const g = USG.gest; USG.gest = null;
+      if (!g || e.button !== 0) return;
+      const moved = Math.abs(e.clientX - g.x) + Math.abs(e.clientY - g.y) > 3;
+      if (g.t === cv) {
+        const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, region = uRegion(cv, g.x - r.left, g.y - r.top);
+        if (g.zone && /^al/.test(g.zone)) { setTimeout(() => uEmit('action', { feature: 'alert.' + g.zone.slice(2).toLowerCase(), via: 'mouse', data: uPoint(x, y) }), 60); return; }
+        if (moved && ['plot', 'paxis', 'taxis'].includes(g.zone)) { setTimeout(() => uGesture(null, 'drag', g.view, 'chart.view'), 60); return; }
+        uAfter('mouse', null, region, x, y);
+        return;
+      }
+      if (!moved) uAfter('mouse', g.t, uRegion(g.t, -1, -1), -1, -1);
+    }, true);
+    document.addEventListener('keydown', e => {
+      uInput(e);
+      if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+      if (e.key === 'Escape' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') { USG.base = uSnap(); USG.baseHover = null; uAfter('key', null, 'keyboard', -1, -1); return; }
+      if (e.altKey && /^[rRкК]$/.test(e.key)) { const g = uView(); setTimeout(() => uGesture('view.reset', 'key', g, 'chart.view'), 60); }
+    }, true);
+    document.addEventListener('change', e => { uInput(e); if (e.target && e.target.closest && e.target.closest('#cfgp, #menu, #dayp, #apibar') && e.target.id !== 'usageOn') { USG.base = USG.base || uSnap(); uAfter('mouse', e.target, 'menu', -1, -1, 40); } }, true);
+    document.addEventListener('wheel', e => {
+      if (e.target !== cv) return;
+      uInput(e);
+      if (!USG.wheel) USG.wheel = { view: uView() };
+      clearTimeout(USG.wheel.t);
+      USG.wheel.t = setTimeout(() => { const w = USG.wheel; USG.wheel = null; uGesture(null, 'wheel', w.view, 'chart.view'); }, 300);
+    }, { capture: true, passive: true });   // before the chart's own handler: the view before the first notch
+    // the view before the chart's own double-click reset (fitSession): a document capture listener runs first (PR #30 review)
+    document.addEventListener('dblclick', e => { if (e.target !== cv) return; const g = uView(); setTimeout(() => uGesture('view.reset', 'mouse', g, 'chart.view'), 60); }, { capture: true, passive: true });
+    nav.addEventListener('click', () => { /* the nav buttons change the view: recorded as a gesture of the control */ const g = uView(); setTimeout(() => uGesture(null, 'button', g, 'chart.nav'), 60); }, true);
+    document.addEventListener('visibilitychange', () => { if (!uVisible()) { uEndAll('hidden'); uFlush(true); } else uBegin(); });
+    window.addEventListener('blur', () => { uEndAll('blur'); });
+    window.addEventListener('focus', () => uBegin());
+    window.addEventListener('pagehide', () => { uEndAll('pagehide'); uFlush(true); });
+    setInterval(() => {
+      const t = performance.now();
+      if (!USG.on) return;
+      if (!USG.visit) { uBegin(); return; }
+      if (!USG.idle && t - USG.lastInput > IDLE_MS) { uEndAll('idle'); USG.idle = true; }
+      // a view, an open detail and a stroke belong to one context: a switch of the instrument, session, mode or day
+      // ends them, and they begin again under the new one (review 23.11: a window pinned on NQ was counted 35 s on NQ
+      // across switches to ES and YM)
+      const vk = [A.inst, st.session, uMode(), A.src === 'hist' ? A.date : ''].join('|');
+      if (USG.viewKey && vk !== USG.viewKey) uEndAll('context');
+      USG.viewKey = vk;
+      uViews(t);
+      uAway(t);
+      uTrace(t);
+      const ck = [A.inst, st.session, uMode(), st.mode].join('|');
+      // and again every 5 s: the chart's objects (windows, zones, cells) appear only after the family has loaded, after
+      // the switch itself (the check repeats nothing already noted for this context)
+      if (ck !== USG.ctxKey || t - (USG.availT || 0) > 5000) { USG.ctxKey = ck; USG.availT = t; uAvailability(); }
+    }, TICK);
+    // the server unreachable: retry every 15 s, after 20 failures every 2 minutes; the queue waits in this browser
+    let skip = 0;
+    setInterval(() => { if (USG.on) { uSave(false); if (USG.q.length && (USG.fail < 20 || ++skip % 8 === 0)) uFlush(false); } }, 15000);
+    setTimeout(() => { if (USG.q.length) uFlush(false); }, 4000);
+    uBegin();
+  }
+  // the switch outside the chart (⚙ Настройки): stops the journal in this browser; the report opens beside the screen
+  function usageSettings() {
+    return '<details class="cgd" data-g="usage"><summary class="cg">Запись использования</summary>' +
+      '<label class="cr"><span>Записывать, как я пользуюсь экраном</span><input type="checkbox" id="usageOn"' + (USG.on ? ' checked' : '') + '></label>' +
+      '<div class="p21-note">Только действия на этом экране, без цен. Журнал: lab/.runtime/usage-23-5.sqlite3' + (USG.q.length ? ' · в очереди ' + USG.q.length : '') + '</div>' +
+      '<a href="/23-5/usage/" target="_blank" rel="noopener">Отчёт использования ↗</a></details>';
+  }
+  function usageToggle(on) {
+    if (!on && USG.on) { uEndAll('closed'); uEmit('tracker', { feature: 'tracker.off', via: 'mouse' }); uFlush(false); }
+    USG.on = on;
+    try { localStorage.setItem(UOFF, on ? '0' : '1'); } catch (e) { /* optional */ }
+    if (on) { USG.visit = null; uBegin(); uEmit('tracker', { feature: 'tracker.on', via: 'mouse' }); }
+  }
+  window.__usage235 = { state: () => USG, flush: () => uFlush(false), snap: () => uSnap() };   // for tests/usage235_page checks
+  setTimeout(uStart, 0);
+
+  // ---------- «Профиль дня» — табличка под «Слепком семьи» (operator 25.11.2026) ----------
+  // Operator 25.11: «чтобы профиль дня … ниже слепка семьи, который идёт в самом снизу, там всегда пустое место …
+  // табличкой, боксом. И когда я … нажимаю на профиль, чтобы сразу я на экране видел ключевые зоны, по которым он
+  // определяется (extension, боксы, либо он перебивает что-то) … чтобы были записаны шрифтом, что означает каждая линия,
+  // из чего она формируется … а когда я снова нажимаю, то оно пропадает». The box stands at the bottom of the inspector
+  // (bottom right) while the inspector rests on the family's snapshot; it moved there from the bottom of «Сводка». A click
+  // on a row lights up on the chart the lines and boxes that define that profile (docs/STRATEGY.md §2, the same rules as
+  // lab/day_profile.py), each named in words: what the line is and what it is made of; a second click hides it. Colours
+  // by the operator's principle: valid by time and price — green; already worked out (a target reached) — grey; a broken
+  // condition — red. Words only, no new numbers (AGENTS.md rule 7): the prices stay on the price scale. Live only.
+  const PROF = { data: null, t: 0, busy: false, sel: null, el: null };
+  const PROF_Y = '#F2D25C';
+  // operator 26.11: «пускай он как-то по-другому опишет правила, более понятно» — every profile in plain words: what it
+  // is made of, and what to expect. «1 SD» is named as what it is: one width of the RDR body beyond its edge.
+  const SD1 = 'ещё на одну ширину тела RDR за его край (1 SD)';
+  const PLAIN = {
+    contraction: ['вся ночная коробка ADR поместилась внутри вчерашней RDR', 'цену прижмёт к одному краю вчерашней RDR, потом резкий ход к другому краю'],
+    upside: ['ни одна сессия не закрылась ниже low предыдущей: ODR — ниже low ADR, RDR — ниже low ODR', 'лонги; цель — high предыдущей сессии, потом ' + SD1],
+    upside_strong: ['Upside, и цена даже не коснулась середины предыдущей сессии; все три коробки зелёные', 'лонги — самая надёжная форма Upside'],
+    upside_exp: ['Upside, и каждая коробка шире предыдущей по телу: ADR < ODR < RDR', 'лонги; цель минимум ' + SD1 + ' вверх'],
+    downside: ['ни одна сессия не закрылась выше high предыдущей: ODR — выше high ADR, RDR — выше high ODR', 'шорты; цель — low предыдущей сессии, потом ' + SD1],
+    downside_strong: ['Downside, и цена даже не коснулась середины предыдущей сессии; все три коробки красные', 'шорты — самая надёжная форма Downside'],
+    downside_exp: ['Downside, и каждая коробка шире предыдущей по телу: ADR < ODR < RDR', 'шорты; цель минимум ' + SD1 + ' вниз'],
+    rexp_table: ['тело ODR шире тела ADR — коробки начали расширяться', 'если тело RDR тоже станет шире ODR — это Range expansion'],
+    rexp: ['каждая коробка шире предыдущей по телу: ADR < ODR < RDR', 'после подтверждения цель — ' + SD1 + ' в его сторону'],
+    trumpet: ['цена сняла обе стороны предыдущей коробки — и high, и low (ODR снял ADR, или RDR снял ODR); или RDR пробил high ODR при живой Downside (low — при Upside)',
+      'рынок ходит в обе стороны, пробои ненадёжны; когда цена дошла до 1 SD (ширина тела RDR за его край) — на сегодня всё, дальше не торговать'],
+    none: ['тело ODR уже тела ADR, и нет ни Upside, ни Downside', 'модели нет — торговать только по цвету коробки RDR и подтверждению']
+  };   // ahead / forming (operator 26.11)
+  function profileLoad() {
+    if (A.src !== 'live' || PROF.busy || Date.now() - PROF.t < 30000) return;
+    PROF.busy = true;
+    fetch('/api/profile').then(r => r.json()).then(d => { PROF.data = d; PROF.t = Date.now(); PROF.html = null; redraw(); })
+      .catch(() => { /* no box until the server answers */ }).finally(() => { PROF.busy = false; });
+  }
+  const profMin = at => { const [h, m] = String(at || '').split(':').map(Number); if (!isFinite(h)) return null; const x = h * 60 + m; return x >= 1080 ? x - 1440 : x; };
+  function profBox(ctx) {
+    profileLoad();
+    let el = PROF.el;
+    if (!el) {
+      el = PROF.el = document.createElement('div'); el.id = 'profbox'; root.appendChild(el);
+      el.addEventListener('click', e => {
+        const r = e.target.closest('[data-pk]');
+        if (!r) return;
+        const inst = r.dataset.pi, key = r.dataset.pk;
+        if (PROF.sel && PROF.sel.inst === inst && PROF.sel.key === key) PROF.sel = null;
+        else PROF.sel = { inst, key };
+        PROF.html = null; redraw();
+      });
+    }
+    const d = PROF.data;
+    let list = d && d.profiles ? d.profiles : null;
+    const busy = (st.hover && st.hover.k !== 'stripBg') || st.pin || continuationMode();
+    const show = A.src === 'live' && ctx.live && !!list && (!busy || !!PROF.sel && !st.hover);
+    el.hidden = !show;
+    if (!show) return;
+    // operator 25.11: only the instrument open on the chart («если ES — только ES»)
+    // operator 26.11: the colour of the words — ahead (forming, «на столе») yellow, active now green, passed (broken) red
+    const rank = { active: 0, forming: 1, broken: 2 };
+    // «Range expansion на столе» waits for the RDR: it is a profile ahead, so yellow like a forming one
+    const stOf = p => p.key === 'rexp_table' && p.status === 'active' ? 'forming' : p.status || 'active';
+    list = list.map(p => Object.assign({}, p, { status: stOf(p) }));
+    const rows = list.filter(p => p.instrument === A.inst).sort((a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3)).map(p => {
+      const on = PROF.sel && PROF.sel.inst === p.instrument && PROF.sel.key === p.key;
+      return '<div class="pr st-' + esc(p.status || 'active') + (on ? ' on' : '') + (p.instrument === A.inst ? ' here' : '') + '" data-pi="' + esc(p.instrument) + '" data-pk="' + esc(p.key) + '" title="' + esc(p.expect + '\n' + p.tape + '\n\nНажмите — на графике загорятся линии, которые определяют этот профиль; ещё раз — скрыть.') + '">' +
+        '<div class="l1"><b>' + esc(p.name.split(' · ')[0]) + '</b>' + (p.status === 'forming' ? '<i>ожидается</i>' : p.status === 'broken' ? '<i>сломан</i>' : '') + '<span class="tm">' + esc(p.at) + '</span></div>' + (PLAIN[p.key] ? '<div class="g"><u>что это:</u> ' + esc(PLAIN[p.key][0]) + '</div><div class="g"><u>чего ждать:</u> ' + esc(PLAIN[p.key][1]) + '</div>' : '<div class="g">' + esc(p.goal) + '</div>') + '</div>';
+    });
+    const html = '<div class="hd">Профиль дня · ' + esc(A.inst) + '<span>' + (PROF.sel ? 'нажмите ещё раз — скрыть' : 'нажмите — показать на графике') + '</span></div>' +
+      (rows.length ? rows.join('') : '<div class="pr none"><div class="g">пока не сформировался</div></div>');
+    if (PROF.html !== html) { el.innerHTML = html; PROF.html = html; }
+  }
+  // the defining lines of the chosen profile, from today's boxes on the chart (sess) and yesterday's RDR (PREV)
+  function profKeys(ctx, key) {
+    const S = k => sess(ctx.D, k, ctx.obs, ctx.live), Ad = S('ADR'), Od = S('ODR'), Rd = S('RDR');
+    const closed = ctx.D.bars.filter(b => b.t + 5 <= (ctx.live ? NOW : ctx.obs));
+    const hiSince = t => Math.max(-Infinity, ...closed.filter(b => b.t >= t).map(b => b.h));
+    const loSince = t => Math.min(Infinity, ...closed.filter(b => b.t >= t).map(b => b.l));
+    const L = [], B = [];
+    const ok = Ad.drH != null && Ad.complete;
+    if (!ok) return { L, B };
+    const odr = Od.drH != null && Od.complete, rdr = Rd.drH != null && Rd.complete;
+    const line = (p, name, why, state, from) => { if (p != null && isFinite(p)) L.push({ p, name, why, state: state || 'ok', from }); };
+    const box = (s, name, why) => { if (s && s.drH != null) B.push({ s, name, why }); };
+    const target = (p, name, why, s, from) => line(p, name, why, (s === 1 ? hiSince(from) >= p : loSince(from) <= p) ? 'done' : 'ok', from);
+    const up = /^upside/.test(key), dn = /^downside/.test(key), s = up ? 1 : dn ? -1 : 0;
+    if (key === 'contraction' && PREV) {
+      box(PREV, 'вчерашняя RDR', 'рамка: ADR целиком внутри неё');
+      box(Ad, 'ADR', 'сжата внутри вчерашней RDR');
+      line(PREV.drH, 'вчерашняя RDR · DR high', 'рамка contraction; цель — эта сторона, если снят low', hiSince(Ad.formed) >= PREV.drH ? 'done' : 'ok', PREV.start);
+      line(PREV.drL, 'вчерашняя RDR · DR low', 'рамка contraction; цель — эта сторона, если снят high', loSince(Ad.formed) <= PREV.drL ? 'done' : 'ok', PREV.start);
+      line(Ad.drH, 'ADR · DR high', 'ниже DR high вчерашней RDR — ADR внутри', 'ok', Ad.start);
+      line(Ad.drL, 'ADR · DR low', 'выше DR low вчерашней RDR — ADR внутри', 'ok', Ad.start);
+    }
+    if (s) {
+      const lowName = s === 1 ? 'DR low' : 'DR high', hiName = s === 1 ? 'DR high' : 'DR low', A1 = s === 1 ? Ad.drL : Ad.drH;
+      line(A1, 'ADR · ' + lowName, 'с 03:00 ни одно закрытие M5 ' + (s === 1 ? 'ниже' : 'выше') + ' — условие ' + (s === 1 ? 'Upside' : 'Downside'), 'ok', Ad.start);
+      if (odr) {
+        const O1 = s === 1 ? Od.drL : Od.drH;
+        line(O1, 'ODR · ' + lowName, 'с 09:30 RDR не закрывает M5 ' + (s === 1 ? 'ниже' : 'выше') + ' — условие держится', 'ok', Od.start);
+        if (rdr) target(s === 1 ? Od.drH : Od.drL, 'ODR · ' + hiName, 'цель: ' + (s === 1 ? 'high' : 'low') + ' предыдущей сессии', s, Rd.start);
+        else target(s === 1 ? Ad.drH : Ad.drL, 'ADR · ' + hiName, 'цель ODR: ' + (s === 1 ? 'high' : 'low') + ' предыдущей сессии', s, Od.start);
+      }
+      if (rdr) { const w = Rd.idrH - Rd.idrL, p = s === 1 ? Rd.idrH + w : Rd.idrL - w; target(p, (s === 1 ? '+1' : '−1') + ' SD RDR', /_exp$/.test(key) ? 'минимальная цель expansion' : 'цель после ' + (s === 1 ? 'high' : 'low') + ' предыдущей', s, Rd.formed); }
+      if (/_strong$/.test(key)) {
+        line(Ad.mid, 'ADR · середина IDR', 'ODR её даже не коснулся — сильная форма', 'ok', Ad.start);
+        if (odr) line(Od.mid, 'ODR · середина IDR', 'RDR до 10:30 её даже не коснулся — сильная форма', 'ok', Od.start);
+        for (const [x, n] of [[Ad, 'ADR'], [Od, 'ODR'], [Rd, 'RDR']]) box(x, n, s === 1 ? 'зелёная коробка' : 'красная коробка');
+      }
+      if (/_exp$/.test(key)) {
+        box(Ad, 'ADR', 'IDR уже ODR'); box(Od, 'ODR', 'IDR шире ADR'); box(Rd, 'RDR', 'IDR шире ODR');
+      }
+    }
+    if (key === 'rexp_table' || key === 'rexp' || key === 'none') {
+      const ex = key !== 'none';
+      line(Ad.idrH, 'ADR · IDR high', ex ? 'тело ADR — самое узкое' : 'тело ADR шире ODR', 'ok', Ad.start);
+      line(Ad.idrL, 'ADR · IDR low', 'ширина IDR ADR — от этой линии до IDR high', 'ok', Ad.start);
+      box(Ad, 'ADR', ex ? 'IDR уже ODR' : 'IDR шире ODR');
+      if (odr || key === 'rexp_table') {
+        line(Od.idrH, 'ODR · IDR high', ex ? 'тело ODR шире ADR — range expansion на столе' : 'тело ODR уже ADR — модели нет', 'ok', Od.start);
+        line(Od.idrL, 'ODR · IDR low', 'ширина IDR ODR — от этой линии до IDR high', 'ok', Od.start);
+        box(Od, 'ODR', ex ? 'IDR шире ADR' : 'IDR уже ADR');
+      }
+      if (Rd.drH != null && ex) {
+        const wide = Rd.idrH - Rd.idrL > Od.idrH - Od.idrL;
+        line(Rd.idrH, 'RDR · IDR high', wide ? 'тело RDR шире ODR — range expansion' : 'ждём: станет ли тело RDR шире ODR', wide ? 'ok' : 'wait', Rd.start);
+        line(Rd.idrL, 'RDR · IDR low', 'ширина IDR RDR — от этой линии до IDR high', wide ? 'ok' : 'wait', Rd.start);
+        box(Rd, 'RDR', wide ? 'IDR шире ODR' : 'IDR пока не шире ODR');
+        if (key === 'rexp' && rdr) { const w = Rd.idrH - Rd.idrL; for (const d of [1, -1]) target(d === 1 ? Rd.idrH + w : Rd.idrL - w, (d === 1 ? '+1' : '−1') + ' SD RDR', 'цель Range expansion: в сторону подтверждения', d, Rd.formed); }
+      }
+    }
+    if (key === 'trumpet') {
+      // the author's routes: ODR took both ADR sides; RDR took both ODR sides; RDR traded beyond the ODR side against the
+      // model alive at 09:30 (downside: above the ODR high; upside: below the ODR low)
+      const inO = closed.filter(b => b.t >= Od.start && b.t < Rd.start), inR = closed.filter(b => b.t >= Rd.start);
+      const oBoth = Od.idrH - Od.idrL > Ad.idrH - Ad.idrL && inO.some(b => b.h > Ad.drH) && inO.some(b => b.l < Ad.drL);
+      const rHi = inR.some(b => b.h > Od.drH), rLo = inR.some(b => b.l < Od.drL);
+      if (oBoth) {
+        line(Ad.drH, 'ADR · DR high', 'снят ODR — одна сторона сыграна', 'ok', Ad.start);
+        line(Ad.drL, 'ADR · DR low', 'снят ODR — и вторая сторона: trumpet', 'ok', Ad.start);
+        box(Ad, 'ADR', 'IDR уже ODR'); box(Od, 'ODR', 'IDR шире ADR');
+      } else if (rHi && rLo) {
+        line(Od.drH, 'ODR · DR high', 'снят RDR — одна сторона сыграна', 'ok', Od.start);
+        line(Od.drL, 'ODR · DR low', 'снят RDR — и вторая сторона: trumpet', 'ok', Od.start);
+      } else {
+        const hi = rHi, p = hi ? Od.drH : Od.drL;
+        line(p, 'ODR · DR ' + (hi ? 'high' : 'low'), 'RDR вышел ' + (hi ? 'выше' : 'ниже') + ' при живой ' + (hi ? 'Downside' : 'Upside') + ' — trumpet по автору', 'ok', Od.start);
+      }
+      if (rdr) { const w = Rd.idrH - Rd.idrL; for (const d of [1, -1]) target(d === 1 ? Rd.idrH + w : Rd.idrL - w, (d === 1 ? '+1' : '−1') + ' SD RDR', 'цель 1 SD (ширина тела RDR за его край); дошли — на сегодня всё', d, Rd.formed); }
+    }
+    return { L, B };
+  }
+  function profChart(c, ctx) {
+    const sel = PROF.sel;
+    if (!sel || sel.inst !== A.inst || A.src !== 'live' || !ctx.live) return;
+    const p0 = PROF.data && PROF.data.profiles ? PROF.data.profiles.find(q => q.instrument === sel.inst && q.key === sel.key) : null;
+    const p = p0 && p0.key === 'rexp_table' && p0.status === 'active' ? Object.assign({}, p0, { status: 'forming' }) : p0;
+    const { L, B } = profKeys(ctx, sel.key);
+    const base = p && p.status === 'broken' ? cfg.missC : p && p.status === 'forming' ? PROF_Y : cfg.okC;
+    const colOf = s => s === 'done' ? '#8A93A3' : s === 'broken' ? cfg.missC : s === 'wait' ? '#C9CFD8' : base;
+    c.save();
+    // the boxes that define it: an outline over the box hour, its name and why above
+    for (const b of B) {
+      const x0 = V.X(b.s.start), x1 = V.X(b.s.formed), y0 = V.Y(b.s.drH), y1 = V.Y(b.s.drL);
+      if (x1 < 0 || x0 > V.plot.w) continue;
+      c.fillStyle = rgba(base, 0.08); c.fillRect(x0, y0, x1 - x0, y1 - y0);
+      c.strokeStyle = rgba(base, 0.95); c.lineWidth = 2; c.setLineDash([]); c.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1);
+      c.font = '600 11px ' + FONT; c.textBaseline = 'top'; c.textAlign = 'left';
+      const t = b.name + ' · ' + b.why, w = c.measureText(t).width + 8, tx = Math.max(2, Math.min(x0, V.plot.w - w - 2)), ty = y1 + 3;
+      c.fillStyle = 'rgba(8,9,12,.85)'; c.fillRect(tx, ty, w, 15); c.fillStyle = base; c.fillText(t, tx + 4, ty + 2);
+    }
+    // the lines: across the chart from their own box, each named in words at the left of the screen
+    const tags = [];
+    for (const l of L) {
+      const y = Math.round(V.Y(l.p)) + 0.5;
+      if (y < 4 || y > V.plot.h - 4) continue;
+      const col = colOf(l.state), x0 = Math.max(0, l.from != null ? V.X(l.from) : 0);
+      c.strokeStyle = rgba(col, 0.35); c.lineWidth = 6; c.beginPath(); c.moveTo(x0, y); c.lineTo(V.plot.w, y); c.stroke();
+      c.strokeStyle = col; c.lineWidth = 1.6; c.setLineDash(l.state === 'wait' ? [6, 4] : []); c.beginPath(); c.moveTo(x0, y); c.lineTo(V.plot.w, y); c.stroke(); c.setLineDash([]);
+      tags.push({ y, col, t1: l.name, t2: l.why + (l.state === 'done' ? ' · уже достигнута' : ''), x0 });
+    }
+    tags.sort((a, b) => a.y - b.y);
+    const placed = [];
+    c.textBaseline = 'middle'; c.textAlign = 'left';
+    for (const q of tags) {
+      let ty = q.y - 10;
+      while (placed.some(z => Math.abs(z - ty) < 17)) ty += 17;
+      placed.push(ty);
+      c.font = '700 12px ' + FONT; const w1 = c.measureText(q.t1).width;
+      c.font = '12px ' + FONT; const w2 = c.measureText(' — ' + q.t2).width;
+      const tx = Math.max(8, Math.min(q.x0 + 8, V.plot.w * 0.55)), w = w1 + w2 + 12;
+      c.fillStyle = 'rgba(8,9,12,.88)'; c.fillRect(tx - 4, ty - 8, w, 16);
+      c.fillStyle = q.col; c.font = '700 12px ' + FONT; c.fillText(q.t1, tx + 2, ty);
+      c.fillStyle = '#D7DCE4'; c.font = '12px ' + FONT; c.fillText(' — ' + q.t2, tx + 2 + w1, ty);
+    }
+    // the clock the profile formed: a quiet vertical line with its name at the top
+    const m = p ? profMin(p.at) : null;
+    if (m != null) {
+      const x = Math.round(V.X(m)) + 0.5;
+      if (x > 0 && x < V.plot.w) {
+        c.strokeStyle = rgba(base, 0.7); c.lineWidth = 1; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(x, 18); c.lineTo(x, V.plot.h); c.stroke(); c.setLineDash([]);
+        const t = (p.name.split(' · ')[0]) + (p.status === 'broken' ? ' · сломан ' : p.status === 'forming' ? ' · ожидается, ' : ' · сформировался ') + p.at;
+        c.font = '600 12px ' + FONT; const w = c.measureText(t).width + 10, tx = Math.min(x + 4, V.plot.w - w - 4);
+        c.fillStyle = 'rgba(8,9,12,.9)'; c.fillRect(tx, 4, w, 17); c.fillStyle = base; c.textBaseline = 'middle'; c.fillText(t, tx + 5, 13);
+      }
+    }
+    c.restore();
+  }
   // ---------- the right panel: design 22's place and manner (percentages only, every line a link to the chart) ----------
   // What it holds (spec §10.3): the family and its slice; the chosen event and its unknown mass; the DR outcome of the
   // family (one 100 %); the selected area; the pinned level; the pinned history session. In «Путь семьи»: the family's
@@ -8795,6 +10397,7 @@
     out.push('<div class="p21-h"><span title="' + esc(ttl) + '">' + (F0.brk ? 'Семья слома' : 'Семья') + ' · ' + esc(F0.cond) + '</span><span>' + (sl >= F0.end ? 'блок закончен' : 'после ' + clk(sl)) + '</span></div>');
     if (s.failed) out.push(viewSwitch(s));
     if (F0.out) out.push(outcomeHtml(F0));
+    if (F._tp && antOn()) out.push(antPanel(F, ctx));                 // «Слой от Anthropic» (ant235.js): first, while it is on
     if (F._tp) out.push(tpPanel(F, ctx));
     const cellsFirst = st.mode === 'bounds' && F._mx && mxCellsOn();   // the layer «Клетки»: «какую клетку выбрать» stands first, under the DR
     if (cellsFirst) out.push(zonesHtml(F, ctx));
@@ -8820,6 +10423,7 @@
     if (sk !== P24.selKey) { P24.selKey = sk; const el = panel.querySelector('.p24-sel'); if (el) panel.scrollTop = Math.min(panel.scrollHeight - panel.clientHeight, el.offsetTop - 8); }
     panelMarks();
   }
+  // «Профиль дня» moved to its own box under the family's snapshot (prof235.js, operator 25.11)
   // the zone map of the chosen event (zone-map-3): the family scope (weekday by default, all weekdays only by an explicit
   // click), every zone in the order of time with its share of the family and today's status, then the residual. No
   // counts of sessions; a share is never a chance for today.
@@ -9271,7 +10875,7 @@
     const P = (x, y) => [Math.round(ox + x), Math.round(oy + y)];
     const rect = el => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width || r.height ? [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] : null; };
     const G = { url: location.hash, W: innerWidth, H: innerHeight, mode: st.mode, view: F ? F.view : null, dom: {}, chart: {}, panel: {}, det: {} };
-    for (const id of ['inst', 'sess', 'date', 'mode', 'ev', 'areab', 'apibar', 'dayb', 'step21', 'panel21toggle', 'lay', 'cfgb', 'cmp22', 'clock', 'panel', 'insp', 'det', 'deth', 'nav']) G.dom[id] = rect(dom(id));
+    for (const id of ['inst', 'sess', 'date', 'mode', 'ev', 'antb', 'areab', 'apibar', 'dayb', 'step21', 'panel21toggle', 'lay', 'cfgb', 'cmp22', 'clock', 'panel', 'insp', 'det', 'deth', 'nav']) G.dom[id] = rect(dom(id));
     const pl = [...panel.children];
     G.panel.blocks = pl.map(el => ({ cls: el.className, text: el.innerText.split('\n')[0].slice(0, 40), r: rect(el) }));
     G.panel.links = [...panel.querySelectorAll('[data-l21]')].map(el => ({ text: el.innerText.split('\n')[0].slice(0, 40), r: rect(el) }));
@@ -9366,9 +10970,61 @@
     const ba = clampB(Math.floor((V.T(x0) - F.f) / 15)), bb = clampB(Math.floor((V.T(x1) - F.f) / 15));
     return { k0: Math.min(ka, kb), k1: Math.max(ka, kb) + 1, b0: Math.min(ba, bb), b1: Math.max(ba, bb) + 1 };
   }
+  // the steady hover (operator 24.11.2026: «когда веду мышь от W1 к W2 по коричневым кластерам, блоки прыгают и
+  // мельтешат»). A place under the mouse (a zone, another window's place) or a window capsule on the band is «heavy»: it
+  // draws its whole time window or switches the price column and the places of X. Inside a place, an STD line within 3.5 px
+  // or a star within 5 px used to take the hover for a few pixels and the place's block vanished and came back; between two
+  // places, or across the 2 px gap between the capsules W1 and W2, the screen flipped to the default window and back. Now a
+  // heavy hover keeps the screen while the mouse is still on it; anything else under the mouse inside it (a line, a star,
+  // an overlapping place) takes over only after the mouse rests there HOLD.stay ms; off it, the next thing (another place,
+  // a capsule, nothing) takes over after HOLD.leave ms. What each hover shows is unchanged; only when it changes.
+  const HOLD = { stay: 300, leave: 150 };
+  const hoverKey = o => JSON.stringify(o && Object.assign({}, o, { q: undefined, l: undefined, v: undefined, P: undefined, same: undefined }));
+  const heavyHover = h => !!h && (h.k === 'tpwin' || h.k === 'tpzone' || (h.k === 'zone' && h.src !== 'strip'));
+  function stillOn(h, x, y) {
+    const inB = b => x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
+    if (h.k === 'zone') { const z = (V.zoneHit || []).find(q => q.ev === h.ev && q.i === h.i); return !!z && (inB(z.box) || inLoops(z.loops, x, y)); }
+    if (h.k === 'tpzone') { const z = (V.tpGhostHit || []).find(q => q.w === h.id && q.i === h.i); return !!z && (inB(z.box) || inLoops(z.loops, x, y)); }
+    if (h.k === 'tpwin') { const c = (V.tpCaps || []).find(q => q.id === h.id); return !!c && inB([c.box[0] - 4, c.box[1] - 6, c.box[2] + 8, c.box[3] + 12]); }
+    return false;
+  }
+  // the place the mouse is in, whatever lighter thing (an STD line, a star, a line of the clock) the hit gives there: hit's
+  // order of places; on the band, the window capsule
+  function placeAt(x, y) {
+    const inB = b => x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
+    if (y > V.plot.h - (V.stripOn ? V.bandOv || 0 : 0)) {           // on the band: the capsule of a window, its row a little wider
+      const c = (V.tpCaps || []).find(q => x >= q.box[0] && x <= q.box[0] + q.box[2] && y >= q.box[1] - 8 && y <= q.box[1] + q.box[3] + 8);
+      return c ? { k: 'tpwin', id: c.id, src: 'strip' } : null;
+    }
+    for (const z of V.zoneHit || []) if (inB(z.box)) return { k: 'zone', ev: z.ev, i: z.i };
+    for (const q of V.tpGhostHit || []) if (inB(q.box)) return { k: 'tpzone', ev: 'R', id: q.w, i: q.i };
+    for (const z of V.zoneHit || []) if (inLoops(z.loops, x, y)) return { k: 'zone', ev: z.ev, i: z.i };
+    for (const q of V.tpGhostHit || []) if (inLoops(q.loops, x, y)) return { k: 'tpzone', ev: 'R', id: q.w, i: q.i };
+    return null;
+  }
+  const steady = { rest: null, restAt: 0, next: null, nextAt: 0, timer: 0, cx: 0, cy: 0 };
+  function steadyHover(raw, x, y) {
+    clearTimeout(steady.timer);
+    const cur = st.hover, now = performance.now(), kr = hoverKey(raw), on = heavyHover(cur) && stillOn(cur, x, y);
+    // what shows without waiting: the heavy hover the mouse is still on, else the place under the mouse, else the hit
+    const base = on ? cur : (!heavyHover(raw) && placeAt(x, y)) || raw;
+    // the hit itself (a line, a star, an overlapping place) wins over that only when the mouse rests on it
+    if (steady.rest !== kr) { steady.rest = kr; steady.restAt = now; }
+    const rested = now - steady.restAt >= HOLD.stay, want = kr === hoverKey(base) || rested ? raw : base, kw = hoverKey(want);
+    let out = want, wait = kr !== hoverKey(base) && !rested ? HOLD.stay - (now - steady.restAt) : Infinity;
+    // off a heavy hover, the next thing takes over only after a short pause (a gap between places or capsules)
+    if (heavyHover(cur) && kw !== hoverKey(cur) && !on) {
+      if (steady.next !== kw) { steady.next = kw; steady.nextAt = now; }
+      if (now - steady.nextAt < HOLD.leave) { out = cur; wait = Math.min(wait, HOLD.leave - (now - steady.nextAt)); }
+    } else steady.next = null;
+    // the mouse may stop here: look again when the wait is over (a move of the mouse in between looks again itself)
+    if (isFinite(wait)) steady.timer = setTimeout(() => { if (st.mx >= 0 && !st.drag) cv.dispatchEvent(new MouseEvent('mousemove', { clientX: steady.cx, clientY: steady.cy })); }, wait + 5);
+    return out;
+  }
   cv.addEventListener('mousemove', e => {
     const [x, y] = local(e);
     st.mx = x; st.my = y;
+    steady.cx = e.clientX; steady.cy = e.clientY;
     const d = st.drag;
     if (d) {
       const dx = x - d.x, dy = y - d.y, F = V.ctx.F;
@@ -9396,7 +11052,7 @@
       redraw();
       return;
     }
-    const h = hit(x, y), key = o => JSON.stringify(o && Object.assign({}, o, { q: undefined, l: undefined, v: undefined, P: undefined, same: undefined }));
+    const h = steadyHover(hit(x, y), x, y), key = hoverKey;
     const was = key(st.hover);
     st.hover = h && !['paxis', 'taxis', 'stripBg'].includes(h.k) ? h : (h && h.k === 'stripBg' ? h : null);
     if (st.hover && st.hover.ev) st.ev = st.hover.ev;      // the event in focus: what the panel and the area speak of
@@ -9406,7 +11062,7 @@
     showTip(st.hover);
     if (key(st.hover) !== was) { animStrip(); redraw(true); } else redraw();
   });
-  cv.addEventListener('mouseleave', () => { st.mx = -1; st.my = -1; if (!st.drag) { st.hover = null; tip.hidden = true; animStrip(); } redraw(true); });
+  cv.addEventListener('mouseleave', () => { st.mx = -1; st.my = -1; clearTimeout(steady.timer); steady.rest = steady.next = null; if (!st.drag) { st.hover = null; tip.hidden = true; animStrip(); } redraw(true); });
   cv.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
     const [x, y] = local(e), F = V.ctx.F;
@@ -9431,6 +11087,7 @@
     click(x, y, d);
   });
   function click(x, y, d) {
+    if (ancOn() && ancClick(x, y)) return;                          // «От этой свечи»: the horizon (anc235.js)
     const h = hit(x, y), F = V.ctx.F;
     if (h && (h.k === 'pcell' || h.k === 'pbpcell') && F && st.mode === 'bounds') {        // a click on the price histogram selects its band
       const same = st.area && st.area.k0 === h.k0 && st.area.k1 === h.k1 && st.area.b0 == null && st.area.ev === h.ev;
@@ -9515,12 +11172,19 @@
     else if (t.closest('#mode button')) { st.mode = t.closest('button').dataset.m; st.hover = null; st.pin = null; if(continuationMode()&&!CS.target)st.tool=true; render(true); }
     else if (t.closest('#ev button')) { if (st.mode === 'bounds') { st.ev = t.closest('button').dataset.e; st.hover = null; if (st.pin && st.pin.k === 'pt') st.pin = null; render(true); } }
     else if (t.id === 'areab') { st.tool = !st.tool; render(true); }
+    else if (t.closest('#antb')) { ANT.on = !ANT.on; st.hover = null; tip.hidden = true; render(true); }
+    else if (t.closest('#ancb')) { ANC.on = !ANC.on; ANC.memo = null; st.hover = null; st.pin = null; tip.hidden = true; render(true); }
     else if (t.id === 'refresh21') loadDay(true);
     else if (t.id === 'back') backLive();
     else if (t.id === 'lay') { st.menu = !st.menu; dom('menu').hidden = !st.menu; t.classList.toggle('on', st.menu); dom('cfgp').hidden = true; dom('cfgb').classList.remove('on'); dom('dayp').hidden = true; }
     else if (t.id === 'cfgb') { const o = dom('cfgp').hidden; dom('cfgp').hidden = !o; t.classList.toggle('on', o); st.menu = false; dom('menu').hidden = true; dom('lay').classList.remove('on'); dom('dayp').hidden = true; }
-    else if (t.id === 'dayb') { const o = dom('dayp').hidden; if (o) dayPicker(); dom('dayp').hidden = !o; t.classList.toggle('on', o); st.menu = false; dom('menu').hidden = true; dom('cfgp').hidden = true; ensureDates(); }
-    else if (t.id === 'dlive') { dom('dayp').hidden = true; openLive(); }
+    else if (t.id === 'dayb' || t.closest('#modeb')) {
+      // operator 24.11.2026: the clock's pill (LIVE / Повтор / История) opens the same picker under itself
+      const at = t.id !== 'dayb', p = dom('dayp'), o = p.hidden || p.classList.contains('atclock') !== at;
+      if (o) dayPicker(); p.hidden = !o; p.classList.toggle('atclock', at);
+      dom('dayb').classList.toggle('on', o && !at); st.menu = false; dom('menu').hidden = true; dom('lay').classList.remove('on'); dom('cfgp').hidden = true; dom('cfgb').classList.remove('on'); ensureDates();
+    }
+    else if (t.id === 'dlive') { dom('dayp').hidden = true; dom('dayb').classList.remove('on'); if (A.src === 'live') backLive(); else openLive(); }
     else if (t.id === 'dprev' || t.id === 'dnext' || t.id === 'drand') {
       ensureDates().then(list => {
         if (!list.length) return;
@@ -9555,10 +11219,11 @@
     };
     let open = {};
     try { open = JSON.parse(localStorage.getItem('drlab.d235.cfgOpen') || '{}'); } catch (e) { /* optional */ }
-    dom('cfgp').innerHTML = '<div class="ch"><b>Настройки</b><button id="cfgReset">Сбросить</button></div>' + SCHEMA.map(([t, rows]) => '<details class="cgd"' + (open[t] ? ' open' : '') + ' data-g="' + t + '"><summary class="cg">' + t + '</summary>' + rows.map(row).join('') + '</details>').join('') + integrationSettings();
+    dom('cfgp').innerHTML = '<div class="ch"><b>Настройки</b><button id="cfgReset">Сбросить</button></div>' + SCHEMA.map(([t, rows]) => '<details class="cgd"' + (open[t] ? ' open' : '') + ' data-g="' + t + '"><summary class="cg">' + t + '</summary>' + rows.map(row).join('') + '</details>').join('') + integrationSettings() + usageSettings();
   }
   dom('cfgp').addEventListener('input', e => {
     if (e.target.dataset.trial) { setTrial(e.target.dataset.trial, e.target.checked); return; }
+    if (e.target.id === 'usageOn') { usageToggle(e.target.checked); return; }      // the usage journal (usage235.js)
     const k = e.target.dataset.c;
     if (!k) return;
     const d = DEF[k];
@@ -9588,8 +11253,9 @@
     clearTimeout(A.timer);
     if (!A.auto || A.src !== 'live') return;
     const m = etMinute(), wait = (Math.floor(m) + 1 + 3 / 60 - m) * 60000;
-    A.timer = setTimeout(() => loadDay(true), Math.max(5000, wait));
+    A.timer = setTimeout(() => loadDay(true), A.error ? Math.min(15000, Math.max(5000, wait)) : Math.max(5000, wait));
   }
+  window.addEventListener('online', () => { if (A.auto && A.src === 'live') loadDay(true); });
   function takeDay(x, first) {
     A.day = x;
     if (x.status !== 'ok') return;
@@ -9613,13 +11279,14 @@
     const first = !A.day;
     try {
       const q = '/api/d24/day?instrument=' + A.inst + (A.src === 'hist' ? '&date=' + A.date : '');
-      let x = await (await fetch(q)).json();
+      const request = url => fetch(url, { signal: AbortSignal.timeout(25000) }).then(r => r.json());
+      let x = await request(q);
       if (seq !== A.daySeq) return;
       if (A.src === 'live') {
         const stale = x.status !== 'ok' || Date.now() - Date.parse(x.fetched_at) > 180000;
         if (refresh || stale) {
           if (x.status === 'ok' && first) { takeDay(x, true); render(true); }      // the saved day at once, the refresh after
-          const y = await (await fetch(q + '&refresh=1')).json();
+          const y = await request(q + '&refresh=1');
           if (seq !== A.daySeq) return;
           if (y.status === 'error') A.error = /CDP|9222|TradingView/.test(y.message || '') ? 'TradingView не отвечает: свечи последнего обновления' : (y.message || '').slice(0, 80); else x = y;
         }
@@ -9686,12 +11353,12 @@
   function audioOn() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { /* no sound */ } }
   window.addEventListener('pointerdown', audioOn, { once: true });   // the browser allows sound after the first click
   function chime() {
-    if (!AC || !+cfg.alSound) return;
-    const v = cfg.alVol / 100, t0 = AC.currentTime + 0.02;
+    if (!AC || !+cfg.alSound || cfg.alVol <= 0) return;
+    const peak = 0.95 * cfg.alVol / 100, t0 = AC.currentTime + 0.02; // Leave headroom for overlapping notes.
     [[0, 880], [0.16, 1320], [0.5, 880], [0.66, 1320], [1, 880], [1.16, 1320]].forEach(([d, f]) => {
       const o = AC.createOscillator(), g = AC.createGain();
       o.type = 'sine'; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t0 + d); g.gain.linearRampToValueAtTime(0.3 * v, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.38);
+      g.gain.setValueAtTime(0.0001, t0 + d); g.gain.linearRampToValueAtTime(peak, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.38);
       o.connect(g); g.connect(AC.destination); o.start(t0 + d); o.stop(t0 + d + 0.42);
     });
   }
@@ -9736,7 +11403,9 @@
       // 05.11: the pullback places of the other windows on the chart, and the window peaks on the band
       others: P ? tpOthers(V.ctx).map(q => ({ w: q.w, N: q.G.N, places: q.G.zones.R.zones.filter((z, i) => !zoneHeld(q.G, 'R', i)).length })) : [],
       ghosts: (V && V.tpGhostHit || []).map(q => ({ w: q.w, i: q.i, box: q.box })), peaks: P ? TP_WINDOWS.filter(w => P.clock.windows[w]).map(w => ({ w, W: P.clock.windows[w], pk: tpWinPeak(F, w) })) : [] }; },
-    tpHit: (x, y) => tpHit(x, y) };
+    tpHit: (x, y) => tpHit(x, y),
+    // «Слой от Anthropic» (ant235.js): its state on screen, for tests/ant235_page.mjs
+    ant: () => antState(V && V.ctx && V.ctx.F) };
   initPanel24();
   // the address: #date=2025-12-17 (a history day) &inst=NQ &session=RDR &at=11:50 (replay) &ev=X &mode=path
   //              &area=3:6[:b0:b1] (price cells [3, 6) x time cells [b0, b1)) &hist=1 (details open)

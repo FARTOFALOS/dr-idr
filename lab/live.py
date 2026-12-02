@@ -16,6 +16,7 @@ import os
 import subprocess
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -29,7 +30,6 @@ SYMBOLS = {"NQ": "CME_MINI:NQ1!", "ES": "CME_MINI:ES1!", "YM": "CBOT_MINI:YM1!"}
 TICK = {"NQ": 0.25, "ES": 0.25, "YM": 1.0}
 SESSIONS = H.SESSIONS
 LEVELS = [round(x, 2) for x in np.arange(-1.5, 3.001, 0.25)]
-_lock = threading.Lock()
 _fetch_locks = {inst: threading.Lock() for inst in SYMBOLS}
 _minute_stop = threading.Event()
 _minute_thread = None
@@ -42,25 +42,27 @@ def start_minute_refresh():
     import dr_voice
     dr_voice.start()
     _minute_stop.clear()
+    def poll(inst):
+        try:
+            data = fetch(inst)
+            status = dict(ok=True, fetched_at=data['fetched_at'], switched=False,
+                          voice_source='M1' if data.get('minute_bars') else 'M5 snapshot')
+            try:
+                dr_voice.observe(inst, data)
+            except Exception as exc:
+                status['voice_error'] = str(exc)
+            return status
+        except Exception as exc:
+            return dict(ok=False, error=str(exc), checked_at=pd.Timestamp.now(tz='UTC').isoformat())
     def run():
-        while not _minute_stop.is_set():
-            status = {}
-            for inst in SYMBOLS:
-                if _minute_stop.is_set(): break
-                try:
-                    data = fetch(inst)
-                    status[inst] = dict(ok=True, fetched_at=data['fetched_at'], switched=False)
-                    try:
-                        dr_voice.observe(inst, data)
-                    except Exception as exc:
-                        status[inst]['voice_error'] = str(exc)
-                except Exception as exc:
-                    status[inst] = dict(ok=False, error=str(exc), checked_at=pd.Timestamp.now(tz='UTC').isoformat())
-            LIVE.mkdir(parents=True, exist_ok=True)
-            tmp = LIVE / f'refresh_status.{os.getpid()}.tmp'
-            tmp.write_text(json.dumps(status, ensure_ascii=False), encoding='utf-8')
-            tmp.replace(LIVE / 'refresh_status.json')
-            _minute_stop.wait(max(1, 63 - time.time() % 60))
+        with ThreadPoolExecutor(max_workers=len(SYMBOLS), thread_name_prefix='tv-passive') as pool:
+            while not _minute_stop.is_set():
+                status = dict(zip(SYMBOLS, pool.map(poll, SYMBOLS)))
+                LIVE.mkdir(parents=True, exist_ok=True)
+                tmp = LIVE / f'refresh_status.{os.getpid()}.tmp'
+                tmp.write_text(json.dumps(status, ensure_ascii=False), encoding='utf-8')
+                tmp.replace(LIVE / 'refresh_status.json')
+                _minute_stop.wait(max(1, 63 - time.time() % 60))
     _minute_thread = threading.Thread(target=run, name='passive-live-minute', daemon=True)
     _minute_thread.start()
 
@@ -70,9 +72,11 @@ def stop_minute_refresh():
 
 
 def _tv(inst, extra=()):
-    with _lock:
+    try:
         return subprocess.run(["node", str(ROOT / "tv_fetch.mjs"), SYMBOLS[inst], "1500", *extra], capture_output=True, text=True,
-                              timeout=90, encoding="utf-8")
+                              timeout=12, encoding="utf-8")
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("TradingView Desktop: истекло время ожидания свечей") from exc
 
 
 def fetch(inst):
@@ -96,6 +100,15 @@ def aggregate_m1(bars, now):
     return out
 
 
+def _stale_during_session(latest_bar, now):
+    from scene21 import SESS
+    et = pd.Timestamp(now, unit='s', tz='UTC').tz_convert('America/New_York')
+    day = (et + pd.Timedelta(hours=6)).normalize()
+    minute = (et-day).total_seconds()/60
+    # The same DR sessions as the page. Give the source one minute to publish the new M5.
+    return day.weekday() < 5 and any(start <= minute < end for start, _, end in SESS.values()) and now-latest_bar >= 360
+
+
 def _fetch(inst):
     """Pull bars of the instrument from TradingView Desktop in one node process (tv_fetch.mjs). A pane of the user's
     layout that already shows the future on 5 or 1 minute is read across all windows without switching anything.
@@ -108,17 +121,25 @@ def _fetch(inst):
         raise RuntimeError("TradingView не ответил: " + (r.stderr or r.stdout).strip()[:200])
     if not d.get("success"):
         raise RuntimeError("TradingView Desktop не отдал свечи (он должен быть запущен с CDP): " + str(d.get("error"))[:200])
-    bars = [[int(b[0]), float(b[1]), float(b[2]), float(b[3]), float(b[4])] for b in d["bars"]]
+    convert = lambda rows: [[int(b[0]), *map(float, b[1:5])] for b in rows]
+    bars = convert(d["bars"])
     interval = int(d.get("interval") or 5)
+    now = time.time()
+    minute_bars = convert(d.get('minute_bars') or (d['bars'] if interval == 1 else []))
+    minute_bars = [b for b in minute_bars if now-7200 <= b[0] <= now]
     if interval == 1:                                   # aggregate to clock M5; keep older M5 from the previous file
-        bars = aggregate_m1(bars, time.time())
+        bars = aggregate_m1(bars, now)
     if not bars: raise RuntimeError('Нет полных M5 или корректной формирующейся M5')
+    if _stale_during_session(bars[-1][0], now):
+        raise RuntimeError('TradingView Desktop не обновил свечи. Показываю последний полученный срез.')
     # operator 2026-10-06: the screen shows the previous trading day back to its RDR, so older M5 are never dropped: the
     # previous file's bars before the new window are kept whatever the interval of this fetch (four days at most)
     old = _load(inst)
     if old and bars:
-        first, keep_from = bars[0][0], bars[-1][0] - 4 * 86400
-        bars = [b for b in old["bars"] if keep_from <= b[0] < first] + bars
+        keep_from = bars[-1][0] - 4 * 86400
+        merged = {b[0]: b for b in old["bars"] if keep_from <= b[0] < bars[-1][0]}
+        merged.update({b[0]: b for b in bars})
+        bars = [merged[t] for t in sorted(merged)]
     # once a day: when less than 22 hours are known (a 1-minute pane holds few bars), read 5-minute bars to reach back
     # to the previous trading day's RDR, only from an existing M5 pane, never by switching a chart.
     if bars and bars[-1][0] - bars[0][0] < 22 * 3600:
@@ -133,7 +154,7 @@ def _fetch(inst):
             except Exception:
                 pass
     out = dict(instrument=inst, symbol=SYMBOLS[inst], feed=d.get("feed"), switched=bool(d.get("switched")), source_interval=interval,
-               fetched_at=pd.Timestamp.now(tz="UTC").isoformat(), bars=bars)
+               fetched_at=pd.Timestamp(now, unit='s', tz="UTC").isoformat(), bars=bars, minute_bars=minute_bars)
     LIVE.mkdir(parents=True, exist_ok=True)
     tmp = LIVE / f"{inst.lower()}.{os.getpid()}.tmp"
     tmp.write_text(json.dumps(out), encoding="utf-8")

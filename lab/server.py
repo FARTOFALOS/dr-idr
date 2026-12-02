@@ -44,6 +44,14 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def same_origin(self):
+        # the usage journal accepts only the page of this very server (spec/DR-LAB-23-5-USAGE-TRACKER.md §3.2)
+        host = self.headers.get('Host') or ''
+        port = self.server.server_address[1]
+        if host not in ('127.0.0.1:%d' % port, 'localhost:%d' % port): return False
+        origin = self.headers.get('Origin') or ''
+        return origin in ('', 'http://' + host) and (self.headers.get('Sec-Fetch-Site') or 'same-origin') in ('same-origin', 'none')
+
     def redirect(self, where):
         self.send_response(302)
         self.send_header('Location', where)
@@ -100,6 +108,10 @@ class Handler(SimpleHTTPRequestHandler):
                 if START_SOURCE_REVISION!=runtime_identity.current() or START_DATA_REVISION!=runtime_identity.data_revision():
                     return self.json(dict(status='SOURCE_CHANGED',message='Во время расчёта обновились исходники или история'),409)
                 return self.json(value)
+            if url.path == '/api/profile':
+                # the author's day profile on the live candles, for the panel «Сводка» of 23.5 (lab/day_profile.py)
+                import day_profile
+                return self.json(day_profile.for_page())
             if url.path == '/api/health':
                 return self.json({'status':'ok','data_kind':DATA_KIND,'version':engine.VERSION,'integration':INTEGRATION,'workspace':str(ROOT.parent),
                                   'source_revision':START_SOURCE_REVISION,'current_source_revision':runtime_identity.current(),
@@ -110,6 +122,10 @@ class Handler(SimpleHTTPRequestHandler):
             if url.path == '/api/scene':
                 value = engine.scene(params.get('id',''))
                 return self.json(value or {'error':'Сцена не найдена'}, 200 if value else 404)
+            if url.path == '/api/circles90':
+                # script 90's 3-6-9 circles read from TradingView (lab/circles90.py, operator 27.11.2026)
+                import circles90
+                return self.json(circles90.state(params.get('instrument'), params.get('day')))
             if url.path in ('/api/live', '/api/live/refresh'):
                 import live
                 inst = params.get('instrument', 'NQ'); session = params.get('session', 'RDR')
@@ -175,6 +191,12 @@ class Handler(SimpleHTTPRequestHandler):
                 at = params.get('at')
                 return self.json(contract.finalize(url.path, scene24.family(inst, params.get('session', 'RDR'), int(float(at)) if at not in (None, '') else None,
                                                                             date, params.get('view', 'auto'))))
+            if url.path == '/api/usage/23-5/export':
+                # the usage journal of 23.5 for a period (lab/usage235.py): how the screen was used, never market data
+                if not self.same_origin(): return self.json({'error': 'only the page of this server'}, 403)
+                import usage235
+                return self.json(usage235.export(usage235._parse(params.get('from')), usage235._parse(params.get('to')),
+                                                instrument=params.get('instrument') or None, session=params.get('session') or None))
             if url.path == '/api/spec':
                 path = ROOT.parent/'docs'/'SEMANTICS.md'
                 return self.json({'text':path.read_text(encoding='utf-8') if path.exists() else 'Смысловая спецификация готовится вместе с интерфейсом.'})
@@ -195,10 +217,18 @@ class Handler(SimpleHTTPRequestHandler):
             raise
 
     def do_POST(self):
-        # DR-LAB-SC-1.1: the page's own passports recomputed by the reference definitions (tests/ui_check24.js); the
-        # only POST of this read-only server, it changes nothing
+        # DR-LAB-SC-1.1: the page's own passports recomputed by the reference definitions (tests/ui_check24.js), the
+        # candidate continuations, and the one writing route: the usage journal of 23.5 (lab/.runtime only)
         url = urlparse(self.path)
         try:
+            if url.path == '/api/usage/23-5/events':
+                # the usage journal of 23.5: a packet of finished events, written in one transaction, acknowledged after
+                # the commit; a resent event_id is ignored (lab/usage235.py). The chart never waits for this answer.
+                if not self.same_origin(): return self.json({'error': 'only the page of this server'}, 403)
+                n = int(self.headers.get('Content-Length') or 0)
+                import usage235
+                if n > usage235.MAX_BODY: raise ValueError('body too large')
+                return self.json(usage235.accept(self.rfile.read(n)))
             if url.path == '/api/integration/continuations':
                 if not INTEGRATION: return self.json(dict(status='INTEGRATION_DISABLED'),403)
                 if START_SOURCE_REVISION!=runtime_identity.current() or START_DATA_REVISION!=runtime_identity.data_revision():
@@ -211,6 +241,14 @@ class Handler(SimpleHTTPRequestHandler):
                 if START_SOURCE_REVISION!=runtime_identity.current() or START_DATA_REVISION!=runtime_identity.data_revision():
                     return self.json(dict(status='SOURCE_CHANGED',message='Во время расчёта обновились исходники или история'),409)
                 return self.json(value)
+            if url.path == '/api/voice/levels':
+                # the levels 70 % / 50 % the page 23.5 shows (tp235.js::tpVoice): the minute voice says when they are
+                # reached (lab/dr_voice.py); kept in memory only
+                if not self.same_origin(): return self.json({'error': 'only the page of this server'}, 403)
+                n = int(self.headers.get('Content-Length') or 0)
+                if n > 10_000: raise ValueError('body too large')
+                import dr_voice
+                return self.json(dr_voice.set_levels(json.loads(self.rfile.read(n).decode('utf-8') or '{}')))
             if url.path != '/api/d24/verify':
                 return self.json({'error': 'Неизвестный запрос'}, 404)
             n = int(self.headers.get('Content-Length') or 0)
@@ -225,8 +263,18 @@ class Handler(SimpleHTTPRequestHandler):
             if fam.get('status') != 'ok':
                 return self.json({'status': fam.get('status'), 'mismatches': [], 'checked': 0})
             day = scene24.day_view(inst, date)
-            bad = contract.verify_passports(fam, day.get('bars') or [], float(day.get('tick') or 0.25), req.get('passports') or [])
-            return self.json({'status': 'ok', 'snapshot_id': fam['snapshot_id'], 'checked': len(req.get('passports') or []), 'mismatches': bad})
+            passports = req.get('passports') or []
+            bars, tick = day.get('bars') or [], float(day.get('tick') or 0.25)
+            # «Слой от Anthropic» (candidate DR-LAB-ANT-0.1): its estimands exist only in the candidate edition, so its
+            # passports are recomputed by the candidate gate (the same reference code, the candidate registry)
+            ant = [p for p in passports if str(p.get('estimand') or '').startswith('EST:ANT-')]
+            bad = contract.verify_passports(fam, bars, tick, [p for p in passports if p not in ant])
+            if ant and INTEGRATION:
+                import integration24
+                bad += integration24.review_gate().verify_passports(fam, bars, tick, ant)
+            elif ant:
+                bad += [dict(id=p.get('id'), estimand=p.get('estimand'), error='a candidate number: this server runs without --integration') for p in ant]
+            return self.json({'status': 'ok', 'snapshot_id': fam['snapshot_id'], 'checked': len(passports), 'mismatches': bad})
         except (ValueError, TypeError) as exc:
             self.json({'error': str(exc)}, 400)
         except Exception:
@@ -240,12 +288,16 @@ if __name__ == '__main__':
     parser.add_argument('--data', choices=['market', 'demo'], default='market')
     parser.add_argument('--integration',action='store_true')
     parser.add_argument('--passive-live-refresh', action='store_true')
+    parser.add_argument('--usage-db', help='another file for the usage journal of 23.5 (a test stand; default lab/.runtime/usage-23-5.sqlite3)')
     args = parser.parse_args()
     if args.passive_live_refresh and args.data != 'market':
         parser.error('--passive-live-refresh requires market data')
     if args.integration and args.data != 'market':
         parser.error('--integration requires --data market; synthetic and market scenes stay separate')
     INTEGRATION = args.integration
+    if args.usage_db:
+        import usage235
+        usage235.DB_PATH = Path(args.usage_db).resolve()
     PASSIVE_LIVE_REFRESH = args.passive_live_refresh
     engine = importlib.import_module('engine' if args.data == 'demo' else 'engine_market')
     DATA_KIND = 'SYNTHETIC' if args.data == 'demo' else 'MARKET'
@@ -254,6 +306,9 @@ if __name__ == '__main__':
     if PASSIVE_LIVE_REFRESH:
         import live
         live.start_minute_refresh()
+    if DATA_KIND == 'MARKET':
+        import circles90
+        circles90.start()   # voice + data of script 90's circles from TradingView (operator 27.11.2026)
     print(f'DR Lab ready: http://127.0.0.1:{args.port} · {DATA_KIND}',flush=True)
     try:
         server.serve_forever()

@@ -177,3 +177,12 @@ if ($health) {
 }
 Write-Host "  [ok] $base/$Page"
 if (-not $NoBrowser) { Start-Process ($base + '/' + $Page) }
+if (-not $NoBrowser -and -not $HistoryOnly -and $Page -match '^23-5/?(?:[?#]|$)') {
+    try {
+        $archivePython = Join-Path (Split-Path $python) 'pythonw.exe'
+        if (-not (Test-Path -LiteralPath $archivePython)) { $archivePython = $python }
+        Start-Process -FilePath $archivePython -ArgumentList @('-B', 'nt_market_archive.py', '--launch-daily') -WorkingDirectory $lab -WindowStyle Hidden
+    } catch {
+        Write-Warning "NinjaTrader archive: $($_.Exception.Message)"
+    }
+}

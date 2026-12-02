@@ -24,7 +24,10 @@ export async function collectPassive(conn, targets, symbol, count, need5=false) 
     if(p.bars.every(b=>b.length===5&&b.every(Number.isFinite)))candidates.push({...p,target:t.id});
   }catch(_){}
  }
- candidates.sort((a,b)=>Number(b.interval)-Number(a.interval)||b.bars.at(-1)[0]-a.bars.at(-1)[0]||b.bars.length-a.bars.length);
+ const last = q => q.bars.at(-1)[0];
+ const bucket = q => Math.floor(last(q)/300);
+ candidates.sort((a,b)=>bucket(b)-bucket(a)||Number(b.interval)-Number(a.interval)||last(b)-last(a)||b.bars.length-a.bars.length);
  if(!candidates.length)return {success:false,switched:false,error:`Нет готовой панели ${symbol} ${need5?'M5':'M5/M1'} в открытых окнах TradingView. Графики не изменены.`};
- return {success:true,symbol,...candidates[0],switched:false};
+ const m1=candidates.find(q=>q.interval==='1'&&bucket(q)>=bucket(candidates[0])-1);
+ return {success:true,symbol,...candidates[0],...(m1?{minute_bars:m1.bars}:{}),switched:false};
 }

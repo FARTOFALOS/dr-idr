@@ -20,6 +20,7 @@ const targets=Object.keys(windows).map(id=>({id,type:'page',url:'https://www.tra
 targets.push({id:'shell',type:'page',url:'https://www.tradingview.com/desktop/'});
 let got=await collectPassive(conn,targets,'CME_MINI:NQ1!',10);
 assert.equal(got.target,'two');assert.equal(got.interval,'5');assert.equal(got.bars.length,10);assert.equal(got.switched,false);
+assert.equal(got.minute_bars.length,10);
 assert.equal(reads,3);
 got=await collectPassive(conn,targets,'CME_MINI:ES1!',10);
 assert.equal(got.success,false);assert.equal(got.switched,false);

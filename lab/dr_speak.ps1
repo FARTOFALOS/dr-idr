@@ -1,6 +1,9 @@
-param(
+﻿param(
     [Parameter(Mandatory=$true)][ValidateSet('NQ','ES','YM')][string]$Instrument,
-    [ValidateSet('0.5','1')][string]$StandardDeviation,
+    [ValidateSet('0.5','0.7','1')][string]$StandardDeviation,
+    [ValidateSet('70','50')][string]$Percent,
+    [ValidateSet('activation','pre','prebreak','broken')][string]$Kind = 'activation',
+    [ValidateSet('contraction','upside','upside_strong','upside_exp','downside','downside_strong','downside_exp','rexp','trumpet','upside_broken','downside_broken')][string]$Profile,
     [switch]$TestAudio
 )
 $ErrorActionPreference = 'Stop'
@@ -16,9 +19,35 @@ try {
     $drSpeaker.Rate = 5
     $drSpeaker.Volume = 100
     $drLetters = ($Instrument.ToCharArray() | ForEach-Object { [string]$_ }) -join ' '
-    $phrase = if ($StandardDeviation) {
-        $level = if ($StandardDeviation -eq '0.5') { 'zero point five' } else { 'one' }
+    # the author's day profile (lab/day_profile.py, operator 25.11): instrument, profile, what the author expects
+    $profilePhrase = @{
+        'contraction'     = 'contraction. Asia inside yesterday R D R. Expect a squeeze, then a move to the other side.'
+        'upside'          = 'upside model. Expect longs, the previous high, then one standard deviation.'
+        'upside_strong'   = 'strong upside model. Expect longs.'
+        'upside_exp'      = 'upside expansion. One standard deviation minimum.'
+        'downside'        = 'downside model. Expect shorts, the previous low, then one standard deviation.'
+        'downside_strong' = 'strong downside model. Expect shorts.'
+        'downside_exp'    = 'downside expansion. One standard deviation minimum.'
+        'rexp'            = 'range expansion. Target one standard deviation.'
+        'trumpet'         = 'trumpet. Both sides. One standard deviation, then done.'
+        'upside_broken'   = 'upside model broken.'
+        'downside_broken' = 'downside model broken.'
+    }
+    $phrase = if ($Profile) {
+        "$drLetters, " + $profilePhrase[$Profile]
+    } elseif ($StandardDeviation) {
+        $level = switch ($StandardDeviation) { '0.5' { 'zero point five' } '0.7' { 'zero point seven' } default { 'one' } }
         "$drLetters, $level standard deviation. Tuk."
+    } elseif ($Percent) {
+        $pct = if ($Percent -eq '70') { 'seventy' } else { 'fifty' }
+        "$drLetters, $pct percent level reached."
+    } elseif ($Kind -eq 'pre') {
+        # the forming M5 is beyond the DR: the activation is the M5 close (operator 24.11: said on the minute, as not confirmed)
+        "$drLetters, beyond D R. Not confirmed, wait for the close."
+    } elseif ($Kind -eq 'prebreak') {
+        "$drLetters, beyond the opposite D R. Break not confirmed, wait for the close."
+    } elseif ($Kind -eq 'broken') {
+        "$drLetters, D R broken."
     } else {
         "Activation D R, $drLetters"
     }

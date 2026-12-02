@@ -47,6 +47,7 @@
     out.push('<div class="p21-h"><span title="' + esc(ttl) + '">' + (F0.brk ? 'Семья слома' : 'Семья') + ' · ' + esc(F0.cond) + '</span><span>' + (sl >= F0.end ? 'блок закончен' : 'после ' + clk(sl)) + '</span></div>');
     if (s.failed) out.push(viewSwitch(s));
     if (F0.out) out.push(outcomeHtml(F0));
+    if (F._tp && antOn()) out.push(antPanel(F, ctx));                 // «Слой от Anthropic» (ant235.js): first, while it is on
     if (F._tp) out.push(tpPanel(F, ctx));
     const cellsFirst = st.mode === 'bounds' && F._mx && mxCellsOn();   // the layer «Клетки»: «какую клетку выбрать» stands first, under the DR
     if (cellsFirst) out.push(zonesHtml(F, ctx));
@@ -72,6 +73,7 @@
     if (sk !== P24.selKey) { P24.selKey = sk; const el = panel.querySelector('.p24-sel'); if (el) panel.scrollTop = Math.min(panel.scrollHeight - panel.clientHeight, el.offsetTop - 8); }
     panelMarks();
   }
+  // «Профиль дня» moved to its own box under the family's snapshot (prof235.js, operator 25.11)
   // the zone map of the chosen event (zone-map-3): the family scope (weekday by default, all weekdays only by an explicit
   // click), every zone in the order of time with its share of the family and today's status, then the residual. No
   // counts of sessions; a share is never a chance for today.

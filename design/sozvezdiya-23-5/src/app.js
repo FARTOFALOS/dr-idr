@@ -44,7 +44,7 @@
   };
   // everything a viewer can tune in «Настройки»; kept in this browser (localStorage), «Сбросить» restores these
   const DEF = {
-    R: '#EBA06C', X: '#72A9EC', path: '#9FB3D1', visitC: '#8BE7A1', visitMissC: '#FF7B86', projR: '#EBA06C', projX: '#72A9EC', projDoneC: '#5FA886',
+    R: '#EBA06C', X: '#72A9EC', path: '#9FB3D1', visitC: '#8BE7A1', visitMissC: '#FF7B86', projR: '#EBA06C', projX: '#72A9EC', projDoneC: '#7C8594', okC: '#46C985', workedC: '#93A4BF', missC: '#C8606A',
     ptA: 80, ptSize: 100, pastA: 35, cloudA: 100, threadA: 100, projA: 90, stripA: 80, heatA: 200,
     dr: '#EEF1F5', drA: 92, drW: 1.6, idr: '#AEBACB', idrA: 85, idrW: 1.2, idrDash: 'dash',
     mid: '#8B95A5', midA: 80, midDash: 'dots', std: '#A7B2C3', stdA: 75, stdOffA: 40,
@@ -90,6 +90,12 @@
     cfg.clockGreen235 = 1;
     try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* optional storage */ }
   }
+  // Operator 24.11: colour by STATE (spec/ekran-24/18-cveta-sostoyanij-23-5.md): what is still valid is green, what has
+  // passed is grey (worked: grey-blue, not worked: muted red). The column's «history before the slice» turns grey.
+  if (!cfg.state235) {
+    cfg.projDoneC = DEF.projDoneC; cfg.state235 = 1;
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* optional storage */ }
+  }
   // Operator 22.10: use screen 24's shading, not the former flat high-contrast column of this origin.
   if (!cfg.shading24_235) {
     try { localStorage.setItem(CFG_KEY + '.before-shading24', JSON.stringify(cfg)); } catch (e) { /* optional backup */ }
@@ -110,7 +116,7 @@
       ['calloutA', 'Выноски · непрозрачность, %', 'range', 20, 100, 5]]],
     ['Точки сессий', [['ptA', 'Яркость', 'range', 10, 100], ['ptSize', 'Размер', 'range', 50, 200], ['pastA', 'Прошедшие по часам · яркость', 'range', 5, 100],
       ['pathA', 'Путь сессии при наведении · яркость, %', 'range', 0, 300, 10]]],
-    ['Колонка у цены', [['projR', 'Откат R · цвет колонки', 'color'], ['projX', 'Продолжение X · цвет колонки', 'color'], ['projDoneC', 'История раньше среза · цвет колонки', 'color'], ['visitC', 'Приход сегодня · галочка и кружок', 'color'], ['visitMissC', 'Окно без прихода · крестик и кружок', 'color'], ['projA', 'Яркость', 'range', 10, 100], ['colSize', 'Размер цифр, %', 'range', 60, 160, 5], ['passedA', 'История раньше среза · яркость', 'range', 30, 100]]],
+    ['Колонка у цены', [['projR', 'Откат R · цвет колонки', 'color'], ['projX', 'Продолжение X · цвет колонки', 'color'], ['projDoneC', 'История раньше среза · цвет колонки', 'color'], ['okC', 'Валидно · цвет', 'color'], ['workedC', 'Отработало · цвет', 'color'], ['missC', 'Прошло, не отработало · цвет', 'color'], ['visitC', 'Приход сегодня · галочка и кружок', 'color'], ['visitMissC', 'Окно без прихода · крестик и кружок', 'color'], ['projA', 'Яркость', 'range', 10, 100], ['colSize', 'Размер цифр, %', 'range', 60, 160, 5], ['passedA', 'История раньше среза · яркость', 'range', 30, 100]]],
     ['Лента времени', [['stripA', 'Столбики · яркость', 'range', 10, 100], ['bandA', 'Вся лента · непрозрачность, %', 'range', 20, 100],
       ['bandH', 'Высота, % экрана', 'range', 8, 30], ['bandRise', 'Подъём в пустое место, % графика', 'range', 0, 50],
       ['capA', 'Капсулы зон · заливка', 'range', 20, 300, 10], ['capTxt', 'Капсулы зон · текст', 'range', 40, 150, 5],
@@ -677,7 +683,7 @@
     const own = !SC11 ? null : id.startsWith('FF:') ? SC11.facts[id] : (LBLC1.on && SC11.cforms && SC11.cforms[id]) || SC11.forms[id];
     // FF:PHASE-RULE exists only in the candidate edition (08.10); the candidate words of the accepted «Сейчас» forms are
     // never reached from here (tests/integration_faults.mjs), only by reviewLbl for the trial «nowmarks»
-    const candidateId=id.startsWith('EST:P-')||id.startsWith('EST:C-')||id.startsWith('EST:PB-')||id.startsWith('EST:TS-')||id==='EST:K-ARRIVE'||['FF:K-TARGET','FF:PRE-STATE','FF:FEW-SESSIONS','FF:PHASE-RULE','FF:CANDIDATE-STATUS','FF:TODAY-Z-PASSED','FF:TODAY-VISIT','FF:PB-TODAY','FF:PB-EPISODE','FF:R-BEFORE-X'].includes(id);
+    const candidateId=id.startsWith('EST:P-')||id.startsWith('EST:C-')||id.startsWith('EST:PB-')||id.startsWith('EST:TS-')||id==='EST:K-ARRIVE'||id.startsWith('EST:ANT-')||['FF:K-TARGET','FF:PRE-STATE','FF:FEW-SESSIONS','FF:PHASE-RULE','FF:CANDIDATE-STATUS','FF:TODAY-Z-PASSED','FF:TODAY-VISIT','FF:PB-TODAY','FF:PB-EPISODE','FF:R-BEFORE-X'].includes(id);
     const extra = candidateId && REVIEW && (id.startsWith('FF:') ? REVIEW.facts[id] : REVIEW.forms[id]);
     const box = own && own.labels[key] ? own : extra || own;
     const set = box && box.labels[key], t = set && (view && set[view] != null ? set[view] : set.ANY);
@@ -771,10 +777,13 @@
     // the case set of the passport: the family's own, or a set selected from it (CS:TP-DEPTH-AT-CUT-1, TP-2.0 §2.3); a
     // base family admits the descriptive C0, a TP set (OUTCOME_SUBGROUP) and a matched set the conditional C1 only —
     // a base estimand there takes its C1 twin (SC11.cforms; lab/contract.py::admissible_claims, claim_form_of)
-    const cs = p.case_set || F.cs, role = SC11 && SC11.case_sets[cs], c0 = role === 'BASE_FAMILY';
-    const e = SC11 && SC11.estimands[p.estimand], f = SC11 && (c0 ? SC11.forms[p.estimand] : (SC11.cforms && SC11.cforms[p.estimand]) || SC11.forms[p.estimand]), miss = e && e.params.find(k => !(k in p.params));
+    // «Слой от Anthropic» (ant235.js): its estimands, forms and case set exist only in the candidate edition (REVIEW)
+    const REG = /^EST:ANT-/.test(p.estimand) ? (SC11 && REVIEW) || null : SC11;
+    const cs = p.case_set || F.cs, role = REG && REG.case_sets[cs], c0 = role === 'BASE_FAMILY';
+    const e = REG && REG.estimands[p.estimand], f = REG && (c0 ? REG.forms[p.estimand] : (REG.cforms && REG.cforms[p.estimand]) || REG.forms[p.estimand]), miss = e && e.params.find(k => !(k in p.params));
     const sum = p.yes_count + p.unknown_count + p.no_event_count, diff = e && e.measure === 'SHARE_DIFFERENCE';
     const bad = !SC11 ? 'страница собрана без реестра контракта'
+      : !REG ? 'кандидатный реестр не загружен: ' + p.estimand
       : !e || !f ? 'an unregistered estimand ' + p.estimand
       : e.profile !== 'PROFILE:BASE-24' ? p.estimand + ' is not of the base profile'
       : !e.q4.includes(cs) ? p.estimand + ' is not defined on ' + cs
@@ -891,7 +900,10 @@
       }
     } catch (e) { VQ.fails++; }
     VQ.busy = false;
-    if (V?.tpFocus && !V.tpFocus.shown && V.tpFocus.pass.checked && !V.tpFocus.pass.violation) redraw(false);
+    const focus = V?.tpFocus;
+    if (focus && (!focus.shown || focus.count == null) &&
+      [focus.pass, ...focus.clocks].every(p => p.checked && !p.violation)) redraw(false);
+    if (V?.tpRDepthPending && VQ.last?.status === 'ok') redraw(false);
     if (VQ.fails > 2) kViolate('the reference check of the page’s numbers is unavailable (POST /api/d24/verify): ' + ((VQ.last && (VQ.last.status || VQ.last.error)) || 'no answer'), null, '*');
     else if (P24.list.some(p => !p.checked && !p.violation && p.req)) verifySoon();
     return VQ.last;
@@ -1052,6 +1064,7 @@
     if (st.pinZone && ctx.F) { st.pin = { k: 'zone', ev: st.ev, i: st.pinZone - 1 }; st.pinZone = null; }
     V = geom(ctx);
     V.win = null;
+    V.tpScenario = tpScenario(ctx);
     V.tpFocus = tpFocusOf(ctx);
     const c = g2;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1065,31 +1078,43 @@
     if (st.L.prev) drawPrev(c, ctx);
     if (st.L.vib) drawVib(c, ctx);
     // the corridor of a hovered band first (its prices on the scale), then the link (its time on the axis), then the film
-    if (F && !continuationMode()) { drawHighlight(c, mapCtx); linkOf(mapCtx); }
+    if (F && !continuationMode() && !ancOn()) { drawHighlight(c, mapCtx); linkOf(mapCtx); }
     if (continuationMode()) continuationDraw(c,ctx);
     if (F && st.mode === 'path') drawFilm(c, ctx);
     drawLevels(c, ctx);
     drawReference(c, ctx);
-    if (F && st.mode === 'bounds') { if (st.L.zones) drawClouds(c, cloudCtx); drawMemberPath(c, mapCtx); }
-    if (F && st.mode === 'bounds' && !continuationMode()) drawMxCells(c, mapCtx);      // the layer «Клетки» (matrix235.js)
-    if (F && !continuationMode()) drawZones(c, cloudCtx, 'under');
-    if (F && F._tp && !continuationMode()) tpGhosts(c, cloudCtx, 'under');      // TP: the pullback places of the other windows (tp235.js)
+    if (F && st.mode === 'bounds' && !ancOn()) { if (st.L.zones) drawClouds(c, cloudCtx); drawMemberPath(c, mapCtx); }
+    if (F && st.mode === 'bounds' && !continuationMode() && !ancOn()) drawMxCells(c, mapCtx);      // the layer «Клетки» (matrix235.js)
+    if (F && !continuationMode() && !ancOn()) drawZones(c, cloudCtx, 'under');
+    if (F && F._tp && !continuationMode() && !ancOn()) tpGhosts(c, cloudCtx, 'under');      // TP: the pullback places of the other windows (tp235.js)
+    if (F && F._tp && st.mode === 'bounds' && V.projW && !continuationMode() && !ancOn()) tpReachLines(c, F);   // TP-2.0 Ч12: 70 % and 50 % across the chart (tp235.js)
     if (F && V.lk && V.lk.row && V.lk.k0 != null) drawBandProfile(c, ctx, V.lk, 'body');
+    if (F && ancOn()) ancChart(c, ctx);   // «От этой свечи» (anc235.js, operator 25.11): instead of the places and windows
     tpFocusPlot(c);
     drawCandles(c, ctx);
+    drawCircles90(c, ctx);   // script 90's 3-6-9 circles from TradingView (operator 27.11.2026)
+    tpFocusCount(c);
     if (F && !continuationMode()) drawNowRange(c, ctx);
     if (F && !continuationMode()) drawNowMarks(c, ctx);
     drawPills(c, ctx);
     if (!continuationMode()) drawNow(c, ctx);
-    if (F && !continuationMode()) drawLink(c, mapCtx);
-    if (F && st.mode === 'bounds' && st.L.pts) drawPoints(c, cloudCtx);
-    if (F && F._tp && !continuationMode()) tpGhosts(c, cloudCtx, 'over');
-    if (F && st.mode === 'bounds') drawPair(c, mapCtx);
+    if (F && F._tp && st.mode === 'bounds' && !continuationMode() && antOn() && !ancOn()) antChart(c, ctx);   // «Слой от Anthropic» (ant235.js)
+    if (F && F._tp && st.mode === 'bounds' && !continuationMode() && !antOn() && !ancOn()) tpReachChart(c, ctx);   // the levels 70 / 50 over the chart (operator 24.11)
+    if (F && F._tp) tpVoice(ctx);   // their voice on the minute data (lab/dr_voice.py), whatever is drawn
+    if (F && !continuationMode() && !ancOn()) drawLink(c, mapCtx);
+    if (V.tpWindowMarker) drawVisitRing(c, V.tpWindowMarker.F, V.tpWindowMarker.marker);
+    if (F && st.mode === 'bounds' && st.L.pts && !ancOn()) drawPoints(c, cloudCtx);
+    if (F && F._tp && !continuationMode() && !ancOn()) tpGhosts(c, cloudCtx, 'over');
+    if (F && st.mode === 'bounds' && !ancOn()) drawPair(c, mapCtx);
     if (F) drawSweeps(c, ctx);
-    if (F && !continuationMode()) drawZones(c, cloudCtx, 'over');
-    if (F && !continuationMode()) drawArea(c, mapCtx);
+    if (F && !continuationMode() && !ancOn()) drawZones(c, cloudCtx, 'over');
+    if (F && !continuationMode() && !ancOn()) drawArea(c, mapCtx);
     if (F && st.mini) drawMini(c, ctx);
+    if (F && !continuationMode() && !ancOn()) drawBandClockStars(c, mapCtx);
+    // the places' name boxes of this frame, for the next frame's lines to break under them (tpReachChart draws first)
+    TP_LBL = [...(V.zoneHit || []), ...(V.tpGhostHit || [])].map(q => q.box).filter(Boolean);
     drawTags(c, ctx);
+    if (!continuationMode()) profChart(c, ctx);   // «Профиль дня»: the lines that define the chosen profile (prof235.js)
     drawAlerts(c);
     drawCross(c);
     c.restore();
@@ -1098,10 +1123,12 @@
     if (F && V.projW) drawProj(c, pbProjectionContext(mapCtx));
     drawTimeAxis(c, ctx);
     drawLegend(c, ctx);
+    tpPulse(ctx);
     PB.paint = false;
     if (full) { toolbar(ctx); panelHtml(ctx); }
     else panelMarks();
     showTip(st.hover);
+    profBox(ctx);   // «Профиль дня» — the box under the family's snapshot (prof235.js, operator 25.11)
     details(ctx);
     if (st.geo) geoDump(ctx);
     placeNav();
@@ -1257,7 +1284,14 @@
     if (!h) return;
     if (h.k === 'arrive') { candidateHighlight(c, ctx, h); return; }
     if (h.k === 'now') { drawNowLevels(c, ctx, h.ev); return; }
-    const col = cfg[h.ev || st.ev];
+    let col = cfg[h.ev || st.ev];
+    // operator 24.11: a selected price band runs across the chart in its STATE — green while today's final event can
+    // still lie there, grey once it cannot; R / X is named in the inspector
+    if ((h.k === 'pcell' || h.k === 'mcell') && h.ev) {
+      const Rch = reachOf(F, ctx); let ok = false;
+      for (let k = h.k0; k < (h.k1 != null ? h.k1 : h.k0 + 1); k++) if (Rch.okK(h.ev, k)) { ok = true; break; }
+      col = ok ? cfg.okC : '#8A93A3';
+    }
     if (h.k === 'pcell') {
       const [ya, yb] = cellY(F, h.k0, h.k1);
       c.fillStyle = rgba(col, 0.09); c.fillRect(0, ya, V.plot.w, Math.max(1, yb - ya));
@@ -1269,15 +1303,20 @@
     if (h.k === 'tpwin' && F._tp) {                                 // TP-1.1: the hovered window's hours over the chart
       const tt = tpWinT(F, h.id);
       if (tt) {
-        const x0 = V.X(tt[0]), x1 = V.X(tt[1]), pk = tpWinPeak(F, h.id);
+        const x0 = V.X(tt[0]), x1 = V.X(tt[1]), pk = tpWinPeak(F, h.id), hit = tpWindowVisit(F, ctx, h.id);
         c.fillStyle = 'rgba(209,212,220,.04)'; c.fillRect(x0, 0, x1 - x0, V.plot.h);
         // operator 05.11: the window's peak 15 minutes over the chart and on the time axis — when its pullback is most frequent
-        if (pk) { c.fillStyle = rgba(cfg.R, 0.08); c.fillRect(V.X(pk.t0), 0, V.X(pk.t1) - V.X(pk.t0), V.plot.h); }
-        V.win = { t0: tt[0], t1: tt[1], pA: null, pB: null, col: cfg.R, peak: pk ? [pk.t0, pk.t1] : null };
+        if (pk) { c.fillStyle = rgba(pk.t1 <= sliceOf(ctx) ? cfg.projDoneC : cfg.okC, 0.08); c.fillRect(V.X(pk.t0), 0, V.X(pk.t1) - V.X(pk.t0), V.plot.h); }
+        // Use the window's visited place for the anchor. The active scenario is painted on the time column.
+        V.win = { t0: tt[0], t1: tt[1], pA: null, pB: null, col: tpWindowColor(F, ctx, h.id, hit), peak: pk ? [pk.t0, pk.t1] : null };
+        if (hit) V.tpWindowMarker = { F: hit.G, marker: targetMarker(hit.G, ctx, 'R', hit.z) };
       }
     }
     if (h.k === 'tcell') {
       const x0 = V.X(F.f + 15 * h.b0), x1 = V.X(F.f + 15 * h.b1);
+      const active = V.tpScenario?.active;
+      const hit = h.ev !== 'X' && (active?.b === h.b0 ? active : V.tpScenario?.visits.get(h.b0));
+      if (hit) V.tpWindowMarker = { F: hit.G, marker: targetMarker(hit.G, ctx, 'R', hit.z) };
       c.fillStyle = 'rgba(209,212,220,.05)'; c.fillRect(x0, 0, x1 - x0, V.plot.h);
       V.win = { t0: F.f + 15 * h.b0, t1: F.f + 15 * h.b1, pA: null, pB: null, col: '#C9CDD4' };
     }
@@ -1324,8 +1363,11 @@
     }
     c.textBaseline = 'middle'; c.textAlign = 'right';
     if (hpx > 90) for (let j = 1; j <= 9; j++) {
-      c.font = (j === 5 ? '700 ' + (cfg.fracLbl + 1) + 'px ' : cfg.fracLbl + 'px ') + FONT; c.fillStyle = j === 5 ? C.mid : C.text3;   // small (operator 2026-10-06)
-      c.fillText(num(j / 10, 1), xb, V.Y(s.idrL + j * w / 10));
+      c.font = (j === 5 ? '700 ' + (cfg.fracLbl + 1) + 'px ' : cfg.fracLbl + 'px ') + FONT;   // small (operator 2026-10-06)
+      // operator 24.11: on a dark plate, so the candles under them do not cut the figures
+      const t = num(j / 10, 1), ty = V.Y(s.idrL + j * w / 10), tw = c.measureText(t).width;
+      c.fillStyle = rgba(C.bg, 0.85); c.fillRect(xb - tw - 2, ty - cfg.fracLbl / 2 - 1.5, tw + 4, cfg.fracLbl + 3);
+      c.fillStyle = j === 5 ? C.mid : C.text3; c.fillText(t, xb, ty);
     }
     c.textAlign = 'left';
   }
@@ -1377,6 +1419,28 @@
     if (!F.brk && m.brk != null) tag(m.brk, 'слом DR ' + clk(m.brk), 'rgba(242,54,69,.9)');
     c.restore();
     void col;
+  }
+  // operator 27.11.2026: script 90's 3-6-9 circles as TradingView draws them (green entry, red exit, grey), read from
+  // TradingView by the server (lab/circles90.py, which also says a new one aloud); live day only, no boxes
+  const C90 = { key: '', at: 0, list: [] };
+  function drawCircles90(c, ctx) {
+    const day = ctx.D && (ctx.D.iso || ctx.D.d);
+    if (A.src !== 'live' || !day || !/^\d{4}-\d\d-\d\d$/.test(day)) return;
+    const key = A.inst + '|' + day;
+    if (key !== C90.key || Date.now() - C90.at > 10000) {
+      if (key !== C90.key) C90.list = [];
+      C90.key = key; C90.at = Date.now();
+      fetch('/api/circles90?instrument=' + A.inst + '&day=' + day).then(r => r.json())
+        .then(x => { if (C90.key === key) { C90.list = x.circles || []; render(); } }).catch(() => {});
+    }
+    for (const k of C90.list) {
+      if (!Number.isFinite(k.t)) continue;
+      const x = V.X(k.t + (k.interval === '5' ? 2.5 : 0.5)), y = V.Y(k.price);
+      if (x < 0 || x > V.plot.w) continue;
+      const col = k.color === 'green' ? '#00E676' : k.color === 'red' ? '#F23645' : '#787B86';
+      c.save(); c.globalAlpha = k.active ? 1 : 0.35; c.fillStyle = col;
+      c.beginPath(); c.arc(x, y, 7, 0, Math.PI * 2); c.fill(); c.restore();
+    }
   }
   // today's candles; after the slice (replay) shown faint, never used
   function drawCandles(c, ctx) {
@@ -1658,20 +1722,56 @@
       if (z && !zoneHeld(F, h.ev, h.i)) {          // a withheld zone draws no window (its inspector says «—»)
         const bs = z.cell_mask.map(q => q[1]), ks = z.cell_mask.map(q => q[0]), t0 = F.f + 15 * Math.min(...bs), t1 = F.f + 15 * (Math.max(...bs) + 1);
         const look = (F._pb && h.ev === 'R' ? zoneLook(F,ctx,h.ev) : zoneStatus(F,ctx,h.ev))[h.i], spent = expiredLook(look);
-        V.lk = { ev: h.ev, src: 'zone', t0, t1, k0: Math.min(...ks), k1: Math.max(...ks) + 1, sl: sliceOf(ctx), spent, hold: look === 'HOLDS', marker: targetMarker(F, ctx, h.ev, z) };
-        V.win = Object.assign({ pA: null, pB: null }, V.win || {}, { t0, t1, col: spent ? stateCol(cfg[h.ev], 'spent') : cfg[h.ev] });
+        const tl = targetLook(F, ctx, { t1, look, z });
+        V.lk = { ev: h.ev, src: 'zone', t0, t1, k0: Math.min(...ks), k1: Math.max(...ks) + 1, sl: sliceOf(ctx), spent, hold: look === 'HOLDS', tl, marker: targetMarker(F, ctx, h.ev, z) };
+        V.win = Object.assign({ pA: null, pB: null }, V.win || {}, { t0, t1, col: tl.col });
       }
       return;
     } else if (h.k === 'pcell' && h.ev && F._mx) mxLink(F, ctx, h);
     else if (h.k === 'pcell' && h.ev) {
       const yc = (V.Y(F.u2p(h.k0 / 10)) + V.Y(F.u2p(h.k1 / 10))) / 2;
-      const pk = peakAhead(F, ctx, F.ev[h.ev].pts.filter(q => q.k >= h.k0 && q.k < h.k1), h.ev, yc);
+      const points = F.ev[h.ev].pts.filter(q => q.k >= h.k0 && q.k < h.k1);
+      if (F._tp) V.bandClock = bandClockWindows(F, ctx, h, points);
+      const pk = peakAhead(F, ctx, points, h.ev, yc);
       if (pk) {
         const target = { event_id: h.ev, cell_mask: Array.from({ length: h.k1 - h.k0 }, (_, i) => [h.k0 + i, pk.b]), time_end: F.f + 15 * (pk.b + 1) };
         V.lk = { ev: h.ev, x: pk.x, y: yc, b: pk.b, n: pk.n, past: pk.past, k0: h.k0, k1: h.k1, src: 'pcell', marker: targetMarker(F, ctx, h.ev, target) };
       }
     }
     if (V.lk && V.lk.b != null) { const t0 = F.f + 15 * V.lk.b; V.win = Object.assign({ pA: null, pB: null }, V.win || {}, { t0, t1: t0 + 15, col: REVIEW ? V.lk.marker.paint.color : V.lk.past ? '#F23645' : cfg[V.lk.ev] }); }
+  }
+  function bandClockWindows(F, ctx, h, points) {
+    const sl = sliceOf(ctx), rg = { k0: h.k0, k1: h.k1 };
+    const later = points.filter(q => q.t + 5 > sl);
+    const bins = [...new Set(later.map(q => q.b))].sort((a, b) => a - b);
+    const remaining = cut => clockPass(F, h.ev, rg, 'LATER', cut, later.filter(q => q.t + 5 > cut).length);
+    const windows = [];
+    for (const b of bins) {
+      const t0 = F.f + 15 * b, t1 = Math.min(t0 + 15, F.end);
+      const start = Math.max(sl, t0), from = remaining(start), to = remaining(t1);
+      if (!from.violation && !to.violation && from.yes_count > to.yes_count) {
+        windows.push({ t0, t1, start, n: from.yes_count - to.yes_count, N: from.N });
+      }
+    }
+    return { ev: h.ev, ...rg, windows, green: reachOf(F, ctx).okK(h.ev, h.k0) };
+  }
+  function drawBandClockStars(c, ctx) {
+    const q = V.bandClock;
+    if (!q?.windows.length) return;
+    const [ya, yb] = cellY(ctx.F, q.k0, q.k1), y = (ya + yb) / 2;
+    const col = q.green ? cfg.okC : mixW(cfg.projDoneC, 0.28);
+    c.save();
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    for (const w of q.windows) {
+      const left = V.X(w.start), right = V.X(w.t1), x = (left + right) / 2;
+      c.fillStyle = rgba(col, 0.14); c.fillRect(left, ya, right - left, yb - ya);
+      c.strokeStyle = rgba(col, 0.65); c.lineWidth = 1; c.strokeRect(left + 0.5, ya + 0.5, Math.max(1, right - left - 1), Math.max(1, yb - ya - 1));
+      c.strokeStyle = C.bg; c.lineWidth = 3;
+      c.font = '700 15px ' + FONT; c.strokeText('★', x, y); c.fillStyle = col; c.fillText('★', x, y);
+      const text = w.n + '/' + w.N, labelY = yb + 7 < V.plot.h ? yb + 7 : ya - 7;
+      c.font = '600 10px ' + FONT; c.strokeText(text, x, labelY); c.fillStyle = '#F1F4F8'; c.fillText(text, x, labelY);
+    }
+    c.restore();
   }
   // a cell of the six windows under the mouse, framed on the main chart: its price band × its time (operator 2026-10-06)
   function drawMini(c, ctx) {
@@ -1767,21 +1867,22 @@
     const F = ctx.F, col = REVIEW && lk.marker ? lk.marker.paint.color : lk.past ? '#F23645' : lk.col || cfg[lk.ev], t0 = lk.t0 != null ? lk.t0 : F.f + 15 * lk.b, t1 = lk.t1 != null ? lk.t1 : t0 + 15, xa = V.X(t0), xb = V.X(t1);
     if (lk.src === 'zone') {
       const [y0, y1] = cellY(F, lk.k0, lk.k1), ya = Math.min(y0, y1), yb = Math.max(y0, y1), xs = clamp(V.X(lk.sl), xa, xb);
-      // a zone that holds today's extreme is today's answer so far, whatever the clock: its whole window in its (lighter)
-      // colour; a possible zone loses the passed part of its window; an impossible one is spent all over
-      const cz = lk.hold ? mixW(cfg[lk.ev], 0.25) : cfg[lk.ev], cs = stateCol(cfg[lk.ev], 'spent');
-      const xl = lk.hold ? xa : xs, live = !lk.spent && xb > xl;
-      // the passed part of a possible zone's window is GREEN (already traded by the clock); an impossible zone grey
-      if (lk.spent) { c.fillStyle = rgba(cs, 0.12); c.fillRect(xa, ya, xb - xa, yb - ya); }
-      else if (xl > xa) { c.fillStyle = rgba(cfg.doneC, 0.16); c.fillRect(xa, ya, xl - xa, yb - ya); }
-      if (live) {
-        const g = c.createLinearGradient(xl, 0, xb, 0);
-        g.addColorStop(0, rgba(cz, 0.18)); g.addColorStop(1, rgba(cz, 0.07));
-        c.fillStyle = g; c.fillRect(xl, ya, xb - xl, yb - ya);
-      }
-      c.setLineDash([3, 3]); c.lineWidth = 1;
-      c.strokeStyle = rgba(cs, 0.55); c.strokeRect(Math.round(xa) + 0.5, Math.round(ya) + 0.5, Math.max(2, Math.round(xb - xa) - 1), Math.max(2, Math.round(yb - ya) - 1));
-      if (live) { c.strokeStyle = rgba(cz, 0.75); c.strokeRect(Math.round(xl) + 0.5, Math.round(ya) + 0.5, Math.max(2, Math.round(xb - xl) - 1), Math.max(2, Math.round(yb - ya) - 1)); }
+      // operator 24.11 / 25.11: the fill says WHAT (R amber, X blue), the solid inner edge says the STATE (targetLook):
+      // green = still valid by time and price, white = holds now, grey ✓ = worked, red × = passed without it. A target
+      // still open: the passed part of its window grey, the part ahead in the role colour inside the green edge
+      const tl = lk.tl || targetLook(F, ctx, { t1, look: lk.hold ? 'HOLDS' : lk.spent ? 'IMPOSSIBLE' : 'POSSIBLE' }), W = xb - xa, H = yb - ya;
+      if (tl.state === 'VALID') {
+        if (xs > xa) { c.fillStyle = rgba(cfg.projDoneC, 0.16); c.fillRect(xa, ya, xs - xa, H); }
+        if (xb > xs) { const g = c.createLinearGradient(xs, 0, xb, 0); g.addColorStop(0, rgba(cfg[lk.ev], 0.26)); g.addColorStop(1, rgba(cfg[lk.ev], 0.1)); c.fillStyle = g; c.fillRect(xs, ya, xb - xs, H); }
+      } else { c.fillStyle = rgba(tl.state === 'HOLDS' ? cfg[lk.ev] : tl.col, tl.state === 'HOLDS' ? 0.28 : tl.state === 'IMPOSSIBLE' ? 0.1 : 0.16); c.fillRect(xa, ya, W, H); }
+      c.lineWidth = 1; c.setLineDash([3, 3]); c.strokeStyle = rgba(cfg[lk.ev], 0.6);
+      c.strokeRect(Math.round(xa) + 0.5, Math.round(ya) + 0.5, Math.max(2, Math.round(W) - 1), Math.max(2, Math.round(H) - 1));
+      c.setLineDash(tl.state === 'IMPOSSIBLE' || tl.state === 'UNKNOWN' ? [3, 3] : []);
+      const xo = tl.state === 'VALID' ? xs : xa;
+      if (xb > xo + 1) { c.strokeStyle = tl.state === 'HOLDS' ? 'rgba(255,255,255,.8)' : rgba(tl.col, 0.85); c.strokeRect(Math.round(xo) + 1.5, Math.round(ya) + 1.5, Math.max(2, Math.round(xb - xo) - 3), Math.max(2, Math.round(H) - 3)); }
+      c.setLineDash([]);
+      const mk = tl.state === 'WORKED' ? '✓' : tl.state === 'MISSED' ? '×' : '';
+      if (mk && !REVIEW) { c.font = '700 13px ' + FONT; c.textBaseline = 'bottom'; c.textAlign = 'right'; c.fillStyle = tl.col; c.fillText(mk, xb - 3, ya - 2); c.textAlign = 'left'; }
       c.setLineDash([]);
       if (REVIEW && lk.marker && visitSettled(lk.marker.visit)) drawVisitRing(c, F, lk.marker);
       return;
@@ -1817,6 +1918,17 @@
     const p = marker.paint;
     if (marker.time != null) { x = V.X(marker.time); y = V.Y(F.u2p(marker.u)); }
     if (x == null || y == null || marker.visit.state === 'WITHHELD' || marker.visit.state === 'NO_PERIOD') return;
+    if (marker.visit.state === 'VISITED' && marker.time != null) {
+      const dx = x + (x > V.plot.w - 35 ? -13 : 13), dy = y + (y < 28 ? 13 : -13);
+      c.save();
+      c.setLineDash([]); c.lineWidth = 1.6; c.strokeStyle = p.color; c.fillStyle = p.color;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(dx, dy); c.stroke();
+      c.beginPath(); c.arc(x, y, 2.8, 0, 2 * Math.PI); c.fill();
+      c.font = '700 17px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.lineWidth = 3; c.strokeStyle = '#0A0B0F'; c.strokeText('✓', dx, dy); c.fillText('✓', dx, dy);
+      c.restore();
+      return;
+    }
     c.save(); c.shadowColor = rgba(p.color, 0.7); c.shadowBlur = 8; c.strokeStyle = p.color; c.lineWidth = 1.8;
     c.setLineDash(p.dashed ? [2, 2] : []); c.beginPath(); c.arc(x, y, 7, 0, 6.2832); c.stroke();
     if (p.mark) { c.shadowBlur = 0; c.font = '700 10px ' + FONT; c.fillStyle = p.color; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.mark, x, y); }
@@ -1829,7 +1941,17 @@
     const F = ctx.F, a = st.area || (st.drag && st.drag.area);
     V.areaHit = null;
     if (!a) return;
-    const col = st.mode === 'path' ? '#E6EAF0' : cfg[a.ev || st.ev], live = st.drag && st.drag.area === a;
+    // operator 24.11: the selected area in its STATE — green while today's final event can still lie in its band (and its
+    // time is not over), grey once it cannot; a time-only area keeps the role colour
+    let col = st.mode === 'path' ? '#E6EAF0' : cfg[a.ev || st.ev];
+    const live = st.drag && st.drag.area === a;
+    if (st.mode !== 'path' && isFinite(a.k0)) {
+      const Rch = reachOf(F, ctx), ev0 = a.ev || st.ev; let ok = false;
+      for (let k = a.k0; k < a.k1; k++) if (Rch.okK(ev0, k)) { ok = true; break; }
+      if (ok && a.b0 != null && F.f + 15 * a.b1 <= sliceOf(ctx)) ok = false;
+      if (ok && a.b0 != null && !areaCount(F, ev0, a)) ok = false;   // no session of the family there: nothing to wait for
+      col = ok ? cfg.okC : '#8A93A3';
+    }
     const xE = Math.min(V.X(F.end) + 8, V.plot.w - 64);
     const hasBand = isFinite(a.k0);
     const x0 = a.b0 != null ? V.X(F.f + 15 * a.b0) : V.X(F.f), x1 = a.b0 != null ? V.X(F.f + 15 * a.b1) : V.X(F.end);
@@ -1851,13 +1973,15 @@
         c.strokeStyle = rgba(col, 0.9); c.lineWidth = 1.2;
         c.beginPath(); c.moveTo(x, top); c.lineTo(x, bot); c.moveTo(x - 4, top); c.lineTo(x, top); c.moveTo(x - 4, bot); c.lineTo(x, bot); c.stroke();
         const nb = areaCount(F, ev, { k0: a.k0, k1: a.k1 }), tb = ppTxt(evPass(F, ev, 'price_band', [a.k0, a.k1], null, nb)), yl = clamp((top + bot) / 2, 10, V.plot.h - 10);
+        // operator 24.11: on an opaque plate, over the names of the lines at the right edge
+        c.fillStyle = 'rgba(8,9,12,.95)'; c.fillRect(x + 2, yl - 9, c.measureText(tb).width + 6, 18);
         c.fillStyle = '#FFFFFF'; c.fillText(tb, x + 5, yl);
         V.areaHit = [{ box: [x - 6, top, c.measureText(tb).width + 14, Math.max(12, bot - top)], part: 'band' }];
       }
       if (a.b0 != null) {
         const nr = areaCount(F, ev, a), tr = ppTxt(evPass(F, ev, hasBand ? 'price_time' : 'time_band', hasBand ? [a.k0, a.k1] : null, [F.f + 15 * a.b0, F.f + 15 * a.b1], nr)), w = c.measureText(tr).width;
         const lx = clamp(x1 - w - 4, x0 + 2, V.plot.w - w - 4), ly = hasBand ? Math.max(10, ya - 9) : 12;
-        c.fillStyle = 'rgba(8,9,12,.8)'; c.fillRect(lx - 3, ly - 8, w + 6, 16);
+        c.fillStyle = 'rgba(8,9,12,.95)'; c.fillRect(lx - 3, ly - 8, w + 6, 16);
         c.fillStyle = col; c.fillText(tr, lx, ly + 0.5);
         (V.areaHit = V.areaHit || []).push({ box: [lx - 3, ly - 8, w + 6, 16], part: 'window' }, { box: [x0, ya, x1 - x0, yb - ya], part: 'frame' });
       }
@@ -2090,6 +2214,7 @@
     return Math.round(clamp(V.plot.h - yLow - 10, 0, V.plot.h * cfg.bandRise / 100));
   }
   function drawBand(c, ctx) {
+    if (ctx.F && ancOn()) return ancBand(c, ctx);                 // «От этой свечи» (anc235.js): 5-minute columns
     if (ctx.F && ctx.F._tp) return tpBand(c, ctx);                 // TP-1.1: the clock of T and its windows (tp235.js)
     const F = ctx.F, B0 = V.band, h = hv(), sl = sliceOf(ctx), lk = V.lk, N = F.N, dir = F.d0 > 0 ? { X: -1, R: 1 } : { X: 1, R: -1 };
     // the band's drawing area: its own strip plus the free height above it (operator 2026-10-06: the columns of X and R
@@ -2318,7 +2443,9 @@
     if (hh && hh.k === 'prev') tags.push([V.Y(hh.p), px(hh.p), '#8C95A3', '#0B0C10']);
     const lastP = s.priceNow != null ? s.priceNow : null;
     const hot = tags.filter(q => q[4]);
-    for (const [y, t, bg, fg, hv_] of tags) if (y > 0 && y < H && (hv_ || !hot.some(q => Math.abs(q[0] - y) < 18))) axisTag(c, y, t, bg, fg);
+    // operator 24.11: a tag that the last price's own tag would cover is left out (the line keeps its name on the chart)
+    const yP = lastP != null ? V.Y(lastP) : null, underP = y => yP != null && y > yP - 22 && y < yP + (ctx.live && A.src === 'live' ? 30 : 18);
+    for (const [y, t, bg, fg, hv_] of tags) if (y > 0 && y < H && (hv_ || (!hot.some(q => Math.abs(q[0] - y) < 18) && !underP(y)))) axisTag(c, y, t, bg, fg);
     // the last price on top of the other tags, with the countdown to the close of the current M5 under it (as TradingView)
     if (lastP != null) {
       const b = ctx.D.bars.filter(q => q.t + 5 <= (ctx.live ? NOW + 5 : ctx.obs)).pop(), y = V.Y(lastP), bg = b && b.c >= b.o ? C.up : C.dn;
@@ -2425,15 +2552,18 @@
         if (I.hzi != null) a = z === I.hzi ? Math.max(a, 0.6) : a * 0.4;
         if (mv && !mv.ans) a *= 0.3;
         if (on || inA) a = 1;
-        const len = Math.max(2, blen * n / mx), g = F._ts || okRow(ev, k) ? Math.min(n, gone[ev].get(k) || 0) : n, la = len * (n - g) / n, hh = Math.max(1, bot - top - 1);
+        const spent = !okRow(ev, k);
+        const len = Math.max(2, blen * n / mx), g = F._tp || F._ts || !spent ? Math.min(n, gone[ev].get(k) || 0) : n, la = len * (n - g) / n, hh = Math.max(1, bot - top - 1);
         // a withheld band share (its passport «—», SWPC-1.1 M14): no bar; the next segment keeps its place, the label says «—»
         if (mv ? ppHeld(F, 'EST:B-RX-REGION-' + ev, { k0: k, k1: k + 1, b0: mv.b, b1: mv.b + 1 }) : ppHeld(F, 'EST:B-RX-BAND-' + ev, { k0: k, k1: k + 1 })) { labels.push({ ev, k, y: (top + bot) / 2, xe: x + len, n, ahead: n - g, pk: false, on, z, rowH: bot - top, ok: okRow(ev, k), mv }); x += len; continue; }
-        const spent=F._ts&&!okRow(ev,k);
-        c.fillStyle = spent ? rgba(stateCol(cfg[ev], 'spent'),Math.min(1,a*cfg.projA/90)*cfg.passedA/100*1.8) : rgba(cfg[ev], Math.min(1, a * cfg.projA / 90)); c.fillRect(x, top + 0.5, la, hh);
+        // The later part of the band and its clock stars refer to the same historical cases.
+        c.fillStyle = spent ? rgba(F._tp ? mixW(cfg.projDoneC, 0.28) : SPENT, Math.min(1, a * cfg.projA / 90) * cfg.passedA / 100 * 1.8)
+          : rgba(cfg.okC, Math.min(1, a * cfg.projA / 90));
+        c.fillRect(x, top + 0.5, la, hh);
+        c.fillStyle = rgba(cfg[ev], Math.min(1, 0.35 + a)); c.fillRect(x, top + 0.5, Math.min(2, len), hh);
         if (g) {
-          const dead = !okRow(ev, k);
-          c.fillStyle = dead ? rgba(stateCol(cfg[ev], 'spent'), Math.min(1, Math.min(1, a * cfg.projA / 90) * cfg.passedA / 100 * 1.8))
-            : rgba(cfg.doneC, Math.min(1, Math.max(0.2, 0.75 * a * cfg.projA / 90 * cfg.passedA / 30)));
+          c.fillStyle = spent ? rgba(SPENT, Math.min(1, Math.min(1, a * cfg.projA / 90) * cfg.passedA / 100 * 1.8))
+            : rgba(cfg.projDoneC, Math.min(1, Math.max(0.2, 0.75 * a * cfg.projA / 90 * cfg.passedA / 30)));
           c.fillRect(x + la, top + 0.5, len - la, hh);
         }
         if (focusRow(ev, k)) {
@@ -2451,6 +2581,8 @@
     }
     // the labels: R left of the bar, X right of it; per side the hovered and the zones' peaks first, never overlapping
     const used = { R: [], X: [] };
+    // operator 24.11: the rows of the level words (70 % / 50 %) stay free of the column's own percentages
+    if (F._tp && !(typeof antOn === 'function' && antOn())) for (const y of tpReachRows(F, top0, bot0)) { used.R.push([y, 14]); used.X.push([y, 14]); }
     for (const L of labels.sort((a, b) => (+!!focusRow(b.ev, b.k) - +!!focusRow(a.ev, a.k)) || (b.on - a.on) || (b.pk - a.pk) || (b.n - a.n))) {
       if (focusRow(L.ev, L.k)) {
         const fs = (focus.active ? 13 : 9) * cfg.colSize / 100, wt = focus.active ? '700 ' : '';
@@ -2468,7 +2600,7 @@
       // with nothing ahead is grey and small: it has played out today (operator 2026-10-06)
       // grey only when today's final event can no longer lie in the band (reachability); a band whose family events are
       // all behind the clock but still reachable today is green (history clock) — DR-LAB-NOW-1.0 F2, the audit's D4
-      const dead = !L.on && (L.ahead <= 0 || (F._ts && !L.ok)), gone = dead && L.ok, r = str(L.ahead), q = L.ahead / m1, fs = (L.on ? 13 : dead ? 8.5 : L.z != null ? 8.5 + 5.5 * q : 8 + 1.2 * q) * cfg.colSize / 100;
+      const dead = !L.on && (L.ahead <= 0 || !L.ok), gone = dead && L.ok, r = str(L.ahead), q = L.ahead / m1, fs = (L.on ? 13 : dead ? 8.5 : L.z != null ? 8.5 + 5.5 * q : 8 + 1.2 * q) * cfg.colSize / 100;
       if (used[L.ev].some(u => Math.abs(u[0] - L.y) < (u[1] + fs) / 2 + 1)) continue;
       used[L.ev].push([L.y, fs]);
       const col = cfg[L.ev], wt = L.on || (!dead && q > 0.7) ? '700 ' : L.z != null && !dead ? '600 ' : '';
@@ -2476,18 +2608,27 @@
       const p = L.mv ? mxCellPass(F, L.ev, L.mv) : evPass(F, L.ev, 'price_cell', [L.k, L.k + 1], null, L.n), t = ppTxt(p), tw = pctW(c, t, wt, fs);
       if (L.mv) V.projLbl.push({ ev: L.ev, k: L.k, b: L.mv.b, n: L.mv.n, est: p.estimand, yes: p.yes_count, N: p.N });
       pctDraw(c, t, L.ev === 'R' ? Math.max(A_.x + 3, x0 - 3 - tw) : Math.min(L.xe + 3, A_.x + A_.w - tw - 6), L.y + 0.5, wt, fs,
-        L.on ? '#FFFFFF' : gone ? rgba(cfg.doneC, 0.75) : dead ? 'rgba(140,146,157,.5)' : L.z != null ? rgba(mixW(col, 0.45 * r), 0.5 + 0.5 * r) : C.text3);
+        L.on ? '#FFFFFF' : gone ? rgba(cfg.projDoneC, 0.85) : dead ? 'rgba(140,146,157,.5)' : L.z != null ? rgba(mixW(col, 0.45 * r), 0.5 + 0.5 * r) : C.text3);
     }
     // the zones' price extents: thin ticks at the right edge, one lane per overlap
     const ends = [];
+    const rDepth = F._tp && F.rbx && F === V.ctx.F && !antOn();
+    const rLook = rDepth ? zoneLook(F, ctx, 'R') : [];
     lanes.sort((a, b) => a.k0 - b.k0).forEach(o => {
       let ln = 0;
       while (ends[ln] != null && ends[ln] > o.k0) ln++;
       ends[ln] = o.k1;
       const [ya, yb] = cellY(F, o.k0, o.k1), y0 = Math.max(top0, ya), y1 = Math.min(bot0, yb);
-      if (y1 > y0) { c.fillStyle = rgba(cfg[o.ev], o.hot ? 1 : 0.7); c.fillRect(A_.x + A_.w - 4 - 3 * ln, y0, 2, y1 - y0); }
+      if (y1 <= y0) return;
+      const x = A_.x + A_.w - 4 - 3 * ln;
+      if (rDepth && o.ev === 'R') {
+        const live = rLook[o.i] === 'POSSIBLE' || rLook[o.i] === 'HOLDS';
+        c.strokeStyle = rgba(cfg.R, o.hot ? 1 : live ? 0.78 : 0.35);
+        c.lineWidth = 1; c.beginPath(); c.moveTo(x - 4, y0); c.lineTo(x, y0); c.lineTo(x, y1); c.lineTo(x - 4, y1); c.stroke();
+      } else { c.fillStyle = rgba(cfg[o.ev], o.hot ? 1 : 0.7); c.fillRect(x, y0, 2, y1 - y0); }
     });
-    if (F._tp) tpReachMarks(c, F, A_, top0, bot0);                   // TP-2.0 Ч12: the levels 70 % and 50 % of the window reached
+    if (F._tp) { if (antOn()) antMarks(c, F, A_, top0, bot0); else tpReachMarks(c, F, A_, top0, bot0); }   // TP-2.0 Ч12 (ant235.js: «Слой от Anthropic»)
+    if (rDepth) tpDrawRDepth(c, ctx, A_, top0, bot0);
     // the heads (R on the left, X on the right, as their percentages) and the shares beyond the frame
     c.textBaseline = 'top'; c.font = '700 10.5px ' + FONT;
     c.fillStyle = cfg.R; c.fillText('R откат', A_.x + 5, 3);
@@ -2504,6 +2645,7 @@
     c.restore();
   }
   function drawProj(c, ctx) {
+    if (ancOn()) return ancProj(c, ctx);                            // «От этой свечи» (anc235.js)
     if (st.mode === 'bounds') return drawProjRX(c, ctx);
     const F = ctx.F, A_ = V.proj, W = A_.w - 40, h = hv(), d = projData(ctx);
     c.fillStyle = C.axis; c.fillRect(A_.x, 0, A_.w, A_.h);
@@ -2598,6 +2740,8 @@
   function hit(x, y) { return swHit(x, y) || pbSemanticHit(hitMap(x, y)); }
   function hitMap(x, y) {
     const ctx = pbMapContext(V.ctx), F = ctx.F;
+    const depth = (V.tpRDepth || []).find(q => x >= q.box[0] && x <= q.box[2] && y >= q.box[1] && y <= q.box[3]);
+    if (depth) return { k: 'tpRDepth', level: depth.k, src: 'proj' };
     const f = V.tpFocusLabel;
     if (f && x >= f[0] && x <= f[2] && y >= f[1] && y <= f[3]) return { k: 'tpfocus', src: 'proj' };
     if (F && V.projW && x >= V.proj.x && y < V.plot.h) {
@@ -2635,7 +2779,7 @@
         if (H.up ? y < cy && y >= yh - 2 : y > cy && y <= yh + 2) return { k: 'zone', ev: H.ev, i: H.i, src: 'strip' };
       }
       const q = (V.bandCols || []).find(z => x >= z.x0 - 1 && x <= z.x1 + 1);
-      if (q) return F._mx ? { k: 'tcell', b0: q.b, b1: q.b + 1, src: 'strip', ev: (y < cy) === (F.d0 > 0) ? 'X' : 'R' } : { k: 'tcell', b0: q.b, b1: q.b + 1, src: 'strip' };
+      if (q) return F._mx || F._tp ? { k: 'tcell', b0: q.b, b1: q.b + 1, src: 'strip', ev: (y < cy) === (F.d0 > 0) ? 'X' : 'R' } : { k: 'tcell', b0: q.b, b1: q.b + 1, src: 'strip' };
       return { k: 'stripBg' };
     }
     if (st.area && V.areaHit) for (const a of V.areaHit) if (a.part !== 'frame' && x >= a.box[0] && x <= a.box[0] + a.box[2] && y >= a.box[1] && y <= a.box[1] + a.box[3]) return { k: 'area', part: a.part };
@@ -2690,9 +2834,14 @@
     return lbl(M_, d.all_x_before_all_r ? 'order_x_all' : 'order_x');
   }
   function tipHtml(h, ctx) {
-    if (h.k === 'tpfocus' && V.tpFocus?.shown) return sentence(V.tpFocus.pass);
+    if (h.k === 'tpfocus' && V.tpFocus?.shown) {
+      const q = V.tpFocus;
+      return sentence(q.pass) + '<div class="ir"><span>В клетке за всё окно</span><b>' + q.n + ' из ' + q.pass.N +
+        '</b></div>' + (q.count == null ? '' : '<div class="ir"><span>Ещё впереди по часам</span><b>' + q.count + ' из ' + q.pass.N + '</b></div>');
+    }
     const F = ctx.F, s = ctx.s;
     if (!h) return '';
+    if (F?._tp && h.k === 'tpRDepth') return tpRDepthTip(F, h);
     if (h.k === 'arrive' || h.k === 'pre') return candidateTip(h, ctx);
     if (h.k === 'mcell' && F && F._mx) return mxCellTip(F, h);
     if (F && F._tp && h.k === 'tpwin') return tpWinTip(F, h, ctx);     // TP-1.1 (tp235.js)
@@ -2722,10 +2871,21 @@
         (pk ? '<div class="il" style="color:' + (REVIEW ? cfg[ev] : lk.past ? '#F23645' : cfg[ev]) + '">' + lbl(pk.estimand, lk.past ? 'band_past' : 'band_ahead', { ev, window: clk(F.f + 15 * lk.b) + '–' + clk(F.f + 15 * lk.b + 15), pct: ppTxt(pk) }) + '</div>' : '') +
         (() => { const Rch = reachOf(F, ctx), gn = e => F.ev[e].pts.filter(q => q.k >= h.k0 && q.k < h.k1 && q.t + 5 <= sl).length, gX = gn('X'), gR = gn('R');
           const off = e => !Rch.okK(e, h.k0), E = 'EST:B-CLOCK-' + ev, ttl = ' title="' + esc(lbl(E, 'title')) + '"';
+          const lateR = sl < F.end ? clockPass(F, 'R', rg, 'LATER', sl, nR - gR) : null;
+          const lateX = sl < F.end ? clockPass(F, 'X', rg, 'LATER', sl, nX - gX) : null;
+          const late = ev === 'R' ? lateR : lateX;
+          let lateNote = '';
+          const clock = V?.bandClock;
+          if (F._tp && late?.yes_count && !late.violation && clock?.ev === ev && clock.k0 === h.k0 && clock.k1 === h.k1) {
+            lateNote = clock.windows.map(w => '<div class="il" style="color:' + (clock.green ? cfg.okC : mixW(cfg.projDoneC, 0.28)) +
+              '">★ История позже среза · ' + w.n + ' из ' + w.N + ' · ' + clk(w.t0) + '–' + clk(w.t1) + '</div>').join('');
+          }
           return (off(ev) ? '<div class="il" style="color:' + (REVIEW ? '#A8B5CB' : '#F23645') + '">' + lbl('FF:TODAY-Z', 'band_dead', { ev, why: lbl('FF:TODAY-Z', 'why_' + ev) }) + '</div>' : '') +
-            (sl >= F.end ? '' : '<div class="ir"' + ttl + '>' + lbl(E, 'later', { t: clk(sl) }) + '<b><span style="color:' + cfg.R + '">R ' + ppTxt(clockPass(F, 'R', rg, 'LATER', sl, nR - gR)) + '</span> · <span style="color:' + cfg.X + '">X ' + ppTxt(clockPass(F, 'X', rg, 'LATER', sl, nX - gX)) + '</span></b></div>' +
+            (sl >= F.end ? '' : lateNote + '<div class="ir"' + ttl + '>' + lbl(E, 'later', { t: clk(sl) }) + '<b><span style="color:' + cfg.R + '">R ' + ppTxt(lateR) + '</span> · <span style="color:' + cfg.X + '">X ' + ppTxt(lateX) + '</span></b></div>' +
             '<div class="ir dim"' + ttl + '>' + lbl(E, 'earlier', { t: clk(sl) }) + '<b>R ' + ppTxt(clockPass(F, 'R', rg, 'EARLIER', sl, gR)) + ' · X ' + ppTxt(clockPass(F, 'X', rg, 'EARLIER', sl, gX)) + '</b></div>'); })() +
-        (REVIEW ? '<div class="p24-clock-note" style="color:' + cfg.projDoneC + '">' + lbl('FF:TODAY-VISIT', 'clock', { time: clk(sl) }) + '</div>' : '') + (F._tp ? tpDepthLine(F, h) : '') +
+        (REVIEW ? '<div class="p24-clock-note" style="color:' + cfg.projDoneC + '">' + (F._tp
+          ? 'Звезда показывает время исторических случаев. Кружок отмечает посещение выбранного окна сегодня.'
+          : lbl('FF:TODAY-VISIT', 'clock', { time: clk(sl) })) + '</div>' : '') + (F._tp ? tpDepthLine(F, h) : '') +
         '<div class="ir">' + lbl('EST:B-VISIT-FULL', 'insp') + '<b>' + ppTxt(vf, true) + '</b></div><div class="ir">' + lbl('EST:B-VISIT-REST', 'insp', { t: clk(sl) }) + '<b>' + ppTxt(vr, true) + '</b></div>' + ifoot(F);
     }
     if (h.k === 'tcell' && F) {
@@ -2920,8 +3080,8 @@
   // Three different questions stay distinct: immutable R/X mass; its historical clock; today's actual visit.
   // A zone uses its exact cells and window. A column band has no zone-window: its horizon is (activation, block end].
   // YES survives gaps; absence is asserted only with every relevant closed M5. A forming/replay-future bar is excluded.
-  function visitState(F, ctx, k0, k1, z) {
-    if (!ctx || !REVIEW) return { state: 'UNKNOWN', t: null };
+  function visitState(F, ctx, k0, k1, z, force) {
+    if (!ctx || (!REVIEW && !force)) return { state: 'UNKNOWN', t: null };
     if (F.held.has('today.zones')) return { state: 'WITHHELD', t: null };
     if (z && z.event_id && F.zones && F.zones[z.event_id]) {
       const i = F.zones[z.event_id].zones.findIndex(q => q.zone_id === z.zone_id);
@@ -2964,6 +3124,22 @@
       out.time = F.f + 15 * b + 7.5; out.u = (k + 0.5) / 10;
     }
     return out;
+  }
+  // Operator 24.11 (spec/ekran-24/18-cveta-sostoyanij-23-5.md): ONE state of a time × price target (a zone, a window)
+  // for its box, its capsule and its price / time tags. Time, price and the observed fact stay three questions; the
+  // colour is their combination: VALID green (the window not over, the price still reachable), HOLDS bright green
+  // (today's extreme inside), WORKED grey-blue (a closed M5 came into its own cells in its window), MISSED muted red
+  // (the window over, every M5 known, no visit), PAST grey (the window over, the fact not established), IMPOSSIBLE dark
+  // grey (the window still open, the price already beyond), UNKNOWN (status withheld / incomplete).
+  function targetLook(F, ctx, o) {
+    const sl = sliceOf(ctx), v = o.z ? visitState(F, ctx, null, null, o.z, true) : { state: 'UNKNOWN', t: null };
+    if (o.look === 'WITHHELD' || v.state === 'WITHHELD') return { state: 'UNKNOWN', col: '#A8B5CB', v };
+    if (o.look === 'HOLDS') return { state: 'HOLDS', col: mixW(cfg.okC, 0.3), v };
+    if (v.state === 'VISITED') return { state: 'WORKED', col: cfg.workedC, v };
+    if (o.t1 != null && o.t1 <= sl) return v.state === 'MISSED' ? { state: 'MISSED', col: cfg.missC, v } : { state: 'PAST', col: cfg.projDoneC, v };
+    if (expiredLook(o.look)) return { state: 'IMPOSSIBLE', col: SPENT, v };
+    if (o.look === 'STATUS_UNKNOWN') return { state: 'UNKNOWN', col: '#A8B5CB', v };
+    return { state: 'VALID', col: cfg.okC, v };
   }
   function zonePaint(F, ctx, ev, z, status) {
     const v = { ...visitState(F, ctx, null, null, z), start: z.time_start };
@@ -3094,6 +3270,10 @@
     for (const b of dom('mode').querySelectorAll('button')) b.classList.toggle('on', b.dataset.m === st.mode);
     const vw = F ? VW(F) : ctx.s.failed ? 'BRK' : 'CONF', nm = F ? F.names : { R: lbl('FF:PASSPORT-VIEW', 'name_R', null, vw), X: lbl('FF:PASSPORT-VIEW', 'name_X', null, vw) };
     // A freehand area belongs to the event currently in focus. Make that semantic choice explicit before the drag.
+    const an = dom('antb');                                         // «Слой от Anthropic» (ant235.js): with TP and the candidate registry
+    if (an) { an.hidden = !antAvail(); an.classList.toggle('on', antOn()); an.setAttribute('aria-pressed', antOn() ? 'true' : 'false'); }
+    const ancb = dom('ancb');                                       // «От этой свечи» (anc235.js, operator 25.11)
+    if (ancb) { ancb.classList.toggle('on', ancOn()); ancb.setAttribute('aria-pressed', ancOn() ? 'true' : 'false'); }
     const ab = dom('areab');
     if (ab) { ab.textContent = '▭ Область · ' + st.ev; ab.title = 'Выбрать область ' + st.ev + ' мышью: цена или цена × время; R/X меняется вместе с текущим фокусом'; }
     // R and X are on the chart together (operator 2026-10-01): the toolbar names them, there is no switch
@@ -3115,9 +3295,9 @@
     cmp.style.display = A.src === 'live' ? '' : 'none';
     cmp.href = compare24Href(ctx);
     dom('clock').innerHTML = A.src === 'hist'
-      ? '<div style="display:flex;gap:6px"><div class="pill hs"><span class="dot"></span>' + (st.rp != null ? 'История ' + st.session + ' · ' + clk(ctx.obs) : 'История · день закрыт') + '</div>' + (st.rp != null ? '<button id="back">К концу дня</button>' : '') + '</div>'
-      : ctx.live ? '<div class="pill"><span class="dot"></span><span id="live">LIVE ' + clk(NOW) + ' ET</span></div>'
-        : '<div style="display:flex;gap:6px"><div class="pill rp"><span class="dot"></span>Повтор ' + ctx.s.k + ' · ' + clk(ctx.obs) + '</div><button id="back">К текущему</button></div>';
+      ? '<div style="display:flex;gap:6px"><button type="button" id="modeb" class="pill hs" title="Режим: сегодня LIVE, история, случайный день"><span class="dot"></span>' + (st.rp != null ? 'История ' + st.session + ' · ' + clk(ctx.obs) : 'История · день закрыт') + ' ▾</button>' + (st.rp != null ? '<button id="back">К концу дня</button>' : '') + '</div>'
+      : ctx.live ? '<button type="button" id="modeb" class="pill" title="Режим: сегодня LIVE, история, случайный день"><span class="dot"></span><span id="live">LIVE ' + clk(NOW) + ' ET</span> ▾</button>'
+        : '<div style="display:flex;gap:6px"><button type="button" id="modeb" class="pill rp" title="Режим: сегодня LIVE, история, случайный день"><span class="dot"></span>Повтор ' + ctx.s.k + ' · ' + clk(ctx.obs) + ' ▾</button><button id="back">К текущему</button></div>';
     dom('menu').innerHTML = LAYERS.map(([k, n, col]) => '<label><input type="checkbox" data-l="' + k + '"' + (st.L[k] ? ' checked' : '') + '><span class="sw" style="background:' + col + '"></span>' + n + '</label>').join('');
     // DR-LAB-SWPC-1.1 §8.4 (W01, A1): the cut is never hidden — when the clock's pill would leave the window (a break
     // day's longer event names at 1600 px) the event names of the toolbar fold, as they already do below 1500 px
@@ -3139,8 +3319,13 @@
   }
   function dayPicker() {
     const d = A.date || '2025-12-17';
-    dom('dayp').innerHTML = '<div class="dr"><button id="dprev" title="Предыдущий торговый день">‹</button><input type="date" id="dinput" min="2006-01-03" max="2025-12-31" value="' + d + '" title="Любой день 2006–2025: его семьи берутся только из сессий раньше него"><button id="dnext" title="Следующий торговый день">›</button></div>' +
-      '<div class="dr"><button id="drand">Случайный день</button><div class="sp"></div><button id="dlive"' + (A.src === 'live' ? ' disabled' : '') + '>Сегодня · LIVE</button></div>';
+    const onLive = A.src === 'live' && st.rp == null;
+    const now_ = A.src === 'hist' ? 'История · ' + d.split('-').reverse().join('.') + (st.rp != null ? ' · ' + st.session + ' ' + clk(st.rp) : '') : st.rp != null ? 'Повтор сегодня · ' + st.session + ' ' + clk(st.rp) : 'Сегодня · LIVE';
+    dom('dayp').innerHTML = '<div class="k">Сейчас: ' + esc(now_) + '</div>' +
+      '<div class="dr"><button id="dlive" class="big"' + (onLive ? ' disabled' : '') + '>● Сегодня · LIVE</button></div>' +
+      '<div class="dr"><button id="drand" class="big">Случайный день</button></div>' +
+      '<div class="k">История · любой день</div>' +
+      '<div class="dr"><button id="dprev" title="Предыдущий торговый день">‹</button><input type="date" id="dinput" min="2006-01-03" max="2025-12-31" value="' + d + '" title="Любой день 2006–2025: его семьи берутся только из сессий раньше него"><button id="dnext" title="Следующий торговый день">›</button></div>';
   }
   // the trading dates of the base on which the chosen session has an established confirmation (a family to show)
   async function ensureDates() {
@@ -3158,12 +3343,14 @@
     st.pin = null; st.hover = null; st.area = null; st.col = null; st.view = 'auto';
     try { history.replaceState(null, '', '#date=' + date + '&inst=' + A.inst + '&session=' + st.session); } catch (e) { /* optional */ }
     loadDay(false);
+    if (!dom('dayp').hidden) dayPicker();
   }
   function openLive() {
     A.src = 'live'; A.date = null; A.day = null; A.D = null; A.fams.clear();
     st.rp = null; st.pin = null; st.hover = null; st.area = null; st.col = null; st.view = 'auto'; st.userSession = false;
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* optional */ }
     loadDay(false);
+    if (!dom('dayp').hidden) dayPicker();
   }
 
   /*__INTEGRATION24__*/
@@ -3176,7 +3363,7 @@
     const P = (x, y) => [Math.round(ox + x), Math.round(oy + y)];
     const rect = el => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width || r.height ? [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] : null; };
     const G = { url: location.hash, W: innerWidth, H: innerHeight, mode: st.mode, view: F ? F.view : null, dom: {}, chart: {}, panel: {}, det: {} };
-    for (const id of ['inst', 'sess', 'date', 'mode', 'ev', 'areab', 'apibar', 'dayb', 'step21', 'panel21toggle', 'lay', 'cfgb', 'cmp22', 'clock', 'panel', 'insp', 'det', 'deth', 'nav']) G.dom[id] = rect(dom(id));
+    for (const id of ['inst', 'sess', 'date', 'mode', 'ev', 'antb', 'areab', 'apibar', 'dayb', 'step21', 'panel21toggle', 'lay', 'cfgb', 'cmp22', 'clock', 'panel', 'insp', 'det', 'deth', 'nav']) G.dom[id] = rect(dom(id));
     const pl = [...panel.children];
     G.panel.blocks = pl.map(el => ({ cls: el.className, text: el.innerText.split('\n')[0].slice(0, 40), r: rect(el) }));
     G.panel.links = [...panel.querySelectorAll('[data-l21]')].map(el => ({ text: el.innerText.split('\n')[0].slice(0, 40), r: rect(el) }));
@@ -3271,9 +3458,61 @@
     const ba = clampB(Math.floor((V.T(x0) - F.f) / 15)), bb = clampB(Math.floor((V.T(x1) - F.f) / 15));
     return { k0: Math.min(ka, kb), k1: Math.max(ka, kb) + 1, b0: Math.min(ba, bb), b1: Math.max(ba, bb) + 1 };
   }
+  // the steady hover (operator 24.11.2026: «когда веду мышь от W1 к W2 по коричневым кластерам, блоки прыгают и
+  // мельтешат»). A place under the mouse (a zone, another window's place) or a window capsule on the band is «heavy»: it
+  // draws its whole time window or switches the price column and the places of X. Inside a place, an STD line within 3.5 px
+  // or a star within 5 px used to take the hover for a few pixels and the place's block vanished and came back; between two
+  // places, or across the 2 px gap between the capsules W1 and W2, the screen flipped to the default window and back. Now a
+  // heavy hover keeps the screen while the mouse is still on it; anything else under the mouse inside it (a line, a star,
+  // an overlapping place) takes over only after the mouse rests there HOLD.stay ms; off it, the next thing (another place,
+  // a capsule, nothing) takes over after HOLD.leave ms. What each hover shows is unchanged; only when it changes.
+  const HOLD = { stay: 300, leave: 150 };
+  const hoverKey = o => JSON.stringify(o && Object.assign({}, o, { q: undefined, l: undefined, v: undefined, P: undefined, same: undefined }));
+  const heavyHover = h => !!h && (h.k === 'tpwin' || h.k === 'tpzone' || (h.k === 'zone' && h.src !== 'strip'));
+  function stillOn(h, x, y) {
+    const inB = b => x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
+    if (h.k === 'zone') { const z = (V.zoneHit || []).find(q => q.ev === h.ev && q.i === h.i); return !!z && (inB(z.box) || inLoops(z.loops, x, y)); }
+    if (h.k === 'tpzone') { const z = (V.tpGhostHit || []).find(q => q.w === h.id && q.i === h.i); return !!z && (inB(z.box) || inLoops(z.loops, x, y)); }
+    if (h.k === 'tpwin') { const c = (V.tpCaps || []).find(q => q.id === h.id); return !!c && inB([c.box[0] - 4, c.box[1] - 6, c.box[2] + 8, c.box[3] + 12]); }
+    return false;
+  }
+  // the place the mouse is in, whatever lighter thing (an STD line, a star, a line of the clock) the hit gives there: hit's
+  // order of places; on the band, the window capsule
+  function placeAt(x, y) {
+    const inB = b => x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
+    if (y > V.plot.h - (V.stripOn ? V.bandOv || 0 : 0)) {           // on the band: the capsule of a window, its row a little wider
+      const c = (V.tpCaps || []).find(q => x >= q.box[0] && x <= q.box[0] + q.box[2] && y >= q.box[1] - 8 && y <= q.box[1] + q.box[3] + 8);
+      return c ? { k: 'tpwin', id: c.id, src: 'strip' } : null;
+    }
+    for (const z of V.zoneHit || []) if (inB(z.box)) return { k: 'zone', ev: z.ev, i: z.i };
+    for (const q of V.tpGhostHit || []) if (inB(q.box)) return { k: 'tpzone', ev: 'R', id: q.w, i: q.i };
+    for (const z of V.zoneHit || []) if (inLoops(z.loops, x, y)) return { k: 'zone', ev: z.ev, i: z.i };
+    for (const q of V.tpGhostHit || []) if (inLoops(q.loops, x, y)) return { k: 'tpzone', ev: 'R', id: q.w, i: q.i };
+    return null;
+  }
+  const steady = { rest: null, restAt: 0, next: null, nextAt: 0, timer: 0, cx: 0, cy: 0 };
+  function steadyHover(raw, x, y) {
+    clearTimeout(steady.timer);
+    const cur = st.hover, now = performance.now(), kr = hoverKey(raw), on = heavyHover(cur) && stillOn(cur, x, y);
+    // what shows without waiting: the heavy hover the mouse is still on, else the place under the mouse, else the hit
+    const base = on ? cur : (!heavyHover(raw) && placeAt(x, y)) || raw;
+    // the hit itself (a line, a star, an overlapping place) wins over that only when the mouse rests on it
+    if (steady.rest !== kr) { steady.rest = kr; steady.restAt = now; }
+    const rested = now - steady.restAt >= HOLD.stay, want = kr === hoverKey(base) || rested ? raw : base, kw = hoverKey(want);
+    let out = want, wait = kr !== hoverKey(base) && !rested ? HOLD.stay - (now - steady.restAt) : Infinity;
+    // off a heavy hover, the next thing takes over only after a short pause (a gap between places or capsules)
+    if (heavyHover(cur) && kw !== hoverKey(cur) && !on) {
+      if (steady.next !== kw) { steady.next = kw; steady.nextAt = now; }
+      if (now - steady.nextAt < HOLD.leave) { out = cur; wait = Math.min(wait, HOLD.leave - (now - steady.nextAt)); }
+    } else steady.next = null;
+    // the mouse may stop here: look again when the wait is over (a move of the mouse in between looks again itself)
+    if (isFinite(wait)) steady.timer = setTimeout(() => { if (st.mx >= 0 && !st.drag) cv.dispatchEvent(new MouseEvent('mousemove', { clientX: steady.cx, clientY: steady.cy })); }, wait + 5);
+    return out;
+  }
   cv.addEventListener('mousemove', e => {
     const [x, y] = local(e);
     st.mx = x; st.my = y;
+    steady.cx = e.clientX; steady.cy = e.clientY;
     const d = st.drag;
     if (d) {
       const dx = x - d.x, dy = y - d.y, F = V.ctx.F;
@@ -3301,7 +3540,7 @@
       redraw();
       return;
     }
-    const h = hit(x, y), key = o => JSON.stringify(o && Object.assign({}, o, { q: undefined, l: undefined, v: undefined, P: undefined, same: undefined }));
+    const h = steadyHover(hit(x, y), x, y), key = hoverKey;
     const was = key(st.hover);
     st.hover = h && !['paxis', 'taxis', 'stripBg'].includes(h.k) ? h : (h && h.k === 'stripBg' ? h : null);
     if (st.hover && st.hover.ev) st.ev = st.hover.ev;      // the event in focus: what the panel and the area speak of
@@ -3311,7 +3550,7 @@
     showTip(st.hover);
     if (key(st.hover) !== was) { animStrip(); redraw(true); } else redraw();
   });
-  cv.addEventListener('mouseleave', () => { st.mx = -1; st.my = -1; if (!st.drag) { st.hover = null; tip.hidden = true; animStrip(); } redraw(true); });
+  cv.addEventListener('mouseleave', () => { st.mx = -1; st.my = -1; clearTimeout(steady.timer); steady.rest = steady.next = null; if (!st.drag) { st.hover = null; tip.hidden = true; animStrip(); } redraw(true); });
   cv.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
     const [x, y] = local(e), F = V.ctx.F;
@@ -3336,6 +3575,7 @@
     click(x, y, d);
   });
   function click(x, y, d) {
+    if (ancOn() && ancClick(x, y)) return;                          // «От этой свечи»: the horizon (anc235.js)
     const h = hit(x, y), F = V.ctx.F;
     if (h && (h.k === 'pcell' || h.k === 'pbpcell') && F && st.mode === 'bounds') {        // a click on the price histogram selects its band
       const same = st.area && st.area.k0 === h.k0 && st.area.k1 === h.k1 && st.area.b0 == null && st.area.ev === h.ev;
@@ -3420,12 +3660,19 @@
     else if (t.closest('#mode button')) { st.mode = t.closest('button').dataset.m; st.hover = null; st.pin = null; if(continuationMode()&&!CS.target)st.tool=true; render(true); }
     else if (t.closest('#ev button')) { if (st.mode === 'bounds') { st.ev = t.closest('button').dataset.e; st.hover = null; if (st.pin && st.pin.k === 'pt') st.pin = null; render(true); } }
     else if (t.id === 'areab') { st.tool = !st.tool; render(true); }
+    else if (t.closest('#antb')) { ANT.on = !ANT.on; st.hover = null; tip.hidden = true; render(true); }
+    else if (t.closest('#ancb')) { ANC.on = !ANC.on; ANC.memo = null; st.hover = null; st.pin = null; tip.hidden = true; render(true); }
     else if (t.id === 'refresh21') loadDay(true);
     else if (t.id === 'back') backLive();
     else if (t.id === 'lay') { st.menu = !st.menu; dom('menu').hidden = !st.menu; t.classList.toggle('on', st.menu); dom('cfgp').hidden = true; dom('cfgb').classList.remove('on'); dom('dayp').hidden = true; }
     else if (t.id === 'cfgb') { const o = dom('cfgp').hidden; dom('cfgp').hidden = !o; t.classList.toggle('on', o); st.menu = false; dom('menu').hidden = true; dom('lay').classList.remove('on'); dom('dayp').hidden = true; }
-    else if (t.id === 'dayb') { const o = dom('dayp').hidden; if (o) dayPicker(); dom('dayp').hidden = !o; t.classList.toggle('on', o); st.menu = false; dom('menu').hidden = true; dom('cfgp').hidden = true; ensureDates(); }
-    else if (t.id === 'dlive') { dom('dayp').hidden = true; openLive(); }
+    else if (t.id === 'dayb' || t.closest('#modeb')) {
+      // operator 24.11.2026: the clock's pill (LIVE / Повтор / История) opens the same picker under itself
+      const at = t.id !== 'dayb', p = dom('dayp'), o = p.hidden || p.classList.contains('atclock') !== at;
+      if (o) dayPicker(); p.hidden = !o; p.classList.toggle('atclock', at);
+      dom('dayb').classList.toggle('on', o && !at); st.menu = false; dom('menu').hidden = true; dom('lay').classList.remove('on'); dom('cfgp').hidden = true; dom('cfgb').classList.remove('on'); ensureDates();
+    }
+    else if (t.id === 'dlive') { dom('dayp').hidden = true; dom('dayb').classList.remove('on'); if (A.src === 'live') backLive(); else openLive(); }
     else if (t.id === 'dprev' || t.id === 'dnext' || t.id === 'drand') {
       ensureDates().then(list => {
         if (!list.length) return;
@@ -3460,10 +3707,11 @@
     };
     let open = {};
     try { open = JSON.parse(localStorage.getItem('drlab.d235.cfgOpen') || '{}'); } catch (e) { /* optional */ }
-    dom('cfgp').innerHTML = '<div class="ch"><b>Настройки</b><button id="cfgReset">Сбросить</button></div>' + SCHEMA.map(([t, rows]) => '<details class="cgd"' + (open[t] ? ' open' : '') + ' data-g="' + t + '"><summary class="cg">' + t + '</summary>' + rows.map(row).join('') + '</details>').join('') + integrationSettings();
+    dom('cfgp').innerHTML = '<div class="ch"><b>Настройки</b><button id="cfgReset">Сбросить</button></div>' + SCHEMA.map(([t, rows]) => '<details class="cgd"' + (open[t] ? ' open' : '') + ' data-g="' + t + '"><summary class="cg">' + t + '</summary>' + rows.map(row).join('') + '</details>').join('') + integrationSettings() + usageSettings();
   }
   dom('cfgp').addEventListener('input', e => {
     if (e.target.dataset.trial) { setTrial(e.target.dataset.trial, e.target.checked); return; }
+    if (e.target.id === 'usageOn') { usageToggle(e.target.checked); return; }      // the usage journal (usage235.js)
     const k = e.target.dataset.c;
     if (!k) return;
     const d = DEF[k];
@@ -3493,8 +3741,9 @@
     clearTimeout(A.timer);
     if (!A.auto || A.src !== 'live') return;
     const m = etMinute(), wait = (Math.floor(m) + 1 + 3 / 60 - m) * 60000;
-    A.timer = setTimeout(() => loadDay(true), Math.max(5000, wait));
+    A.timer = setTimeout(() => loadDay(true), A.error ? Math.min(15000, Math.max(5000, wait)) : Math.max(5000, wait));
   }
+  window.addEventListener('online', () => { if (A.auto && A.src === 'live') loadDay(true); });
   function takeDay(x, first) {
     A.day = x;
     if (x.status !== 'ok') return;
@@ -3518,13 +3767,14 @@
     const first = !A.day;
     try {
       const q = '/api/d24/day?instrument=' + A.inst + (A.src === 'hist' ? '&date=' + A.date : '');
-      let x = await (await fetch(q)).json();
+      const request = url => fetch(url, { signal: AbortSignal.timeout(25000) }).then(r => r.json());
+      let x = await request(q);
       if (seq !== A.daySeq) return;
       if (A.src === 'live') {
         const stale = x.status !== 'ok' || Date.now() - Date.parse(x.fetched_at) > 180000;
         if (refresh || stale) {
           if (x.status === 'ok' && first) { takeDay(x, true); render(true); }      // the saved day at once, the refresh after
-          const y = await (await fetch(q + '&refresh=1')).json();
+          const y = await request(q + '&refresh=1');
           if (seq !== A.daySeq) return;
           if (y.status === 'error') A.error = /CDP|9222|TradingView/.test(y.message || '') ? 'TradingView не отвечает: свечи последнего обновления' : (y.message || '').slice(0, 80); else x = y;
         }
@@ -3591,12 +3841,12 @@
   function audioOn() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { /* no sound */ } }
   window.addEventListener('pointerdown', audioOn, { once: true });   // the browser allows sound after the first click
   function chime() {
-    if (!AC || !+cfg.alSound) return;
-    const v = cfg.alVol / 100, t0 = AC.currentTime + 0.02;
+    if (!AC || !+cfg.alSound || cfg.alVol <= 0) return;
+    const peak = 0.95 * cfg.alVol / 100, t0 = AC.currentTime + 0.02; // Leave headroom for overlapping notes.
     [[0, 880], [0.16, 1320], [0.5, 880], [0.66, 1320], [1, 880], [1.16, 1320]].forEach(([d, f]) => {
       const o = AC.createOscillator(), g = AC.createGain();
       o.type = 'sine'; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t0 + d); g.gain.linearRampToValueAtTime(0.3 * v, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.38);
+      g.gain.setValueAtTime(0.0001, t0 + d); g.gain.linearRampToValueAtTime(peak, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.38);
       o.connect(g); g.connect(AC.destination); o.start(t0 + d); o.stop(t0 + d + 0.42);
     });
   }
@@ -3641,7 +3891,9 @@
       // 05.11: the pullback places of the other windows on the chart, and the window peaks on the band
       others: P ? tpOthers(V.ctx).map(q => ({ w: q.w, N: q.G.N, places: q.G.zones.R.zones.filter((z, i) => !zoneHeld(q.G, 'R', i)).length })) : [],
       ghosts: (V && V.tpGhostHit || []).map(q => ({ w: q.w, i: q.i, box: q.box })), peaks: P ? TP_WINDOWS.filter(w => P.clock.windows[w]).map(w => ({ w, W: P.clock.windows[w], pk: tpWinPeak(F, w) })) : [] }; },
-    tpHit: (x, y) => tpHit(x, y) };
+    tpHit: (x, y) => tpHit(x, y),
+    // «Слой от Anthropic» (ant235.js): its state on screen, for tests/ant235_page.mjs
+    ant: () => antState(V && V.ctx && V.ctx.F) };
   initPanel24();
   // the address: #date=2025-12-17 (a history day) &inst=NQ &session=RDR &at=11:50 (replay) &ev=X &mode=path
   //              &area=3:6[:b0:b1] (price cells [3, 6) x time cells [b0, b1)) &hist=1 (details open)

@@ -273,15 +273,62 @@
     }
     return out;
   }
+  // the same levels over the whole chart (operator 24.11: «чтобы она переходила прямо на весь график»), in the column's
+  // dash; a level already reached today is not carried over the chart
+  let TP_LBL = [];   // the places' name boxes of the last frame (app.js render), where the level lines break
+  function tpReachChart(c, ctx) {
+    const F = ctx.F;
+    if (!F._tp || !F._tp.w) return;
+    const Rch = reachOf(F, ctx), topK = Rch.cur.X ? Rch.cur.X.k : null;
+    for (const L of tpLevels(F)) {
+      if (L.p.pct == null || (topK != null && topK >= L.k)) continue;
+      const y = Math.round(V.Y(F.u2p(L.k / 10))) + 0.5;
+      if (y < 0 || y > V.plot.h) continue;
+      // operator 24.11: the line breaks under a place's name (its words stay readable)
+      const gaps = TP_LBL.filter(b => b && y > b[1] - 2 && y < b[1] + b[3] + 2).map(b => [b[0] - 4, b[0] + b[2] + 4]).sort((a, b) => a[0] - b[0]);
+      c.save(); c.strokeStyle = rgba(cfg.X, 0.7); c.lineWidth = 1; c.setLineDash(L.q === 70 ? [] : [3, 3]);
+      c.beginPath(); let x0 = 0;
+      for (const [ga, gb] of gaps) { if (ga > x0) { c.moveTo(x0, y); c.lineTo(ga, y); } x0 = Math.max(x0, gb); }
+      if (x0 < V.plot.w) { c.moveTo(x0, y); c.lineTo(V.plot.w, y); }
+      c.stroke(); c.restore();
+    }
+  }
+  // the voice of these levels (operator 24.11: «уведомления про достижение 70 % и 50 %»): the page hands the levels it
+  // shows for the running session to the local server, whose minute poll says when the price reaches them
+  // (lab/dr_voice.py; a level reached before it was handed over is not said)
+  let TP_VOICE = { sig: null, t: 0 };
+  function tpVoice(ctx) {
+    const F = ctx.F;
+    if (!F || !F._tp || !F._tp.w || F.brk || A.src !== 'live' || st.rp != null || !ctx.s) return;
+    const levels = tpLevels(F).filter(L => L.p.pct != null).map(L => ({ q: L.q, price: F.u2p(L.k / 10) }));
+    const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels }), t = Date.now();
+    if (body === TP_VOICE.sig && t - TP_VOICE.t < 60000) return;
+    TP_VOICE = { sig: body, t };
+    fetch('/api/voice/levels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch(() => { /* no voice, the chart stays */ });
+  }
   function tpReachMarks(c, F, A_, top0, bot0) {
     for (const L of tpLevels(F)) {
-      const y = Math.round(V.Y(F.u2p(L.k / 10))) + 0.5;
+      const y = Math.round(V.Y(F.u2p(L.k / 10)));                 // 2 px wide: on the pixel edge (operator 25.11: bolder)
       if (y < top0 || y > bot0) continue;
-      c.save(); c.strokeStyle = rgba(cfg.X, 0.8); c.lineWidth = 1; c.setLineDash(L.q === 70 ? [] : [3, 3]);
+      c.save(); c.strokeStyle = rgba(cfg.X, 0.9); c.lineWidth = 2; c.setLineDash(L.q === 70 ? [] : [6, 4]);
       c.beginPath(); c.moveTo(A_.x + 2, y); c.lineTo(A_.x + A_.w - 2, y); c.stroke(); c.restore();
-      c.font = '700 9.5px ' + FONT; c.textBaseline = 'bottom'; c.fillStyle = rgba(cfg.X, 0.95);
-      const t = 'дошли ' + L.q + ' % · ' + sd(L.k / 10);
-      c.fillText(t, A_.x + A_.w - c.measureText(t).width - 6, y - 1);
+      // operator 24.11: the words UNDER their line, on a dark plate, never over the bars' numbers (drawProjRX keeps
+      // their rows free: tpReachRows)
+      c.font = '700 9.5px ' + FONT; c.textBaseline = 'top';
+      const t = L.q + '% · ' + sd(L.k / 10), tw = c.measureText(t).width, tx = A_.x + A_.w - tw - 6;
+      c.fillStyle = 'rgba(11,12,16,.88)'; c.fillRect(tx - 3, y + 1, tw + 6, 12);
+      c.fillStyle = rgba(cfg.X, 0.95); c.fillText(t, tx, y + 2);
+    }
+  }
+  // the rows the level words take in the price column, so its percentages there step aside
+  const tpReachRows = (F, top0, bot0) => tpLevels(F).map(L => Math.round(V.Y(F.u2p(L.k / 10))) + 7).filter(y => y > top0 && y < bot0);
+  // the same levels across the whole chart, under the candles (operator 24.11: the lines do not stop at the column)
+  function tpReachLines(c, F) {
+    for (const L of tpLevels(F)) {
+      const y = Math.round(V.Y(F.u2p(L.k / 10)));                 // 2 px wide: on the pixel edge (operator 25.11: bolder)
+      if (y < 0 || y > V.plot.h) continue;
+      c.save(); c.strokeStyle = rgba(cfg.X, 0.7); c.lineWidth = 2; c.setLineDash(L.q === 70 ? [] : [6, 4]);
+      c.beginPath(); c.moveTo(0, y); c.lineTo(V.plot.w, y); c.stroke(); c.restore();
     }
   }
   // ---------- TP-2.0 Ч13: how the DR ended for the family's sessions that by this clock had gone as deep ----------
@@ -343,20 +390,67 @@
     for (const q of F.ev.R.pts) {
       if (q.b < W[0] || q.b >= W[1]) continue;
       const key = q.k + '|' + q.b;
-      const cell = cells.get(key) || { k: q.k, b: q.b, n: 0, t0: F.f + 15 * q.b, t1: F.f + 15 * (q.b + 1) };
+      const cell = cells.get(key) || { k: q.k, b: q.b, n: 0, ahead: 0, t0: F.f + 15 * q.b, t1: F.f + 15 * (q.b + 1) };
       cell.n++;
+      if (q.t + 5 > reach.sl) cell.ahead++;
       cells.set(key, cell);
     }
-    const ordered = [...cells.values()];
-    const ahead = ordered.filter(q => q.t1 > reach.sl && reach.okCell('R', q.k, q.b));
-    const pool = ahead.length ? ahead : ordered;
-    pool.sort((a, b) => b.n - a.n || (ahead.length ? a.b - b.b : b.b - a.b) || b.k - a.k);
+    const pool = [...cells.values()].filter(q => q.ahead > 0 && reach.okCell('R', q.k, q.b));
+    pool.sort((a, b) => b.n - a.n || a.b - b.b || b.k - a.k);
     const q = pool[0];
     if (!q) return null;
     const pass = evPass(F, 'R', 'region', [q.k, q.k + 1], [q.t0, q.t1], q.n);
-    return { ...q, pass, active: !!ahead.length, shown: !!pass.checked && !pass.violation };
+    // At an interior M5 cut, subtract two verified clock counts on the same price band.
+    const clocks = reach.sl > q.t0 && reach.sl < q.t1 ? [reach.sl, q.t1].map(cut => {
+      const n = F.ev.R.pts.filter(p => p.k === q.k && p.t + 5 > cut).length;
+      return clockPass(F, 'R', { k0: q.k, k1: q.k + 1 }, 'LATER', cut, n);
+    }) : [];
+    const remaining = clocks.length ? clocks[0].yes_count - clocks[1].yes_count : q.n;
+    const shown = !!pass.checked && !pass.violation;
+    const count = shown && clocks.every(p => p.checked && !p.violation) && remaining === q.ahead ? remaining : null;
+    return { ...q, pass, clocks, count, active: true, shown };
   }
   function tpFocusColor(q) { return q.active ? mixW(cfg.R, 0.38) : cfg.projDoneC; }
+  // One active-zone marker across R and X. The clock and today's closed M5 decide visibility.
+  function tpPulse(ctx) {
+    const el = dom('tp-pulse'), F = ctx.F;
+    if (!F?._tp || st.mode !== 'bounds' || !st.L.zones || continuationMode() || ancOn() || antOn() || ctx.s.failed != null) {
+      el.hidden = true; return;
+    }
+    const reach = reachOf(F, ctx), sl = reach.sl;
+    if (!F._tp.w || !reach.known || !reach.cur.X || sl >= F.end) { el.hidden = true; return; }
+    const activeR = [{ w: F._tp.w, G: F }, ...tpOthers(ctx)].find(({ w }) => {
+      const W = tpWinT(F, w);
+      return W && sl >= W[0] && sl < W[1];
+    });
+    const cells = [];
+    for (const [ev, G] of [['R', activeR?.G], ['X', F]]) {
+      if (!G) continue;
+      const r = G === F ? reach : reachOf(G, ctx);
+      if (!r.known) continue;
+      const zones = G.zones[ev]?.zones || [], status = zoneStatus(G, ctx, ev), counts = new Map(), eligible = new Map();
+      for (const q of G.ev[ev].pts) {
+        const t0 = G.f + 15 * q.b, key = q.k + '|' + q.b;
+        if (q.t + 5 <= sl || sl < t0 || sl >= t0 + 15 || !r.okCell(ev, q.k, q.b)) continue;
+        const i = G.zcell[ev].get(key);
+        if (i == null || status[i] !== 'POSSIBLE' || zoneHeld(G, ev, i)) continue;
+        if (!eligible.has(i)) eligible.set(i, visitState(G, ctx, null, null, zones[i], true).state === 'PENDING');
+        if (!eligible.get(i)) continue;
+        const cell = counts.get(key) || { ev, G, k: q.k, t0, n: 0 };
+        cell.n++; counts.set(key, cell);
+      }
+      cells.push(...counts.values());
+    }
+    cells.sort((a, b) => b.n - a.n || a.ev.localeCompare(b.ev) || a.k - b.k);
+    for (const q of cells) {
+      const [top, bot] = cellY(q.G, q.k, q.k + 1);
+      const end = Math.min(q.t0 + 15, q.G.end), x = V.X((sl + end) / 2), y = (top + bot) / 2;
+      if (x < 8 || x > V.plot.w - 8 || y < 8 || y > V.plot.h - (V.bandOv || 0) - 8) continue;
+      el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.color = cfg[q.ev];
+      el.dataset.event = q.ev; el.hidden = false; return;
+    }
+    el.hidden = true;
+  }
   function tpFocusPlot(c) {
     const q = V.tpFocus;
     if (!q?.shown) return;
@@ -369,6 +463,24 @@
     if (!q.active) c.setLineDash([3, 3]);
     c.fillRect(x0, top, x1 - x0, bot - top);
     c.strokeRect(x0, top, x1 - x0, bot - top);
+    c.restore();
+  }
+  function tpFocusCount(c) {
+    const q = V.tpFocus;
+    if (q?.count == null) return;
+    const [top, bot] = cellY(V.ctx.F, q.k, q.k + 1), x0 = V.X(q.t0), x1 = V.X(q.t1);
+    const text = q.count + '/' + q.pass.N, fs = Math.min(9, bot - top - 4);
+    if (fs < 7) return;
+    c.save();
+    c.font = '500 ' + fs + 'px ' + FONT;
+    const tw = c.measureText(text).width, w = Math.min(tw, x1 - x0 - 4);
+    if (w >= tw * 0.8) {
+      const x = (x0 + x1) / 2, y = (top + bot) / 2;
+      c.fillStyle = q.active ? 'rgba(255,255,255,.76)' : 'rgba(255,255,255,.50)';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(text, x, y, w);
+      V.tpFocusCountLabel = text;
+    }
     c.restore();
   }
   function tpBand(c, ctx) {
@@ -398,6 +510,7 @@
     const mx = Math.max(mxE.R, mxE.X), yOf = (ev, s) => cy + dir[ev] * (1 + half * Math.min(1, Math.max(0, s) / mxE[ev]));
     const bunchOf = b => tp.bunches.find(u => b >= u.b0 && b < u.b1), xc = P.xc, xBunchOf = b => xc && xc.bunches.find(u => b >= u.b0 && b < u.b1);
     const Wsel = P.w && tp.windows[P.w];
+    const scenario = V.tpScenario;
     V.bandCols = []; V.bandVals = []; V.caps = []; V.hills = []; V.tpCaps = []; V.tpLines = [];
     const labels = [];
     for (let b = 0; b < F.nb; b++) {
@@ -417,9 +530,23 @@
         if (closeX) a *= 0.55;                                // the tops of the last 15 minutes: a move not ended before the close
         if (lit) a = Math.max(a, 0.5);
         if (bu) a = Math.max(a, (past ? 0.3 : 0.5) + 0.45 * share / mxE[ev]);   // a bunch: brighter (the author's darker time mode)
-        c.fillStyle = rgba(cfg[ev], Math.min(1, a * cfg.stripA / 80));
+        // operator 25.11: the hue says WHAT (R amber, X blue), grey says the 15 minutes are over; whether the window is
+        // still open is said by its capsule (green / grey), not by the columns
+        c.fillStyle = rgba(past ? cfg.projDoneC : cfg[ev], Math.min(1, a * cfg.stripA / 80));
         const y = yOf(ev, share);
         c.fillRect(x0, Math.min(cy + dir[ev], y), x1 - x0, Math.abs(y - cy) - 1);
+        const visit = ev === 'R' && scenario?.visits.get(b);
+        if (visit) {
+          const active = scenario.active?.b === b, top = Math.min(cy + dir.R, y), height = Math.abs(y - cy) - 1;
+          c.save();
+          c.strokeStyle = cfg.visitC;
+          if (active && height > 1) { c.lineWidth = 2; c.strokeRect(x0 + 1, top + 1, Math.max(1, x1 - x0 - 2), Math.max(1, height - 2)); }
+          if (x1 - x0 >= 12 && height >= 11) {
+            c.font = '700 13px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = cfg.visitC;
+            c.fillText('✓', (x0 + x1) / 2, top + height / 2);
+          }
+          c.restore();
+        }
         if (closeX && Math.abs(y - cy) > 3) { c.save(); c.strokeStyle = rgba(cfg.X, 0.55); c.lineWidth = 1; c.setLineDash([2, 2]); c.strokeRect(Math.round(x0) + 0.5, Math.round(Math.min(cy + dir.X, y)) + 0.5, Math.max(1, Math.round(x1 - x0) - 1), Math.max(1, Math.round(Math.abs(y - cy) - 1) - 1)); c.restore(); }
         if (lit) labels.push({ x: (x0 + x1) / 2, y: dir[ev] < 0 ? y - 7 : y + 8, t: ppTxt(ev === 'R' ? tpShare(F, b, b + 1) : evPass(G, ev, 'time_cell', null, [t0, t0 + 15], n)).replace('%', ''), col: cfg[ev] });
       }
@@ -430,7 +557,8 @@
       if (p.pct == null) continue;
       // beyond the apex column's end, or inside it when the column fills its half (the window lane stays clear)
       const n = nR.get(u.peak) || 0, x = (V.X(F.f + 15 * u.peak) + V.X(F.f + 15 * u.peak + 15)) / 2, y = yOf('R', n / NR), inside = Math.abs(y - cy) > half - 10;
-      labels.push({ x, y: y + dir.R * (inside ? -8 : 9), t: ppTxt(p), col: inside ? '#F4F1EC' : mixW(cfg.R, 0.25), big: true });
+      const active = scenario?.active && scenario.active.b >= u.b0 && scenario.active.b < u.b1;
+      labels.push({ x, y: y + dir.R * (inside ? -8 : 9), t: ppTxt(p), col: active ? cfg.visitC : inside ? '#F4F1EC' : mixW(cfg.R, 0.25), big: true });
     }
     // the same for the window's tops X (their share of T_W)
     if (xc) for (const u of xc.bunches) {
@@ -440,6 +568,7 @@
       labels.push({ x, y: y + dir.X * (inside ? -8 : 9), t: ppTxt(p), col: inside ? '#EEF5FF' : mixW(cfg.X, 0.25), big: true });
     }
     // the lines of the clock: the median solid, the 70 % mark dashed, each in its event's half
+    const lineMarks = [];
     for (const L of tpLines(F)) {
       const x = Math.round(V.X(L.cut)) + 0.5;
       if (x < B.x || x > B.x + B.w) continue;
@@ -447,11 +576,21 @@
       c.save(); c.strokeStyle = rgba(cfg[L.ev], held ? 0.25 : on ? 1 : 0.85); c.lineWidth = on ? 2 : 1.3; c.setLineDash(L.id === 'p70' ? [4, 3] : []);
       c.beginPath(); c.moveTo(x, y0); c.lineTo(x, y1); c.stroke(); c.restore();
       // a short mark at the outer end, the median one row further out than the 70 % mark, so close lines stay readable
-      c.font = '700 9.5px ' + FONT; c.textBaseline = 'middle'; c.fillStyle = rgba(cfg[L.ev], held ? 0.4 : 0.95);
-      c.fillText(L.id === 'median' ? '½' : '70%', x + 3, cy + dir[L.ev] * (half - (L.id === 'median' ? 4 : 15)));
-      V.tpLines.push({ ev: L.ev, id: L.id, x, y0: Math.min(y0, y1), y1: Math.max(y0, y1) });
+      // operator 24.11: the mark on a dark plate right of its line; the column numbers nearby step aside (below)
+      c.font = '700 9.5px ' + FONT; c.textBaseline = 'middle';
+      const mt = L.id === 'median' ? '½' : '70%', mw = c.measureText(mt).width, my = cy + dir[L.ev] * (half - (L.id === 'median' ? 4 : 15));
+      c.fillStyle = 'rgba(10,11,15,.85)'; c.fillRect(x + 1, my - 6, mw + 4, 12); lineMarks.push([x + 1, my - 6, x + mw + 5, my + 6]);
+      c.fillStyle = rgba(cfg[L.ev], held ? 0.4 : 0.95); c.fillText(mt, x + 3, my);
+      V.tpLines.push({ ev: L.ev, id: L.id, x, y0: Math.min(y0, y1), y1: Math.max(y0, y1), ly: cy + dir[L.ev] * (half - (L.id === 'median' ? 4 : 15)) });
     }
-    for (const L of labels) { c.font = (L.big ? '700 10.5px ' : '700 10.5px ') + FONT; c.fillStyle = L.col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(L.t, L.x, Math.max(B.y + 7, Math.min(B.y + B.h - 7, L.y))); c.textAlign = 'left'; }
+    const placedL = [];
+    for (const L of labels) {
+      c.font = '700 10.5px ' + FONT; const w = c.measureText(L.t).width, ly = Math.max(B.y + 7, Math.min(B.y + B.h - 7, L.y)), r = [L.x - w / 2 - 2, ly - 7, L.x + w / 2 + 2, ly + 7];
+      const hit = q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1];
+      if (!L.big && (lineMarks.some(hit) || placedL.some(hit))) continue;   // operator 24.11: no number over another or over ½ / 70 %
+      placedL.push(r);
+      c.fillStyle = L.col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(L.t, L.x, ly); c.textAlign = 'left';
+    }
     // the windows in the place of the zone capsules: the selected one outlined, the others a soft fill; «до окна» and «позже»
     // quieter. Each carries its name and its share of T (core §7: «у W % true-сессий откат до вершины был в этом окне»).
     const shares = TP_WINDOWS.filter(w => tp.windows[w]).map(w => ({ w, W: tp.windows[w], p: tpShare(F, tp.windows[w][0], tp.windows[w][1]) }));
@@ -460,20 +599,21 @@
       const x0 = V.X(F.f + 15 * W[0]) + 1, x1 = V.X(F.f + 15 * W[1]) - 1, wd = x1 - x0, y0 = dir.R < 0 ? B.y + 3 : B.y + B.h - 3 - LH + 2;
       if (x1 < B.x || x0 > B.x + B.w || wd < 4) continue;
       const on = w === P.w, hov = !!(h && (h.k === 'tpwin' || h.k === 'tpzone') && h.id === w), side = w === 'BEFORE' || w === 'LATE', r = Math.pow((p.pct || 0) / capMax, 0.7);
+      const hit = tpWindowVisit(F, ctx, w), cc = tpWindowColor(F, ctx, w, hit);
       c.save(); c.globalAlpha = on || hov ? 1 : 0.8;
-      c.fillStyle = rgba(cfg.R, Math.min(1, ((on ? 0.3 : 0.1 + 0.16 * r) * (side ? 0.6 : 1) + (hov ? 0.08 : 0)) * cfg.capA / 100)); roundRect(c, x0, y0, wd, LH, LH / 2); c.fill();
-      if (on || hov) { c.strokeStyle = rgba(cfg.R, on ? 0.75 : 0.5); c.lineWidth = 1; roundRect(c, x0 + 0.5, y0 + 0.5, wd - 1, LH - 1, LH / 2); c.stroke(); }
+      c.fillStyle = rgba(cc, Math.min(1, ((on ? 0.3 : 0.1 + 0.16 * r) * (side ? 0.6 : 1) + (hov ? 0.08 : 0)) * cfg.capA / 100)); roundRect(c, x0, y0, wd, LH, LH / 2); c.fill();
+      if (on || hov) { c.strokeStyle = rgba(cc, on ? 0.75 : 0.5); c.lineWidth = 1; roundRect(c, x0 + 0.5, y0 + 0.5, wd - 1, LH - 1, LH / 2); c.stroke(); }
       c.beginPath(); c.rect(x0 + 2, y0, wd - 4, LH); c.clip();
       c.textBaseline = 'middle';
       let x = x0 + 9;
       c.font = '700 10.5px ' + FONT;
       const nw = c.measureText(TP_NAME[w]).width, pw = pctW(c, ppTxt(p), '700 ', 10.5 + (on ? 1 : 0));
-      c.font = '700 10.5px ' + FONT; c.fillStyle = rgba(side ? '#B8BEC9' : mixW(cfg.R, 0.2), Math.min(1, (on ? 1 : 0.85) * cfg.capTxt / 100));
+      c.font = '700 10.5px ' + FONT; c.fillStyle = rgba(side && !hit ? '#B8BEC9' : mixW(cc, 0.35), Math.min(1, (on ? 1 : 0.85) * cfg.capTxt / 100));
       if (wd >= nw + 14) { c.fillText(TP_NAME[w], x, y0 + LH / 2 + 0.5); x += nw + 6; }
       // a narrow window keeps its name; its share is then in its title and in the panel
-      if (wd >= nw + pw + 20) pctDraw(c, ppTxt(p), x, y0 + LH / 2 + 0.5, '700 ', 10.5 + (on ? 1 : 0), rgba(mixW(cfg.R, 0.35), Math.min(1, (on ? 1 : 0.8) * cfg.capTxt / 100)));
+      if (wd >= nw + pw + 20) pctDraw(c, ppTxt(p), x, y0 + LH / 2 + 0.5, '700 ', 10.5 + (on ? 1 : 0), rgba(mixW(cc, 0.45), Math.min(1, (on ? 1 : 0.8) * cfg.capTxt / 100)));
       c.restore();
-      V.tpCaps.push({ id: w, box: [x0, y0, wd, LH] });
+      V.tpCaps.push({ id: w, box: [x0, y0, wd, LH], color: cc, visitedAt: hit?.t ?? null });
     }
     // the centre line, the slice, the names of the halves, the unknown mass (R of T, X of the window), as drawBand
     const xF = V.X(F.f), xE = V.X(F.end);
@@ -502,9 +642,14 @@
   }
   function tpHit(x, y) {
     const inBox = a => x >= a.box[0] && x <= a.box[0] + a.box[2] && y >= a.box[1] && y <= a.box[1] + a.box[3];
-    const w = (V.tpCaps || []).find(inBox);
+    // a capsule under the mouse holds it a few pixels beyond its edge, so a small tremor of the hand does not flip the
+    // screen between the window and a 15-minute column (operator 24.11: «мельтешит»)
+    const h0 = st.hover, held = a => h0 && h0.k === 'tpwin' && h0.id === a.id && x >= a.box[0] - 4 && x <= a.box[0] + a.box[2] + 4 && y >= a.box[1] - 8 && y <= a.box[1] + a.box[3] + 8;
+    const w = (V.tpCaps || []).find(held) || (V.tpCaps || []).find(inBox);
     if (w) return { k: 'tpwin', id: w.id, src: 'strip' };
-    const L = (V.tpLines || []).find(q => Math.abs(x - q.x) <= 3 && y >= q.y0 - 2 && y <= q.y1 + 2);
+    // a line of the clock answers only at its mark («½», «70%»), not along its whole height: passing the mouse across the
+    // columns no longer flips between a column and a line (operator 24.11)
+    const L = (V.tpLines || []).find(q => x >= q.x - 3 && x <= q.x + 24 && Math.abs(y - q.ly) <= 7);
     if (L) return { k: 'tpline', ev: L.ev, id: L.id, src: 'strip' };
     return null;
   }
@@ -519,6 +664,55 @@
     let best = null;
     for (const [b, n] of tp.cells) if (b >= W[0] && b < W[1] && (!best || n > best.n)) best = { b, n };
     return best && { b: best.b, n: best.n, t0: F.f + 15 * best.b, t1: F.f + 15 * best.b + 15 };
+  }
+  // Colour reflects an observed visit to a registered R place, never the passage of time alone.
+  function tpWindowVisit(F, ctx, w) {
+    const G = tpSnap(ctx.D, ctx.s, w, F._tp.T);
+    let first = null;
+    for (const z of G?.zones.R?.zones || []) {
+      const v = visitState(G, ctx, null, null, z, true);
+      if (v.state === 'VISITED' && (!first || v.t < first.t)) first = { G, z, t: v.t };
+    }
+    return first;
+  }
+  function tpWindowColor(F, ctx, w, hit = tpWindowVisit(F, ctx, w)) {
+    const W = F._tp.clock.windows[w];
+    return hit ? cfg.workedC : F.f + 15 * W[1] <= sliceOf(ctx) ? cfg.projDoneC : cfg.okC;
+  }
+  // The candles provide ordered evidence for a visit and a separate extension.
+  function tpScenario(ctx) {
+    const F = ctx.F;
+    if (!F?._tp) return null;
+    const cut = Math.min(sliceOf(ctx), F.end), visits = new Map();
+    const rows = todayRows(F, ctx).filter(r => r.T <= cut);
+    const byTime = new Map(rows.map(r => [r.T, r]));
+    const extremes = new Map();
+    let high = actClose(F, ctx), complete = high != null;
+    for (let t = F.act0 + 5; t <= cut; t += 5) {
+      const row = byTime.get(t);
+      if (!row || !complete) { complete = false; break; }
+      high = Math.max(high, row.hi);
+      extremes.set(t, high);
+    }
+    let active = null;
+    for (const w of TP_WINDOWS) {
+      if (!F._tp.clock.windows[w]) continue;
+      const G = tpSnap(ctx.D, ctx.s, w, F._tp.T);
+      for (const z of G?.zones.R?.zones || []) {
+        const visit = visitState(G, ctx, null, null, z, true);
+        if (visit.state !== 'VISITED') continue;
+        const t = visit.t, b = Math.floor((t - 5 - F.f) / 15);
+        const threshold = extremes.get(t);
+        const extension = threshold == null ? null : rows.find(r => r.T > t && extremes.has(r.T) &&
+          (!ctx.s.failed || r.T < ctx.s.failed) && r.hi > threshold)?.T ?? null;
+        const evidence = { G, z, w, t, b, extension };
+        const prev = visits.get(b);
+        if (!prev || (extension != null && prev.extension == null) ||
+          ((extension == null) === (prev.extension == null) && t < prev.t)) visits.set(b, evidence);
+        if (extension != null && (!active || t > active.t)) active = evidence;
+      }
+    }
+    return { visits, active: complete && !ctx.s.failed && cut < F.end ? active : null };
   }
   // ---------- the pullback places of the other windows, always on the chart (operator 05.11) ----------
   // «Почему… на откат R я вижу только одно созвездие в W1… сделай так, чтобы я видел позже созвездие, тоже откаты, а не
@@ -595,8 +789,9 @@
     if (!z || zoneHeld(G, 'R', h.i)) return;
     const bs = z.cell_mask.map(q => q[1]), ks = z.cell_mask.map(q => q[0]), t0 = G.f + 15 * Math.min(...bs), t1 = G.f + 15 * (Math.max(...bs) + 1);
     const look = zoneStatus(G, ctx, 'R')[h.i], spent = expiredLook(look);
-    V.lk = { ev: 'R', src: 'zone', t0, t1, k0: Math.min(...ks), k1: Math.max(...ks) + 1, sl: sliceOf(ctx), spent, hold: look === 'HOLDS', marker: targetMarker(G, ctx, 'R', z) };
-    V.win = Object.assign({ pA: null, pB: null }, V.win || {}, { t0, t1, col: spent ? stateCol(cfg.R, 'spent') : cfg.R });
+    const tl = targetLook(G, ctx, { t1, look, z });
+    V.lk = { ev: 'R', src: 'zone', t0, t1, k0: Math.min(...ks), k1: Math.max(...ks) + 1, sl: sliceOf(ctx), spent, hold: look === 'HOLDS', tl, marker: targetMarker(G, ctx, 'R', z) };
+    V.win = Object.assign({ pA: null, pB: null }, V.win || {}, { t0, t1, col: tl.col });
   }
   // a click on such a place puts its window on screen and keeps the place under the inspector
   function tpPinGhost(h) { TP.pin = h.id; st.ev = 'R'; st.pin = null; st.pinZone = h.i + 1; st.hover = null; tip.hidden = true; render(true); }
@@ -608,7 +803,8 @@
     const P = F._tp, tp = P.clock, W = tp.windows[h.id];
     if (!W) return '';
     const p = tpShare(F, W[0], W[1]), on = P.w === h.id, G = ctx ? tpSnap(ctx.D, ctx.s, h.id, P.T) : null, set = 'сессий окна ' + TP_NAME[h.id];
-    let when = '';
+    const seen = ctx && tpWindowVisit(F, ctx, h.id);
+    let when = seen ? '<div class="il" style="color:' + cfg.visitC + '">Посещено место ' + esc(seen.z.label) + ' · ' + clk(seen.t) + '</div>' : '';
     const pk = tpWinPeak(F, h.id);
     if (G && pk) {
       const n = G.ev.R.T.get(pk.b) || 0, pP = evPass(G, 'R', 'time_cell', null, [pk.t0, pk.t1], n);
@@ -652,19 +848,67 @@
     const u = P.clock.bunches.find(q => b >= q.b0 && b < q.b1), w = TP_WINDOWS.find(k => P.clock.windows[k] && b >= P.clock.windows[k][0] && b < P.clock.windows[k][1]);
     const xu = P.xc && P.xc.bunches.find(q => b >= q.b0 && b < q.b1), close = P.xc && b1 > P.xc.bHi;
     const row = (ev, p, set) => '<div class="ib"><i style="color:' + cfg[ev] + '">' + lbl(p.estimand, 'two_row', { ev, name: (ev === 'R' ? T : F).names[ev].toLowerCase() }) + '</i><span class="k"> ' + set + ' </span><b>' + ppTxt(p) + '</b></div>';
-    return '<div class="ih">' + clk(t0) + '–' + clk(t1) + (w ? ' · ' + TP_NAME[w] : '') + (u ? ' · пучок ' + clk(F.f + 15 * u.b0) + '–' + clk(F.f + 15 * u.b1) : '') + '</div>' +
+    const s = h.ev !== 'X' && (V.tpScenario?.active?.b === b ? V.tpScenario.active : V.tpScenario?.visits.get(b));
+    const observed = s ? '<div class="is">Посещение в ' + clk(s.t) + (s.extension == null ? '' : ' → расширение в ' + clk(s.extension)) + '</div>' : '';
+    return '<div class="ih">' + clk(t0) + '–' + clk(t1) + (w ? ' · ' + TP_NAME[w] : '') + (u ? ' · пучок ' + clk(F.f + 15 * u.b0) + '–' + clk(F.f + 15 * u.b1) : '') + '</div>' + observed +
       '<div class="iq">' + lbl('FF:R-BEFORE-X', 'q_window') + '</div>' + row('R', pR, 'true') + row('X', pX, TP_NAME[P.w || 'W1']) +
       (xu ? '<div class="is" style="color:' + cfg.X + '">пучок вершин ' + clk(F.f + 15 * xu.b0) + '–' + clk(F.f + 15 * xu.b1) + '</div>' : '') +
       (close ? '<div class="is">Вершина в последние 15 минут сессии: ход не кончился до закрытия — это не место вершины.</div>' : '') + ifoot(T, lbl('FF:SHARE-STEP', 'foot_time'));
   }
   // the R-side depth under the mouse in the price column (operator 03.11: not drawn, only a number when asked): of the
   // window's sessions, those whose pullback went deeper than this band's lower edge (EST:B-RX-BAND-R over the deeper cells)
+  function tpDepthPass(F, k) {
+    const D = F.ev.R, n = D.pts.filter(q => q.k < k).length;
+    return pp(F, { estimand: 'EST:B-RX-BAND-R', params: { k0: -100000, k1: k }, event_id: 'R', region_kind: 'price_band', exact_price_bounds: [-100000, k], time_bounds: null, start_rule: F.from, end_rule: 'до ' + clk(F.end),
+      yes_count: n, unknown_count: D.unknown, no_event_count: D.none, display_scope: 'inspector', phrase: lbl('EST:B-RX-BAND-R', 'phrase', { name: F.names.R.toLowerCase(), ev: 'R', what: F.what.R, band: '< ' + sd(k / 10) }), horizon: hzOf(F) });
+  }
   function tpDepthLine(F, h) {
     if (!F._tp || (h.ev || st.ev) !== 'R') return '';
-    const n = F.ev.R.pts.filter(q => q.k < h.k0).length, D = F.ev.R;
-    const p = pp(F, { estimand: 'EST:B-RX-BAND-R', params: { k0: -100000, k1: h.k0 }, event_id: 'R', region_kind: 'price_band', exact_price_bounds: [-100000, h.k0], time_bounds: null, start_rule: F.from, end_rule: 'до ' + clk(F.end),
-      yes_count: n, unknown_count: D.unknown, no_event_count: D.none, display_scope: 'inspector', phrase: lbl('EST:B-RX-BAND-R', 'phrase', { name: F.names.R.toLowerCase(), ev: 'R', what: F.what.R, band: '< ' + sd(h.k0 / 10) }), horizon: hzOf(F) });
+    const p = tpDepthPass(F, h.k0);
     return '<div class="ir">глубже ' + sd(h.k0 / 10) + ' SD у сессий окна ' + TP_NAME[F._tp.w || 'W1'] + '<b>' + ppTxt(p) + '</b></div>';
+  }
+  function tpDrawRDepth(c, ctx, A_, top, bottom) {
+    const F = ctx.F, w = F._tp.w, W = tpWinT(F, w), points = F.ev.R.pts;
+    if (!W || points.length < 5) return;
+    const ks = points.map(q => q.k).sort((a, b) => b - a);
+    const k50 = ks[Math.ceil(ks.length / 2) - 1], k70 = ks[Math.ceil(0.7 * ks.length) - 1];
+    const y = k => V.Y(F.u2p(k / 10)), near = Math.abs(y(k50) - y(k70)) < 15;
+    const windowName = TP_NAME[w];
+    const marks = near ? [{ k: k70, median: k50, text: '½ · 70-й R · ' + windowName }]
+      : [{ k: k50, text: '½ R' }, { k: k70, text: '70-й R · ' + windowName }];
+    const sl = sliceOf(ctx), reached = reachOf(F, ctx).ext.R, x = A_.x + A_.w - 10;
+    V.tpRDepth = [];
+    c.save(); c.font = '600 9px ' + FONT; c.textAlign = 'right'; c.textBaseline = 'middle';
+    for (const m of marks) {
+      const yy = y(m.k);
+      if (yy < top + 7 || yy > bottom - 7) continue;
+      const opacity = sl >= W[1] ? 0.40 : sl < W[0] || (reached != null && m.k * F.w0t >= reached) ? 0.60 : 0.96;
+      const p = tpDepthPass(F, m.k), median = m.median != null ? tpDepthPass(F, m.median) : null;
+      if ((!p.checked && !p.violation) || median && !median.checked && !median.violation) V.tpRDepthPending = true;
+      if (!p.checked || p.violation || median && (!median.checked || median.violation)) continue;
+      const width = c.measureText(m.text).width, left = x - 11 - width;
+      c.fillStyle = C.axis; c.fillRect(left - 2, yy - 6, width + 3, 12);
+      c.fillStyle = rgba('#F6C9A6', opacity); c.fillText(m.text, x - 11, yy);
+      c.strokeStyle = c.fillStyle; c.beginPath(); c.moveTo(x - 8, yy); c.lineTo(x, yy); c.stroke();
+      if (median && m.median !== m.k && y(m.median) >= top && y(m.median) <= bottom) {
+        c.beginPath(); c.moveTo(x - 5, y(m.median)); c.lineTo(x, y(m.median)); c.stroke();
+      }
+      V.tpRDepth.push({ ...m, p, w, opacity, box: [left - 3, yy - 7, x + 1, yy + 7] });
+    }
+    c.restore();
+  }
+  function tpRDepthTip(F, h) {
+    const m = (V.tpRDepth || []).find(q => q.k === h.level);
+    if (!m) return '';
+    const line = (k, p, name) => {
+      const known = p.N - p.unknown_count - p.no_event_count;
+      return '<div class="ir"><span>' + name + ' · ' + sd(k / 10) + ' SD · ' + px(F.u2p(k / 10)) +
+        '</span><b>' + (known - p.yes_count) + ' из ' + known + ' мельче или в этой полосе · ' + p.yes_count + ' глубже</b></div>';
+    };
+    return '<div class="ih">Глубина ' + TP_NAME[m.w] + '</div>' +
+      (m.median != null && m.median !== m.k ? line(m.median, tpDepthPass(F, m.median), '½ R') : '') +
+      line(m.k, m.p, m.median === m.k ? '½ · 70-й R' : m.text.startsWith('½') && m.median == null ? '½ R' : '70-й R') +
+      '<div class="if">Из сессий выбранного окна, в которых DR устоял и известна глубина отката до вершины.</div>';
   }
   // the X-side ladder at a place of tops (core 1.4, the author's «targets»): of the window's sessions, those whose top
   // reached this band's lower edge or went further (EST:B-RX-BAND-X from the edge up; a top of the last 15 minutes

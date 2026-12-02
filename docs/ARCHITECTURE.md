@@ -84,6 +84,8 @@ Tick sizes: NQ, ES 0.25; YM 1. History bars carry the **close** minute of each M
 | `GET /api/d24/dates?instrument=NQ` | design 24: every trading date of the base with the sessions whose first confirmation is established that day (`[[date, "AOR"], …]`) |
 | `GET /api/d24/now?instrument=NQ&session=RDR[&date=…][&at=…][&view=…]` | design 24: the layer «Сейчас» of the family at the slice (DR-LAB-NOW-1.0, `lab/now24.py`) |
 | `GET /api/contract` | the compiled machine contract DR-LAB-SC-1.1 (`contract/build/registry.json` with its stamps) and its runtime status (`CONFORMANT` / `CONTRACT_STALE` with reasons) |
+| `POST /api/usage/23-5/events` | body `{schema_version: 1, events: [...]}` from the page of 23.5 (`usage235.js`): the usage journal, written in one transaction to `lab/.runtime/usage-23-5.sqlite3` (`lab/usage235.py`); an `event_id` already stored is ignored, an invalid event is refused alone → `{status, accepted, written, duplicates, rejected}`; same origin only; the only route that writes, and only there |
+| `GET /api/usage/23-5/export?from&to&instrument&session` | the journal of a period (UTC bounds) with its summary, live and review apart, builds, gaps; the report page `/23-5/usage/` reads it; same origin only |
 | `POST /api/d24/verify` | body `{instrument, session, at, date, view, passports: [{id, estimand, params, yes_count, unknown_count, no_event_count, N}]}`: the page's passports recomputed by the reference definitions (`lab/contract.py::verify_passports`) → `{status, snapshot_id, checked, mismatches}`; the server's only POST, it changes nothing |
 
 ### The contract gate (`lab/contract.py`, DR-LAB-SC-1.1; `contract/README.md`)
@@ -435,3 +437,9 @@ The speaker says the instrument, the SD value, “standard deviation”, then �
 and live-source requirements are unchanged. These are local observations, not historical estimands.
 On this Windows installation Zira is the available English female voice. The speaker uses a higher pitch and
 rate 5, measured at about 1.96 times the previous speech speed on the activation and both SD phrases.
+
+### 02.12.2026 · восстановление live и голос по минутам
+
+NQ, ES и YM опрашиваются независимо каждую минуту. При недоступности источника сохраняются свечи и время последнего успешного чтения. После восстановления следующая выборка обновляет живой кеш и дозагружает доступные свечи из окна TradingView. Открытая 23.5 повторяет запрос после ошибки и при событии восстановления сети. Если TradingView содержит только M5, уровни проверяются по минутным снимкам этих свечей. При доступной M1 первое касание определяется по её максимуму или минимуму со сплошным минутным префиксом. Статус источника пишется в `lab/.runtime/live/refresh_status.json`.
+
+Голосовые касания 0,5, 0,7 и 1 SD и зарегистрированные уровни продолжения 70% и 50% используют этот поток. Подтверждение и слом DR остаются событиями закрытой M5. Голос пропускает давние события при восстановлении и сохраняет защиту от повторов. Режим чтения TradingView пассивный.
