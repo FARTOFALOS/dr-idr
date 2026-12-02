@@ -912,7 +912,8 @@
   // ---------- view state ----------
   const st = {
     session: 'RDR', rp: null, v0: 545, v1: 975, p0: null, p1: null, auto: true,
-    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, vib: true, det: true, sweep: false, cells: false },
+    // operator 02.12: the lower window «Окна семьи» (opens on hover, scrolls) is not used: off by default, ⚙ → Слои brings it back
+    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, vib: true, det: false, sweep: false, cells: false },
     ev: 'R', mode: 'bounds', view: 'auto', scope: 'weekday', area: null, tool: false, col: null,
     hover: null, pin: null, mx: -1, my: -1, drag: null, stripH: 46, stripPin: false, menu: false,
     detH: 22, detPin: false, detOver: false, navHover: false
