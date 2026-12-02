@@ -1,7 +1,9 @@
 # DR IDR — entry for agents
 
+**Where things are right now (live checkout, branches, open PRs, known gaps): [`docs/STATE.md`](docs/STATE.md), 02.12.2026.**
+
 **State of this file: 11.11.2026, after the repository cleanup; 22.11 adds the candidate layer «Слой от Anthropic» to the
-23.5 table.** Everything here is current. What used to be layered
+23.5 table; 02.12 the operator's working copy became `main` (see STATE).** Everything here is current. What used to be layered
 history in this file (TP-1.4, the table time × SD, the 15–21.10 integration updates, the 07.10 baseline) is in the
 decision chain [`meaning/07-cepochka-reshenij.md`](meaning/07-cepochka-reshenij.md), in `docs/DECISIONS.md` and in the
 commit `3847a70` (the last `main` before the cleanup: old designs 1–21, the 29.09–15.10 lenses and studies, the
@@ -224,11 +226,12 @@ python -B tests/contract_sc11.py         # the contract: expect ALL GOOD
 
 ## Repository rules
 
-- **`main` is the line.** Work on a branch, push to `main` only on the operator's word. Every commit carries the chain
+- **`main` is the line, and the main checkout runs 23.5 live.** Never switch its branch, reset or clean it; build and
+  test in a worktree (`.worktrees/<name>`), then land the commit on `main`. Push to `main` only on the operator's word. Every commit carries the chain
   of decisions (what changed in meaning, who decided, on what basis, what stays open); the same node goes into
   `meaning/07-cepochka-reshenij.md`.
-- **Pull requests #15–#18 and #26–#28 are superseded by `main`** (decision of 11.11): close them, never merge them; their
-  branches stay as history. #29 (the agent trading stack for NinjaTrader) is a separate open draft. A new PR is opened
+- **Pull requests #15–#18 and #26–#28 are superseded by `main`** (decision of 11.11); #30–#35 are merged into `main`
+  (02.12). Old branches live on as `archive/*` tags (02.12), not as branches. #29 (the agent trading stack for NinjaTrader) is a separate open draft. A new PR is opened
   only for a change the operator wants to review before it lands.
 - Keep the repository clean: a document or study that no code and no current document needs does not stay in `main`.
   A superseded document is removed (it remains in git history), not kept with a «HISTORICAL» banner.

@@ -1,0 +1,51 @@
+# State of the repository · 02.12.2026
+
+The short answer to «what is where, right now». Update this file whenever branches, the live checkout or the
+running screens change. Meaning and decisions stay in [`meaning/07`](../meaning/07-cepochka-reshenij.md) and
+[`AGENTS.md`](../AGENTS.md); this file only says where things are.
+
+## One line
+
+`main` = what the operator runs. On 02.12 the operator's uncommitted working copy (everything used on 23.5 since
+11.11) became `main`; the PRs #30–#35 are merged into it; every other branch is kept as an `archive/*` tag.
+
+## What runs, from where
+
+| What | From | Port / entry |
+|---|---|---|
+| Screen 23.5 (the working screen) | the main checkout `C:\Users\Admin\Claude\dr-idr`, branch `main` | `127.0.0.1:8735/23-5/`, shortcut «DR Lab 23.5» → `start-dr-lab-23-5.cmd` |
+| Screen 24 with R9 (for practice) | worktree `.worktrees/ekran-24-r9`, branch `ekran-24-r9` | `127.0.0.1:8741`, shortcut «DR Lab 24» |
+| Screen 24 classic / integration | the main checkout | `start-dr-lab.cmd` (8767), shortcut «DR Lab — интеграция» |
+| 23.5 → TradingView bridge (70 % / 50 % levels into the «Dark» layout only) | `lab/tv_bridge.py` inside the 23.5 server; receiver `push-levels` in the local repo `tv-palette` | never touches the layout BASE |
+| Trade journal | `lab/trades.py` every 15 min (Windows task `lab/trades_task.ps1`) | private output in `lab/.runtime/trades/` |
+| NinjaTrader M1 archive | `lab/nt_market_archive.py` (+ `lab/nt_market_archive_task.ps1`) | private output in `lab/.runtime/` |
+
+The main checkout is a live tool. Never switch its branch, reset or clean it while 23.5 runs: the server reads
+its files. Build and test in a separate worktree (`git worktree add .worktrees/<name> main`) and bring the
+result back as a commit on `main`.
+
+## Branches and pull requests
+
+- **`main`** — the line. Commit with the chain of decisions (see AGENTS «Repository rules»).
+- **Open:** PR #29 `codex/agent-trading-stack-spec` (draft, the NinjaTrader agent stack; the code itself now lives
+  in the separate repo `FARTOFALOS/modul`). `ekran-24-r9` (screen 24 + R9, used for practice, not merged).
+- **Archived as tags** `archive/<branch>`: every other branch that existed on 02.12 (closed PRs, lenses, studies,
+  earlier screens, Codex and Claude work branches). A tag keeps the exact head; `git checkout archive/<name>` or
+  `git branch <name> archive/<name>` brings it back. Branches already contained in `main` were deleted without a tag.
+- **Kept only locally (not published):** `snapshot/working-copy-2026-11-24` (contains the author's video transcripts,
+  copyrighted) and the backups in `C:\Users\Admin\Claude\_repo-backups-2026-12-02\` (full bundles of 02.12).
+
+## Known gaps (open)
+
+1. **The live checkout lags `main` by the contract fix of 02.12** until 23.5 is restarted: `main` declares the routes
+   `/api/profile`, `/api/circles90`, `/api/voice/levels` in `contract/registry/60-surfaces.yaml` and carries the rebuilt
+   `contract/build/*` and `lab/dist/{23-5,24}/d24.js` (only hashes differ). At the next restart of 23.5:
+   `git -C C:\Users\Admin\Claude\dr-idr checkout -- contract/build lab/dist` then start the shortcut.
+2. `meaning/13-zhurnal-vizualizacii.md` has two entries numbered 64 (05.11 and 06.11) and no 69–70; entries after
+   27.11 carry dates only. Refer to entries by date and title, not by number.
+3. `integration/candidates/build/*` was last built with LinkML 1.12.1; the local `.venv-linkml` has 1.11.1, which
+   writes a slightly different JSON Schema. Rebuild candidates only with 1.12.1, or the diff is noise.
+4. Three old `git stash` entries (SWPC-1.0 drafts, pre-time-SD rollback) are superseded by `main` and by
+   `archive/swpc-1.0-drafts`; kept, not needed.
+5. `tv-palette` (TradingView palette, script versions, the bridge's receiver) is a local git repository without a
+   GitHub remote.
