@@ -8,3 +8,14 @@ __pycache__/
 Thumbs.db
 # the LinkML environment of the machine contract (contract/setup-linkml.ps1 recreates it)
 .venv-linkml/
+# the operator's local working leftovers (02.12.2026 cleanup): hand backups, patch files, agent outputs, transcripts of the
+# author's videos (copyrighted, never published), logs. Keep them local; history lives in git and archive/* tags.
+*.bak
+*.bak-*
+*.js.v[0-9]*
+.claude-*.patch
+_backup/
+_backup-*/
+Claude outputs/
+trans/
+debug.log

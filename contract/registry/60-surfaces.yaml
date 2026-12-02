@@ -82,6 +82,24 @@ surfaces:
     surface_profile: SERVICE
     definitions: SRC:AGENTS
     marking: "the usage journal of 23.5 for a period with its summary (lab/usage235.py); how the screen was used, no market number, no statistic of the method"
+  - id: API:/api/profile
+    sc_ref: ["IMPLEMENTATION"]
+    route: /api/profile
+    surface_profile: SERVICE
+    definitions: SRC:AGENTS
+    marking: "the author's day profile on today's live candles for the panel «Сводка» of 23.5 (lab/day_profile.py); today's facts, no historical statistic of the method"
+  - id: API:/api/circles90
+    sc_ref: ["IMPLEMENTATION"]
+    route: /api/circles90
+    surface_profile: SERVICE
+    definitions: SRC:AGENTS
+    marking: "script 90's 3-6-9 circles as read from TradingView (lab/circles90.py, operator 27.11.2026); a copy of the chart's marks, no statistic"
+  - id: API:/api/voice/levels
+    sc_ref: ["IMPLEMENTATION"]
+    route: /api/voice/levels
+    surface_profile: SERVICE
+    definitions: SRC:AGENTS
+    marking: "POST only, same origin: the 70 % / 50 % levels the page 23.5 shows, handed to the minute voice (lab/dr_voice.py); kept in memory, no new number"
   - id: API:/api/spec
     sc_ref: ["IMPLEMENTATION"]
     route: /api/spec

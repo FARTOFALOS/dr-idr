@@ -12594,6 +12594,36 @@
     "surface_profile": "SERVICE"
    },
    {
+    "definitions": "SRC:AGENTS",
+    "id": "API:/api/profile",
+    "marking": "the author's day profile on today's live candles for the panel «Сводка» of 23.5 (lab/day_profile.py); today's facts, no historical statistic of the method",
+    "route": "/api/profile",
+    "sc_ref": [
+     "IMPLEMENTATION"
+    ],
+    "surface_profile": "SERVICE"
+   },
+   {
+    "definitions": "SRC:AGENTS",
+    "id": "API:/api/circles90",
+    "marking": "script 90's 3-6-9 circles as read from TradingView (lab/circles90.py, operator 27.11.2026); a copy of the chart's marks, no statistic",
+    "route": "/api/circles90",
+    "sc_ref": [
+     "IMPLEMENTATION"
+    ],
+    "surface_profile": "SERVICE"
+   },
+   {
+    "definitions": "SRC:AGENTS",
+    "id": "API:/api/voice/levels",
+    "marking": "POST only, same origin: the 70 % / 50 % levels the page 23.5 shows, handed to the minute voice (lab/dr_voice.py); kept in memory, no new number",
+    "route": "/api/voice/levels",
+    "sc_ref": [
+     "IMPLEMENTATION"
+    ],
+    "surface_profile": "SERVICE"
+   },
+   {
     "definitions": "SRC:SEMANTICS-24",
     "id": "API:/api/spec",
     "marking": "the text of docs/SEMANTICS.md; no statistic",
@@ -12951,7 +12981,7 @@
   "document_sha256_lf": "bdba727622a3bc691822ebef40d58d9509ec45878defa33a0248a3edd99df30b",
   "edition": "DR-LAB-SC-1.1",
   "linkml": "1.11.1",
-  "registry_sha256": "2d7188888cf3dce60503ef12e7ee36813dab087abc101a0c8e22d038a0f2dcb0",
+  "registry_sha256": "69ea3e8c5d84243275f7ce7909bc19ca547dba501af015c0d540a66267478368",
   "runtime_spec_sha256": "9795540070e3c2d2e04f06013481334397c5afe792f18fcb11f9417237d533b7",
   "schema_sha256_lf": "a9f049e03d1f1e7ef9f29d484382f10283bab76578bae5ba2cdbd18eb4d03c11",
   "sources": {
@@ -12963,7 +12993,7 @@
    "contract/registry/40-claims.yaml": "392b75a5463f8d29a7938b6b79f2f1f10d8b0ef48df4589e39a1408091db2490",
    "contract/registry/45-claims-tp.yaml": "040d87bef97116e8051ca098b2bd44b57c441a8ea305bc1dc39b9b5944ba1486",
    "contract/registry/50-validation.yaml": "c64d992d9eb01bece7a11ee3578eae3aad68d25e62e0befb0a2232cb484e3a53",
-   "contract/registry/60-surfaces.yaml": "838bb8920b1ebf9a7557be3815ffc013209a75c3523b71d88a5fde545730bf6c",
+   "contract/registry/60-surfaces.yaml": "df9fdf23a66c0c1af7a6f4dd07ef1d4b6dfa4046f82b246b88b9a98db2babcbb",
    "contract/registry/70-obligations.yaml": "c5baded1777e25e259c687bdb72c0fb707ec966bfd53d1439691e8db3dbc5174",
    "contract/schema/dr_lab_sc.yaml": "a9f049e03d1f1e7ef9f29d484382f10283bab76578bae5ba2cdbd18eb4d03c11",
    "spec/DR-LAB-Semantic-Contract-1.1-(patched).md": "bdba727622a3bc691822ebef40d58d9509ec45878defa33a0248a3edd99df30b"
