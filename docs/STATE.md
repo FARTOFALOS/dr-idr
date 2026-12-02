@@ -32,6 +32,11 @@ result back as a commit on `main`.
 - **Archived as tags** `archive/<branch>`: every other branch that existed on 02.12 (closed PRs, lenses, studies,
   earlier screens, Codex and Claude work branches). A tag keeps the exact head; `git checkout archive/<name>` or
   `git branch <name> archive/<name>` brings it back. Branches already contained in `main` were deleted without a tag.
+- **On GitHub now:** `main`, `codex/agent-trading-stack-spec` (PR #29), `ekran-24-r9`, and 24 `archive/*` tags. All other
+  remote branches were deleted on 02.12 after checking that each is in `main` or in its tag.
+- **Local worktrees still present** (not removed: they may hold uncommitted files or serve a shortcut): `.worktrees/`
+  ekran-23-5, ekran-24-r9, fom, trade-journal, usage-23-5, xreach; `.claude/worktrees/` modest-volhard, upbeat-leakey;
+  two Codex worktrees under `C:\Users\Admin\.codex\worktrees`. Their branches are in `main` or in `archive/*`.
 - **Kept only locally (not published):** `snapshot/working-copy-2026-11-24` (contains the author's video transcripts,
   copyrighted) and the backups in `C:\Users\Admin\Claude\_repo-backups-2026-12-02\` (full bundles of 02.12).
 
@@ -47,5 +52,7 @@ result back as a commit on `main`.
    writes a slightly different JSON Schema. Rebuild candidates only with 1.12.1, or the diff is noise.
 4. Three old `git stash` entries (SWPC-1.0 drafts, pre-time-SD rollback) are superseded by `main` and by
    `archive/swpc-1.0-drafts`; kept, not needed.
-5. `tv-palette` (TradingView palette, script versions, the bridge's receiver) is a local git repository without a
+5. An empty `.git/index.lock` left over from 11.11 blocked every index write in the main checkout until 02.12, when it
+   was removed. If git reports «index.lock exists» again, first check that no git process is running.
+6. `tv-palette` (TradingView palette, script versions, the bridge's receiver) is a local git repository without a
    GitHub remote.
