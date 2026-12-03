@@ -78,7 +78,10 @@
     // are only hidden, they keep running and come back as they were
     const focus = w => {
       w = w || 0; if (w) box.dataset.focus = w; else delete box.dataset.focus;
-      [...box.children].forEach((f, i) => { f.hidden = !!w && i + 1 !== w; try { f.contentWindow.postMessage({ drlab235: 'focus', win: w }, location.origin); } catch (x) { /* loading */ } });
+      // operator 03.12: back to all windows, each window shows its own instrument again — YM · ES · NQ left to right —
+      // whatever was chosen while one window was open on the whole page (never two windows of one instrument)
+      const order = layoutGet().insts;
+      [...box.children].forEach((f, i) => { f.hidden = !!w && i + 1 !== w; try { f.contentWindow.postMessage({ drlab235: 'focus', win: w }, location.origin); if (!w) f.contentWindow.postMessage({ drlab235: 'setinst', inst: order[i] }, location.origin); } catch (x) { /* loading */ } });
     };
     const frames = L => {
       delete box.dataset.focus;
@@ -127,6 +130,11 @@
   try { fsDoc().addEventListener('fullscreenchange', fsMark); } catch (e) { /* optional */ }
   if (WIN) addEventListener('message', e => {
     const m = e.data;
+    // the top page puts this window back on its own instrument (back to all windows): as a click on that instrument
+    if (e.origin === location.origin && m && m.drlab235 === 'setinst' && INSTS.includes(m.inst)) {
+      if (m.inst !== A.inst) { const ib = document.querySelector('#inst button[data-i="' + m.inst + '"]'); if (ib) ib.click(); }
+      return;
+    }
     if (e.origin !== location.origin || !m || m.drlab235 !== 'focus') return;
     const b = document.getElementById('focb'); if (!b) return;
     const on = m.win === WIN; if (on !== WFOCUS) { WFOCUS = on; setTimeout(() => dispatchEvent(new Event('resize')), 0); }

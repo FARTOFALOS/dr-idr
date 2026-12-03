@@ -22,6 +22,15 @@ try{
  await pause(800);
  ck(await dbl(2),'an empty place in the opened window');await pause(600);
  ck(await evaluate(b.cdp,()=>{const fs=[...document.querySelectorAll('#wins235 iframe')];return !document.getElementById('wins235').dataset.focus&&fs.every(f=>!f.hidden);}),'a second double click brings the three windows back');
+ // operator 03.12: one window open on the whole page, its instrument switched (ES → NQ); back to three windows they are
+ // again YM · ES · NQ, never two NQ
+ await dbl(2);await pause(600);
+ await evaluate(b.cdp,()=>document.querySelectorAll('#wins235 iframe')[1].contentWindow.document.querySelector('#inst button[data-i="NQ"]').click());
+ await pause(2500);
+ ck(await evaluate(b.cdp,()=>document.querySelectorAll('#wins235 iframe')[1].contentWindow.__d24.A.inst)==='NQ','the opened window switched to NQ');
+ await evaluate(b.cdp,()=>document.querySelectorAll('#wins235 iframe')[1].contentWindow.postMessage({drlab235:'focus',win:0},location.origin));
+ await evaluate(b.cdp,()=>window.top.postMessage({drlab235:'focus',win:2},location.origin));await pause(2500);
+ ck(await evaluate(b.cdp,()=>!document.getElementById('wins235').dataset.focus&&[...document.querySelectorAll('#wins235 iframe')].map(f=>f.contentWindow.__d24.A.inst).join(' '))==='YM ES NQ','back to three windows: YM · ES · NQ again, no two NQ');
  // a double click on something (a level line) does not change the windows
  const onObj=await evaluate(b.cdp,()=>{const w=document.querySelectorAll('#wins235 iframe')[1].contentWindow,d=w.__d24;for(let y=20;y<d.V.plot.h-140;y+=3)for(let x=60;x<d.V.plot.w-60;x+=40){const h=d.hit(x,y);if(h&&h.k==='lvl')return [x,y];}return null;});
  if(onObj){await dbl(2,onObj);await pause(600);ck(await evaluate(b.cdp,()=>!document.getElementById('wins235').dataset.focus),'a double click on a level line keeps the three windows');}

@@ -79,7 +79,10 @@
     // are only hidden, they keep running and come back as they were
     const focus = w => {
       w = w || 0; if (w) box.dataset.focus = w; else delete box.dataset.focus;
-      [...box.children].forEach((f, i) => { f.hidden = !!w && i + 1 !== w; try { f.contentWindow.postMessage({ drlab235: 'focus', win: w }, location.origin); } catch (x) { /* loading */ } });
+      // operator 03.12: back to all windows, each window shows its own instrument again — YM · ES · NQ left to right —
+      // whatever was chosen while one window was open on the whole page (never two windows of one instrument)
+      const order = layoutGet().insts;
+      [...box.children].forEach((f, i) => { f.hidden = !!w && i + 1 !== w; try { f.contentWindow.postMessage({ drlab235: 'focus', win: w }, location.origin); if (!w) f.contentWindow.postMessage({ drlab235: 'setinst', inst: order[i] }, location.origin); } catch (x) { /* loading */ } });
     };
     const frames = L => {
       delete box.dataset.focus;
@@ -128,6 +131,11 @@
   try { fsDoc().addEventListener('fullscreenchange', fsMark); } catch (e) { /* optional */ }
   if (WIN) addEventListener('message', e => {
     const m = e.data;
+    // the top page puts this window back on its own instrument (back to all windows): as a click on that instrument
+    if (e.origin === location.origin && m && m.drlab235 === 'setinst' && INSTS.includes(m.inst)) {
+      if (m.inst !== A.inst) { const ib = document.querySelector('#inst button[data-i="' + m.inst + '"]'); if (ib) ib.click(); }
+      return;
+    }
     if (e.origin !== location.origin || !m || m.drlab235 !== 'focus') return;
     const b = document.getElementById('focb'); if (!b) return;
     const on = m.win === WIN; if (on !== WFOCUS) { WFOCUS = on; setTimeout(() => dispatchEvent(new Event('resize')), 0); }
@@ -10349,7 +10357,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '402a9de75ab1';
+  const BUILD235 = '166bf0002efc';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
