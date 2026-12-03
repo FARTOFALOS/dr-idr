@@ -83,7 +83,8 @@ try {
     }
     ck(r.nT && (r.nW !== false), 'every passport of T counts over |T|, of the window over |T_W|');
     // TP-2.0 (contract/registry/35-tp-2.yaml EST:TP-MASS-R head): the clock speaks in shares of the whole family
-    ck(/Время отката · доля семьи/.test(r.panel) && /Места отката/.test(r.panel), 'the panel shows the clock of T and the places of the window');
+    // operator 03.12: «Сводка» no longer lists the clock and the places («я их никогда не читаю»); the chart still draws them
+    ck(!/Время отката · доля семьи/.test(r.panel) && /Уведомления · YM/.test(r.panel), 'the panel: the DR outcome and the notifications, no clock rows');
     ck(r.t.lines.includes('R:median'), 'the median line of T is drawn');
     // a window under the mouse switches the view; a click fixes it
     const other = r.caps.find(q => q.id !== r.t.w && q.id !== 'BEFORE');

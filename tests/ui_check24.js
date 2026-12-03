@@ -74,7 +74,10 @@
   if (D.st.L.strip && (D.V.hills || []).length !== zr + zx) problems.push('time band hills ' + (D.V.hills || []).length + ' of ' + (zr + zx));
   if (D.st.L.strip && (D.V.caps || []).length !== zr + zx) problems.push('time band capsules ' + (D.V.caps || []).length + ' of ' + (zr + zx));
   if (D.V.projW && !(D.V.projCols && D.V.projCols.R && D.V.projCols.X)) problems.push('the price column does not hold R and X side by side');
-  for (const [ev, n] of [['R', zr], ['X', zx]]) for (const z of (D.zonesOf(F, ev) || { zones: [] }).zones) if (!panel.innerText.includes(z.label)) problems.push('zone ' + z.label + ' missing from the panel list');
+  // screen 23.5 since 03.12 (operator: «я их никогда не читаю»): «Сводка» holds the DR outcome and the notifications only;
+  // the zone list and «Сейчас» are not in it there (screen 24 keeps them)
+  const lean = /Уведомления · YM/.test(panel.innerText);
+  for (const [ev, n] of [['R', zr], ['X', zx]]) for (const z of (D.zonesOf(F, ev) || { zones: [] }).zones) if (!lean && !panel.innerText.includes(z.label)) problems.push('zone ' + z.label + ' missing from the panel list');
   // the inspector reads what is hovered, in its fixed place (never a tooltip over the chart)
   const insp = document.getElementById('insp');
   if (!insp) problems.push('no inspector');
@@ -117,7 +120,7 @@
     }
   };
   const clkOf = t => String(Math.floor(((t % 1440) + 1440) % 1440 / 60)).padStart(2, '0') + ':' + String(((t % 60) + 60) % 60).padStart(2, '0');
-  if (!/Сейчас/.test(txt())) problems.push('the panel has no «Сейчас» block');
+  if (!lean && !/Сейчас/.test(txt())) problems.push('the panel has no «Сейчас» block');
   // 8) moving the slice rewrites nothing: the same snapshot, the same distributions
   const sig = f => f ? f.r.snapshot_id + '|' + [...f.ev.R.cells.keys()].sort().join(',') + '|' + [...f.ev.X.cells.keys()].sort().join(',') + '|' + JSON.stringify(f.zones) : null;
   const s0 = sig(F), steps = [];
@@ -158,7 +161,7 @@
     D.render(true);
     const drawn = (D.V.zoneHit || []).length, all = ['R', 'X'].map(ev => D.zonesOf(F, ev)).filter(Boolean), nz = all.reduce((t, Zm) => t + Zm.zones.length, 0);
     if (all.length && D.st.L.zones && D.st.mode === 'bounds' && nz !== drawn) problems.push('drawn zones ' + drawn + ' of ' + nz);
-    if (all.length && D.st.mode === 'bounds' && !/Зоны /.test(panel.innerText)) problems.push('the panel has no zone list');
+    if (!lean && all.length && D.st.mode === 'bounds' && !/Зоны /.test(panel.innerText)) problems.push('the panel has no zone list');
     info.zones = ['R', 'X'].map(ev => (D.zonesOf(F, ev) || { zones: [] }).zones.map(z => z.label + ' ' + Math.round(1000 * z.p_snapshot) / 10 + '%')).flat();
     info.zoneStatus = { R: D.zoneStatus(F, D.cur(), 'R'), X: D.zoneStatus(F, D.cur(), 'X') };
     if (F.mismatch.length) problems.push('page and server disagree on ' + F.mismatch.join(', '));

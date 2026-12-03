@@ -1,0 +1,43 @@
+// Operator 03.12: «Сводка» keeps only the DR outcome (its share, «день недели / все дни»), the «так же глубоко … устоял»
+// line and the turn after a break; the descriptive rows (pullback time, W1, R1, places, continuation) are gone. In their
+// place the notifications of the day of YM · ES · NQ (the voice journal, GET /api/voice/events), without the day
+// profile (it has its own box). A click shows the event on the chart (its instrument and session) and mutes it; Esc
+// takes the highlight off. Runs in its own browser profile against the live server.
+// node tests/notify235_page.mjs [http://127.0.0.1:8735]
+import {startChrome,evaluate} from './trace_page.mjs';
+const base=(process.argv[2]||'http://127.0.0.1:8735').replace(/\/$/,''),b=await startChrome(),pause=ms=>new Promise(r=>setTimeout(r,ms));
+const checks=[],ck=(ok,name)=>{if(!ok)throw Error(name);checks.push(name);console.log('PASS '+name);};
+try{
+ await b.cdp.send('Emulation.setDeviceMetricsOverride',{width:1800,height:1000,deviceScaleFactor:1,mobile:false});
+ await b.cdp.send('Page.navigate',{url:base+'/23-5/#inst=NQ'});await pause(800);
+ await evaluate(b.cdp,()=>{localStorage.setItem('drlab.d235.layout',JSON.stringify({n:1,v:2}));localStorage.removeItem('drlab.d235.ntseen');location.reload();});
+ for(let i=0;i<160;i++){if(await evaluate(b.cdp,()=>!!window.__d24?.V?.ctx?.F&&!!document.querySelector('#panel .p21-h')).catch(()=>false))break;await pause(250);}
+ await pause(2500);
+ const api=await evaluate(b.cdp,async()=>await (await fetch('/api/voice/events')).json());
+ ck(api&&Array.isArray(api.events),'the server gives the day\'s voice journal');
+ const P=await evaluate(b.cdp,()=>{const p=document.getElementById('panel');return {txt:p.innerText,scope:p.querySelectorAll('[data-scope]').length,rows:[...p.querySelectorAll('[data-nt]')].map(r=>r.innerText.replace(/\n/g,' '))};});
+ if(P.txt.includes('В семье нет сессий')||!/DR до/.test(P.txt))console.log('note: no family on screen now, the outcome checks are skipped');
+ else{
+  ck(/удержался/.test(P.txt)&&/сломан/.test(P.txt),'the DR outcome stays');
+  ck(P.scope===2,'«день недели / все дни» stays');
+ }
+ ck(!/Время отката|Места отката|Продолжение ·|Откат в других окнах|медиана/.test(P.txt),'no descriptive rows of pullback time, places, continuation');
+ ck(/Уведомления · YM · ES · NQ/.test(P.txt),'the notifications of three instruments in «Сводка»');
+ ck(!P.rows.some(r=>/профиль дня/.test(r)),'the day profile is not repeated in the feed');
+ const want=api.events.filter(q=>q.kind!=='profile').length;
+ ck(P.rows.length===want,'every event of the journal is a row ('+want+')');
+ if(want){
+  const R=await evaluate(b.cdp,async()=>{const d=window.__d24,rows=[...document.querySelectorAll('#panel [data-nt]')];const r=rows.find(x=>!x.innerText.includes(d.A.inst))||rows[0];const id=r.dataset.nt;r.click();
+   for(let i=0;i<40;i++){await new Promise(z=>setTimeout(z,250));if(d.st.nt&&d.A.day&&d.V&&d.V.ctx)break;}
+   const el=document.querySelector('#panel [data-nt="'+CSS.escape(id)+'"]');return {id,inst:d.A.inst,sess:d.st.session,nt:d.st.nt&&d.st.nt.id,cls:el&&el.className,seen:JSON.parse(localStorage.getItem('drlab.d235.ntseen')||'{}')[id]};});
+  const q=api.events.find(x=>x.id===R.id);
+  ck(R.nt===R.id&&R.inst===q.instrument,'a click shows it on its instrument ('+q.instrument+')');
+  ck(!q.session||R.sess===q.session,'and on its session');
+  ck(/seen/.test(R.cls)&&/\bon\b/.test(R.cls)&&R.seen===1,'the clicked notification is muted and marked');
+  await evaluate(b.cdp,()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));await pause(300);
+  ck(await evaluate(b.cdp,()=>!window.__d24.st.nt),'Esc takes the highlight off');
+ }
+ await evaluate(b.cdp,()=>localStorage.removeItem('drlab.d235.ntseen'));
+ console.log('ALL GOOD · '+checks.length+' checks');
+}catch(e){console.error('FAIL '+e.message);process.exitCode=1;}
+finally{await b.close();}

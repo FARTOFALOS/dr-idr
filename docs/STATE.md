@@ -63,6 +63,8 @@ result back as a commit on `main`.
    stays off); its detailed checks of the retired page are in git history at 7bb533e. Optional cases that need a
    particular live day (`tp_focus235 --ym-case/--nq-count`, `visit_states_page --today`) were not run.
    03.12 added `draw235_page.mjs` (drawing tools as in TradingView) and `dblwin235_page.mjs` (double click: windows ↔ one).
+   Later on 03.12: `notify235_page.mjs` (the notifications of the day in «Сводка»: the voice journal `GET /api/voice/events`,
+   lab/dr_voice.py; «Сводка» of 23.5 holds only the DR outcome and the notifications).
 9. Script «90» in TradingView (BASE, all 4 panes) is v120 since 03.12: ±10 symmetric (v118) and the STD knots of DR Lab
    23.5 (same sessions, steps, tolerance; meaning/13, entry 03.12 morning). Its own repository is the private
    `FARTOFALOS/TRADING` (`90.pine` = v120, all 120 TradingView versions in `history/tradingview/`, CHANGELOG v82–v120).

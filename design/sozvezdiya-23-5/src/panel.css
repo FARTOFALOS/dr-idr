@@ -215,3 +215,24 @@ html.win235 #main,html.win235 #panel{top:var(--tb-h,40px)}
 html.win235 #menu,html.win235 #cfgp,html.win235 #dayp,html.win235 #winmenu{top:calc(var(--tb-h,40px) - 2px)}
 html.win235 #dr21-root{--p21-width:252px}
 html.win235 .seg button{padding:0 6px}
+
+/* operator 03.12: the notifications of the day in «Сводка» (notify235.js) */
+.nt-list{display:flex;flex-direction:column;gap:2px;margin:4px -6px 8px}
+.nt{display:grid;grid-template-columns:38px 24px 32px 1fr auto;gap:6px;align-items:baseline;padding:4px 6px;border-radius:4px;cursor:pointer;color:#D1D4DC;background:rgba(255,209,102,.08);border-left:2px solid #FFD166;font-variant-numeric:tabular-nums}
+.nt b{font-weight:600}
+.nt .ss{color:#8C929D}
+.nt.seen{color:#6E7787;background:none;border-left-color:transparent}
+.nt.seen .ss,.nt.seen b{color:#6E7787;font-weight:400}
+.nt:hover{background:#1C2330}
+.nt.on{outline:1px solid #FFD166;outline-offset:-1px}
+.nt-all{background:#2A2E39;color:#FFD166;border:1px solid #3A3F4B;border-radius:4px;padding:1px 6px;font:inherit;cursor:pointer}
+.p24-scope{display:flex;justify-content:flex-end;margin:2px 0 6px}
+.p24-scope button{white-space:nowrap}
+/* operator 03.12 (later): the top plate small — one line «DR до … · день недели / все дни», the bar, the shares in a row */
+.p24-mini .p21-h.second{display:flex;align-items:center;justify-content:space-between;margin:0 0 4px;font-size:12px}
+.p24-mini .p24-seg.sm button{white-space:nowrap;padding:1px 6px;font-size:11px}
+.p24-mini .p24-bar{height:5px;margin:0 0 3px}
+.p24-mini .p24-out{display:flex;flex-wrap:wrap;gap:0 10px;font-size:11.5px}
+.p24-mini .p24-out .p21-link{padding:1px 4px;margin:0 -4px}
+.p24-mini .p24-out b{font-size:12.5px}
+.p24-mini .p24-out .t{white-space:nowrap}

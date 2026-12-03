@@ -63,7 +63,7 @@ try {
     ck(!b.hidden && !b.on && b.text === 'Слой отAnthropic' && b.leftOfArea, 'the button «Слой от Anthropic» stands left of «От этой свечи» (02.12: «▭ Область» hidden), off at the start');
     const off = await evaluate(B.cdp, function () { const d = window.__d24; return { a: d.ant(), panel: document.getElementById('panel').innerText, n: d.passports().filter(p => /^EST:ANT-/.test(p.estimand)).length }; });
     const broken = await evaluate(B.cdp, function () { const d = window.__d24; return !!(d.V.ctx.F && d.V.ctx.F.brk); });
-    ck(!off.a.on && !/Слой от Anthropic/.test(off.panel) && (broken ? /Семья слома/.test(off.panel) : /Время отката/.test(off.panel)), 'off: the original 23.5 (' + (broken ? 'break family' : 'TP-2.0 panel') + ', no layer words)');
+    ck(!off.a.on && !/Слой от Anthropic/.test(off.panel) && /Уведомления · YM/.test(off.panel), 'off: the original 23.5 (the DR outcome and the notifications, operator 03.12; no layer words)');
     await shot(B.cdp, `${inst}-${sess}-${date}-off`);
     await click(B.cdp, b.x, b.y); await sleep(400);
     st = await settle(B.cdp);

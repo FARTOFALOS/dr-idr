@@ -1,6 +1,6 @@
 // Operator 03.12: a double click on an empty place of the chart goes between the windows and one chart, as ⤢ / ⤡:
 // in three windows the window opens on the whole page, a second double click brings all three back; on the single
-// screen a double click opens the three windows YM · ES · NQ. A double click on a line or zone does not.
+// screen a double click opens the three windows YM · ES · NQ. In the windows any place counts, a line or a zone too; on the single screen only an empty place.
 // Runs in its own browser profile. node tests/dblwin235_page.mjs [http://127.0.0.1:8735]
 import {startChrome,evaluate} from './trace_page.mjs';
 const base=(process.argv[2]||'http://127.0.0.1:8735').replace(/\/$/,''),b=await startChrome(),pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -31,9 +31,10 @@ try{
  await evaluate(b.cdp,()=>document.querySelectorAll('#wins235 iframe')[1].contentWindow.postMessage({drlab235:'focus',win:0},location.origin));
  await evaluate(b.cdp,()=>window.top.postMessage({drlab235:'focus',win:2},location.origin));await pause(2500);
  ck(await evaluate(b.cdp,()=>!document.getElementById('wins235').dataset.focus&&[...document.querySelectorAll('#wins235 iframe')].map(f=>f.contentWindow.__d24.A.inst).join(' '))==='YM ES NQ','back to three windows: YM · ES · NQ again, no two NQ');
- // a double click on something (a level line) does not change the windows
- const onObj=await evaluate(b.cdp,()=>{const w=document.querySelectorAll('#wins235 iframe')[1].contentWindow,d=w.__d24;for(let y=20;y<d.V.plot.h-140;y+=3)for(let x=60;x<d.V.plot.w-60;x+=40){const h=d.hit(x,y);if(h&&h.k==='lvl')return [x,y];}return null;});
- if(onObj){await dbl(2,onObj);await pause(600);ck(await evaluate(b.cdp,()=>!document.getElementById('wins235').dataset.focus),'a double click on a level line keeps the three windows');}
+  const onObj=await evaluate(b.cdp,()=>{const w=document.querySelectorAll('#wins235 iframe')[1].contentWindow,d=w.__d24;for(let y=20;y<d.V.plot.h-140;y+=3)for(let x=60;x<d.V.plot.w-60;x+=40){const h=d.hit(x,y);if(h&&h.k==='lvl')return [x,y];}return null;});
+ // operator 03.12 (later): in the windows any place counts, a level line too («в рандомное место»)
+ if(onObj){await dbl(2,onObj);await pause(600);ck(await evaluate(b.cdp,()=>document.getElementById('wins235').dataset.focus==='2'),'a double click on a level line also opens the window');
+  await pause(800);await dbl(2,onObj);await pause(600);ck(await evaluate(b.cdp,()=>!document.getElementById('wins235').dataset.focus),'and on the line again brings the three windows back');}
  // the single screen: a double click on empty space opens three windows
  await evaluate(b.cdp,()=>{localStorage.setItem('drlab.d235.layout',JSON.stringify({n:1,v:2}));location.reload();});await pause(1500);
  ck(await ready(1),'the single screen open');await pause(1000);

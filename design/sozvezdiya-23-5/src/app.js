@@ -103,6 +103,7 @@
       if (e.origin !== location.origin || !m || typeof m.drlab235 !== 'string') return;
       const L2 = layoutGet();
       if (m.drlab235 === 'inst' && INSTS.includes(m.inst) && m.win >= 1 && m.win <= 3) { L2.insts[m.win - 1] = m.inst; layoutSet(L2); document.title = 'DR Lab · 23.5 · ' + L2.insts.slice(0, L2.n).join(' · '); }
+      if (m.drlab235 === 'nt' && m.q) [...box.children].forEach(f => { try { f.contentWindow.postMessage({ drlab235: 'nt', q: m.q }, location.origin); } catch (x) { /* loading */ } });
       if (m.drlab235 === 'focus' && m.win >= 1 && m.win <= 3) focus(+box.dataset.focus === m.win ? 0 : m.win);
       if (m.drlab235 === 'layout' && [1, 2, 3].includes(m.n)) {
         L2.n = m.n; layoutSet(L2);
@@ -135,6 +136,8 @@
       if (m.inst !== A.inst) { const ib = document.querySelector('#inst button[data-i="' + m.inst + '"]'); if (ib) ib.click(); }
       return;
     }
+    // a notification clicked in another window (notify235.js): the window of its instrument shows it
+    if (e.origin === location.origin && m && m.drlab235 === 'nt' && m.q && m.q.instrument === A.inst) { ntShow(m.q); return; }
     if (e.origin !== location.origin || !m || m.drlab235 !== 'focus') return;
     const b = document.getElementById('focb'); if (!b) return;
     const on = m.win === WIN; if (on !== WFOCUS) { WFOCUS = on; setTimeout(() => dispatchEvent(new Event('resize')), 0); }
@@ -1330,6 +1333,7 @@
     if (F && V.lk && V.lk.row && V.lk.k0 != null) drawBandProfile(c, ctx, V.lk, 'body');
     if (F && ancOn()) ancChart(c, ctx);   // «От этой свечи» (anc235.js, operator 25.11): instead of the places and windows
     tpFocusPlot(c);
+    ntDraw(c);                                                       // a notification clicked in «Сводка» (notify235.js), under the candles
     drawCandles(c, ctx);
     drawCircles90(c, ctx);   // script 90's 3-6-9 circles from TradingView (operator 27.11.2026)
     tpFocusCount(c);
@@ -4370,6 +4374,9 @@
     // operator 03.12: a double click on an empty place of the chart (no line, zone, capsule or drawing under the mouse)
     // goes between the windows and one chart, as ⤢ / ⤡ does: in 2–3 windows this window opens on the whole page, opened —
     // back to all windows; on the single screen — the three windows YM · ES · NQ
+    // operator 03.12 (later): «в рандомное место … кнопка пускай будет тоже сама по себе, а это ещё один способ» — in the
+    // windows any place of the chart counts (lines and zones cover most of it); a drawing's own double click stays first
+    else if (WIN && WN > 1 && x >= 0 && x < V.plot.w && y >= 0 && y < V.plot.h && !st.tool) winTell({ drlab235: 'focus', win: WIN });
     else if (x >= 0 && x < V.plot.w && y >= 0 && y < V.plot.h - (V.stripOn ? V.bandOv || 0 : 0) && !st.tool && !hit(x, y)) {
       if (WIN && WN > 1) winTell({ drlab235: 'focus', win: WIN });
       else if (!WIN) { fsAuto(true); Promise.race([fsSet(true), new Promise(r => setTimeout(r, 400))]).then(() => { const L = layoutGet(); L.n = 3; layoutSet(L); location.reload(); }); }
@@ -4419,7 +4426,7 @@
   window.addEventListener('keydown', e => {
     if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     if (annotationKey235(e)) return;
-    if (e.key === 'Escape') { if (st.drag) st.drag = null; else if (st.pin) st.pin = null; else if (st.area) st.area = null; else if (st.tool) st.tool = false; else if (st.stripPin) st.stripPin = false; else if (st.rp != null && A.src === 'live') backLive(); animStrip(); render(true); }
+    if (e.key === 'Escape') { if (st.nt) st.nt = null; else if (st.drag) st.drag = null; else if (st.pin) st.pin = null; else if (st.area) st.area = null; else if (st.tool) st.tool = false; else if (st.stripPin) st.stripPin = false; else if (st.rp != null && A.src === 'live') backLive(); animStrip(); render(true); }
     else if (e.altKey && (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К')) { e.preventDefault(); fitSession(st.session); if (st.session === 'RDR') { st.v0 = 545; st.v1 = rightEdge(); } redraw(); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); stepReplay(e.key === 'ArrowLeft' ? -5 : 5); }
   });

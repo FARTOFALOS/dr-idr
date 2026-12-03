@@ -104,6 +104,7 @@
       if (e.origin !== location.origin || !m || typeof m.drlab235 !== 'string') return;
       const L2 = layoutGet();
       if (m.drlab235 === 'inst' && INSTS.includes(m.inst) && m.win >= 1 && m.win <= 3) { L2.insts[m.win - 1] = m.inst; layoutSet(L2); document.title = 'DR Lab · 23.5 · ' + L2.insts.slice(0, L2.n).join(' · '); }
+      if (m.drlab235 === 'nt' && m.q) [...box.children].forEach(f => { try { f.contentWindow.postMessage({ drlab235: 'nt', q: m.q }, location.origin); } catch (x) { /* loading */ } });
       if (m.drlab235 === 'focus' && m.win >= 1 && m.win <= 3) focus(+box.dataset.focus === m.win ? 0 : m.win);
       if (m.drlab235 === 'layout' && [1, 2, 3].includes(m.n)) {
         L2.n = m.n; layoutSet(L2);
@@ -136,6 +137,8 @@
       if (m.inst !== A.inst) { const ib = document.querySelector('#inst button[data-i="' + m.inst + '"]'); if (ib) ib.click(); }
       return;
     }
+    // a notification clicked in another window (notify235.js): the window of its instrument shows it
+    if (e.origin === location.origin && m && m.drlab235 === 'nt' && m.q && m.q.instrument === A.inst) { ntShow(m.q); return; }
     if (e.origin !== location.origin || !m || m.drlab235 !== 'focus') return;
     const b = document.getElementById('focb'); if (!b) return;
     const on = m.win === WIN; if (on !== WFOCUS) { WFOCUS = on; setTimeout(() => dispatchEvent(new Event('resize')), 0); }
@@ -4373,6 +4376,7 @@
     if (F && V.lk && V.lk.row && V.lk.k0 != null) drawBandProfile(c, ctx, V.lk, 'body');
     if (F && ancOn()) ancChart(c, ctx);   // «От этой свечи» (anc235.js, operator 25.11): instead of the places and windows
     tpFocusPlot(c);
+    ntDraw(c);                                                       // a notification clicked in «Сводка» (notify235.js), under the candles
     drawCandles(c, ctx);
     drawCircles90(c, ctx);   // script 90's 3-6-9 circles from TradingView (operator 27.11.2026)
     tpFocusCount(c);
@@ -10377,7 +10381,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '7ba9483a9ce8';
+  const BUILD235 = 'd7b25d65ec57';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -11118,6 +11122,92 @@
     }
     c.restore();
   }
+
+  // ---------- notifications (operator 03.12) ----------
+  // «вместо них … notification … полностью история голосовых о 3 инструментах … продублировано в тексте … когда я нажимаю
+  // на этот notification, чтобы мне засвечивалось на графике … потом приглушены». The day's voice journal
+  // (lab/dr_voice.py::journal, GET /api/voice/events) as a feed in «Сводка», newest first, all three instruments; a
+  // click shows the event on the chart (its instrument and session, the level's price, the time) and mutes it as seen
+  // (kept in this browser, shared by the windows). A second click on it, or Esc, takes the highlight off.
+  const NT_KEY = 'drlab.d235.ntseen';
+  const NT = { day: null, list: [], sig: '' };
+  let NT_SEEN = {};
+  try { NT_SEEN = JSON.parse(localStorage.getItem(NT_KEY) || '{}') || {}; } catch (e) { NT_SEEN = {}; }
+  addEventListener('storage', e => { if (e.key === NT_KEY) { try { NT_SEEN = JSON.parse(e.newValue || '{}') || {}; } catch (x) { NT_SEEN = {}; } redraw(true); } });
+  function ntSave() {
+    // only the current day's marks are kept (an id carries its day)
+    if (NT.day) for (const k of Object.keys(NT_SEEN)) if (!k.includes(NT.day)) delete NT_SEEN[k];
+    try { localStorage.setItem(NT_KEY, JSON.stringify(NT_SEEN)); } catch (e) { /* not kept */ }
+  }
+  async function ntPoll() {
+    try {
+      const r = await (await fetch('/api/voice/events', { cache: 'no-store' })).json();
+      // operator 03.12: «не надо тут профиль дня дублировать … описывается ниже» (the box «Профиль дня»)
+      const L = (Array.isArray(r.events) ? r.events : []).filter(q => q.kind !== 'profile');
+      const sig = r.day + '|' + L.map(q => q.id + (q.said ? '1' : '0')).join(',');
+      if (sig !== NT.sig) { NT.sig = sig; NT.day = r.day; NT.list = L; redraw(true); }
+    } catch (e) { /* the feed waits for the next poll */ }
+  }
+  ntPoll();
+  setInterval(() => { if (document.visibilityState === 'visible') ntPoll(); }, 15000);
+  const ntNum = v => String(v).replace('.', ',');
+  const ntDir = q => q.side === 1 ? 'вверх' : q.side === -1 ? 'вниз' : '';
+  function ntText(q) {
+    switch (q.kind) {
+      case 'activation': return 'активация DR · ' + (q.side === 1 ? 'лонг' : q.side === -1 ? 'шорт' : '');
+      case 'pre': return 'за DR ' + ntDir(q) + ' · ждём закрытия M5';
+      case 'broken': return 'DR сломан';
+      case 'prebreak': return 'за другим краем DR · слом не подтверждён';
+      case 'sd': return ntNum(q.sd) + ' SD ' + ntDir(q);
+      case 'tp': return 'уровень ' + q.q + ' %';
+      case 'profile': return 'профиль дня · ' + String(q.name || q.profile || '').split(' · ')[0];
+    }
+    return String(q.kind || '');
+  }
+  function ntPanel() {
+    const L = NT.list.slice().reverse(), unseen = L.filter(q => !NT_SEEN[q.id]).length;
+    const head = '<div class="p21-h second"><span title="Всё, что голос говорил сегодня по YM, ES и NQ, по времени, новые сверху. Нажмите — покажет на графике и станет приглушённым.">Уведомления · YM · ES · NQ</span><span>' +
+      (unseen ? '<button class="nt-all" data-ntall="1" title="Отметить все просмотренными">новых ' + unseen + '</button>' : L.length ? 'все просмотрены' : '') + '</span></div>';
+    if (!L.length) return head + '<div class="p21-note">Сегодня голосом ещё ничего не сказано</div>';
+    return head + '<div class="nt-list">' + L.map(q => '<div class="nt' + (NT_SEEN[q.id] ? ' seen' : '') + (st.nt && st.nt.id === q.id ? ' on' : '') + '" data-nt="' + esc(q.id) + '"' +
+      (q.said ? '' : ' title="без голоса: случилось, пока сервер перезапускался"') + '><span class="tm">' + clk(q.minute) + '</span><b>' + esc(q.instrument) + '</b><span class="ss">' + esc(q.session || '') +
+      '</span><span class="tx">' + esc(ntText(q)) + '</span><span class="pr">' + (q.price != null ? px(q.price) : '') + '</span></div>').join('') + '</div>';
+  }
+  function ntShow(q) {
+    // three windows: the window of that instrument shows it (the top page passes it on)
+    if (CMP() && q.instrument !== A.inst) { winTell({ drlab235: 'nt', q }); return; }
+    st.nt = q;
+    if (q.instrument !== A.inst) { const b = document.querySelector('#inst button[data-i="' + q.instrument + '"]'); if (b) b.click(); }
+    if (q.session && q.session !== st.session && ['ADR', 'ODR', 'RDR'].includes(q.session)) { st.userSession = true; selSession(q.session); }
+    redraw(true);
+  }
+  document.addEventListener('click', e => {
+    if (e.target.closest('#panel [data-ntall]')) { for (const q of NT.list) NT_SEEN[q.id] = 1; ntSave(); redraw(true); return; }
+    const r = e.target.closest('#panel [data-nt]'); if (!r) return;
+    const q = NT.list.find(x => x.id === r.dataset.nt); if (!q) return;
+    NT_SEEN[q.id] = 1; ntSave();
+    if (st.nt && st.nt.id === q.id) { st.nt = null; redraw(true); return; }
+    ntShow(q);
+  });
+  // on the chart (operator 03.12, later: «не так тупо жёлтым … нежным цветом … подсвечивай ту линию … я должен всегда
+  // видеть свечи и их тени»): a soft glow along the event's own line (the STD step, the DR edge, the 70 / 50 level) and
+  // a faint band over its M5, both drawn under the candles; no words over the chart
+  function ntDraw(c) {
+    const q = st.nt;
+    if (!q || q.instrument !== A.inst || A.src !== 'live') return;
+    const glow = '#A9C1FF', t0 = Math.floor(q.minute / 5) * 5, x0 = V.X(t0), x1 = V.X(t0 + 5);
+    c.save();
+    if (x1 >= 0 && x0 <= V.plot.w) { c.fillStyle = rgba(glow, 0.07); c.fillRect(Math.max(0, x0), 0, Math.min(V.plot.w, x1) - Math.max(0, x0), V.plot.h); }
+    if (q.price != null) {
+      const y = pxY(V.Y(q.price));
+      if (y >= -6 && y <= V.plot.h + 6) {
+        c.fillStyle = rgba(glow, 0.10); c.fillRect(0, y - 6, V.plot.w, 12);
+        c.fillStyle = rgba(glow, 0.16); c.fillRect(0, y - 2.5, V.plot.w, 5);
+        if (x1 >= 0 && x0 <= V.plot.w) { c.fillStyle = rgba(glow, 0.55); c.beginPath(); c.arc((x0 + x1) / 2, y, 3, 0, 2 * Math.PI); c.fill(); }
+      }
+    }
+    c.restore();
+  }
   // ---------- the right panel: design 22's place and manner (percentages only, every line a link to the chart) ----------
   // What it holds (spec §10.3): the family and its slice; the chosen event and its unknown mass; the DR outcome of the
   // family (one 100 %); the selected area; the pinned level; the pinned history session. In «Путь семьи»: the family's
@@ -11164,23 +11254,16 @@
     const out = [], sl = sliceOf(ctx), F0 = F._tp ? F._tp.A : F, step = 100 / F0.N, src = F0.r.source || {};   // TP-1.1: the head and the DR outcome of the whole family
     const ttl = lbl('FF:SHARE-STEP', 'head_title', { event: lbl('FF:PASSPORT-VIEW', 'at_act_dr', null, VW(F0)), t: clk(F0.act0), step: pct(step), history: src.history || '2006–2025',
       cutoff: F0.r.key.cutoff, snapshot: F0.r.snapshot_id, family: F0.r.family_id, semantics: F0.r.semantics });
-    out.push('<div class="p21-h"><span title="' + esc(ttl) + '">' + (F0.brk ? 'Семья слома' : 'Семья') + ' · ' + esc(F0.cond) + '</span><span>' + (sl >= F0.end ? 'блок закончен' : 'после ' + clk(sl)) + '</span></div>');
+    // operator 03.12 (later): «семья, ODR, четверг, шорт, подтверждение … это я и так вижу … к 8:30 так же глубоко … тоже не
+    // надо … оставь только зелёную полоску, день недели, все дни … поменьше, чтобы выиграть место для уведомлений»
     if (s.failed) out.push(viewSwitch(s));
-    if (F0.out) out.push(outcomeHtml(F0));
-    if (antOn() && (F._tp || F.brk)) out.push(antPanel(F, ctx));        // after a break it says why it is silent                 // «Слой от Anthropic» (ant235.js): first, while it is on
-    if (F._tp) out.push(tpPanel(F, ctx));
-    const cellsFirst = st.mode === 'bounds' && F._mx && mxCellsOn();   // the layer «Клетки»: «какую клетку выбрать» stands first, under the DR
-    if (cellsFirst) out.push(zonesHtml(F, ctx));
-    out.push(phasePanel(F._tp ? F._tp.T : F, ctx));                  // TP-1.1: «half of the family» by the clock is half of T
-    out.push(swPanel(F, ctx));
-    out.push(nowHtml(F, ctx));
-    out.push(candidatePanel(ctx));
-    if (st.mode === 'bounds') {
-      out.push(pullbackMode() ? pbCombinedZones(ctx) : cellsFirst ? '' : zonesHtml(F, ctx));
-      if (F._tp && !pullbackMode()) out.push(tpGhostPanel(F, ctx));   // TP: the pullback places of the other windows (05.11)
-      const tf = todayFacts(F, ctx);
-      if (tf) out.push('<div class="p21-note" title="' + esc(lbl('FF:TODAY-PREFIX', 'title', { act: lbl('FF:PASSPORT-VIEW', 'act_gen', null, VW(F)) })) + '">' + tf + '</div>');
-    }
+    // operator 03.12: «Сводка» keeps the DR outcome (its share of the family, «день недели / все дни»), the «так же
+    // глубоко … устоял» line and the turn of the family after a break; the descriptive rows below it (pullback time, W1,
+    // R1, places, continuation, phase, «Сейчас», the other windows) are gone — «я их никогда не читаю». In their place the
+    // notifications of the day (notify235.js). The functions stay in the code; nothing on the chart depends on them.
+    if (F0.out) out.push('<div class="p24-mini" title="' + esc(ttl + ' · ' + F0.cond) + '">' + outcomeHtml(F0).replace(/<span>[^<]*<\/span><\/div><div class="p24-bar/, scopeSwitch() + '</div><div class="p24-bar').replace('p24-out big', 'p24-out') + '</div>');
+    if (antOn() && (F._tp || F.brk)) out.push(antPanel(F, ctx));        // «Слой от Anthropic» (ant235.js): only while it is on
+    out.push(ntPanel());
     if (st.mode === 'path') out.push(columnHtml(F, ctx));
     if (st.area && st.mode === 'bounds') out.push(pullbackMode() ? pbAreaHtml(ctx) : areaHtml(F, ctx));
     const h = st.pin;
@@ -12302,6 +12385,9 @@
     // operator 03.12: a double click on an empty place of the chart (no line, zone, capsule or drawing under the mouse)
     // goes between the windows and one chart, as ⤢ / ⤡ does: in 2–3 windows this window opens on the whole page, opened —
     // back to all windows; on the single screen — the three windows YM · ES · NQ
+    // operator 03.12 (later): «в рандомное место … кнопка пускай будет тоже сама по себе, а это ещё один способ» — in the
+    // windows any place of the chart counts (lines and zones cover most of it); a drawing's own double click stays first
+    else if (WIN && WN > 1 && x >= 0 && x < V.plot.w && y >= 0 && y < V.plot.h && !st.tool) winTell({ drlab235: 'focus', win: WIN });
     else if (x >= 0 && x < V.plot.w && y >= 0 && y < V.plot.h - (V.stripOn ? V.bandOv || 0 : 0) && !st.tool && !hit(x, y)) {
       if (WIN && WN > 1) winTell({ drlab235: 'focus', win: WIN });
       else if (!WIN) { fsAuto(true); Promise.race([fsSet(true), new Promise(r => setTimeout(r, 400))]).then(() => { const L = layoutGet(); L.n = 3; layoutSet(L); location.reload(); }); }
@@ -12351,7 +12437,7 @@
   window.addEventListener('keydown', e => {
     if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     if (annotationKey235(e)) return;
-    if (e.key === 'Escape') { if (st.drag) st.drag = null; else if (st.pin) st.pin = null; else if (st.area) st.area = null; else if (st.tool) st.tool = false; else if (st.stripPin) st.stripPin = false; else if (st.rp != null && A.src === 'live') backLive(); animStrip(); render(true); }
+    if (e.key === 'Escape') { if (st.nt) st.nt = null; else if (st.drag) st.drag = null; else if (st.pin) st.pin = null; else if (st.area) st.area = null; else if (st.tool) st.tool = false; else if (st.stripPin) st.stripPin = false; else if (st.rp != null && A.src === 'live') backLive(); animStrip(); render(true); }
     else if (e.altKey && (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К')) { e.preventDefault(); fitSession(st.session); if (st.session === 'RDR') { st.v0 = 545; st.v1 = rightEdge(); } redraw(); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); stepReplay(e.key === 'ArrowLeft' ? -5 : 5); }
   });

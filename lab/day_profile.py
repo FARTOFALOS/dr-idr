@@ -113,7 +113,7 @@ def state(inst, raw):
         name, expect, tape = P[k]
         if t is None and status == 'active': when = _FIRST.setdefault(f'{key0}:{k}', when)
         out.append(dict(key=k, name=name, goal=GOAL[k], expect=expect, tape=tape, status=status, at=clk(when)))
-        if voice: ev.append(dict(instrument=inst, kind='profile', profile=voice, id=f'{key0}:{voice}',
+        if voice: ev.append(dict(instrument=inst, kind='profile', profile=voice, name=name, id=f'{key0}:{voice}',
                                  closed_at=t if t is not None else seen, live=t is None))
 
     A = _box(closed, forming, -270)

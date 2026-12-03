@@ -44,23 +44,16 @@
     const out = [], sl = sliceOf(ctx), F0 = F._tp ? F._tp.A : F, step = 100 / F0.N, src = F0.r.source || {};   // TP-1.1: the head and the DR outcome of the whole family
     const ttl = lbl('FF:SHARE-STEP', 'head_title', { event: lbl('FF:PASSPORT-VIEW', 'at_act_dr', null, VW(F0)), t: clk(F0.act0), step: pct(step), history: src.history || '2006–2025',
       cutoff: F0.r.key.cutoff, snapshot: F0.r.snapshot_id, family: F0.r.family_id, semantics: F0.r.semantics });
-    out.push('<div class="p21-h"><span title="' + esc(ttl) + '">' + (F0.brk ? 'Семья слома' : 'Семья') + ' · ' + esc(F0.cond) + '</span><span>' + (sl >= F0.end ? 'блок закончен' : 'после ' + clk(sl)) + '</span></div>');
+    // operator 03.12 (later): «семья, ODR, четверг, шорт, подтверждение … это я и так вижу … к 8:30 так же глубоко … тоже не
+    // надо … оставь только зелёную полоску, день недели, все дни … поменьше, чтобы выиграть место для уведомлений»
     if (s.failed) out.push(viewSwitch(s));
-    if (F0.out) out.push(outcomeHtml(F0));
-    if (antOn() && (F._tp || F.brk)) out.push(antPanel(F, ctx));        // after a break it says why it is silent                 // «Слой от Anthropic» (ant235.js): first, while it is on
-    if (F._tp) out.push(tpPanel(F, ctx));
-    const cellsFirst = st.mode === 'bounds' && F._mx && mxCellsOn();   // the layer «Клетки»: «какую клетку выбрать» stands first, under the DR
-    if (cellsFirst) out.push(zonesHtml(F, ctx));
-    out.push(phasePanel(F._tp ? F._tp.T : F, ctx));                  // TP-1.1: «half of the family» by the clock is half of T
-    out.push(swPanel(F, ctx));
-    out.push(nowHtml(F, ctx));
-    out.push(candidatePanel(ctx));
-    if (st.mode === 'bounds') {
-      out.push(pullbackMode() ? pbCombinedZones(ctx) : cellsFirst ? '' : zonesHtml(F, ctx));
-      if (F._tp && !pullbackMode()) out.push(tpGhostPanel(F, ctx));   // TP: the pullback places of the other windows (05.11)
-      const tf = todayFacts(F, ctx);
-      if (tf) out.push('<div class="p21-note" title="' + esc(lbl('FF:TODAY-PREFIX', 'title', { act: lbl('FF:PASSPORT-VIEW', 'act_gen', null, VW(F)) })) + '">' + tf + '</div>');
-    }
+    // operator 03.12: «Сводка» keeps the DR outcome (its share of the family, «день недели / все дни»), the «так же
+    // глубоко … устоял» line and the turn of the family after a break; the descriptive rows below it (pullback time, W1,
+    // R1, places, continuation, phase, «Сейчас», the other windows) are gone — «я их никогда не читаю». In their place the
+    // notifications of the day (notify235.js). The functions stay in the code; nothing on the chart depends on them.
+    if (F0.out) out.push('<div class="p24-mini" title="' + esc(ttl + ' · ' + F0.cond) + '">' + outcomeHtml(F0).replace(/<span>[^<]*<\/span><\/div><div class="p24-bar/, scopeSwitch() + '</div><div class="p24-bar').replace('p24-out big', 'p24-out') + '</div>');
+    if (antOn() && (F._tp || F.brk)) out.push(antPanel(F, ctx));        // «Слой от Anthropic» (ant235.js): only while it is on
+    out.push(ntPanel());
     if (st.mode === 'path') out.push(columnHtml(F, ctx));
     if (st.area && st.mode === 'bounds') out.push(pullbackMode() ? pbAreaHtml(ctx) : areaHtml(F, ctx));
     const h = st.pin;

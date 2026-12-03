@@ -99,7 +99,8 @@ def session_events(inst, raw, levels=None):
             if live_bar is not None:
                 side = 1 if live_bar[4] > state['drH'] else (-1 if live_bar[4] < state['drL'] else 0)
                 if side:
-                    events.append(dict(base, id=f'{key}:pre:{side}', kind='pre', closed_at=seen_at, live=True))
+                    events.append(dict(base, id=f'{key}:pre:{side}', kind='pre', closed_at=seen_at, live=True, side=side,
+                                       price=state['drH'] if side == 1 else state['drL']))
                 # operator 25.11: a touch of 0.5 / 1 SD is said on the minute it happens, also inside the M5 that is
                 # still to confirm (it used to wait for that M5's close); by the extreme, either side
                 w = state['idrH'] - state['idrL']
@@ -109,20 +110,23 @@ def session_events(inst, raw, levels=None):
                         if hit is not None:
                             when, live, period = hit
                             events.append(dict(base, kind='sd', sd=level, id=f'{key}:sd:{level}:pre{s}', side=s,
-                                               closed_at=when, live=live, period=period))
+                                               closed_at=when, live=live, period=period, price=edge + s*level*w))
             continue
         if not all(t in closed for t in range(start, int(close), 5)): continue
-        events.append(dict(base, id=f'{key}:{close}', kind='activation', closed_at=at(close)))
         side = state['side']
+        events.append(dict(base, id=f'{key}:{close}', kind='activation', closed_at=at(close), side=side,
+                           price=state['drH'] if side == 1 else state['drL']))
         edge = state['idrH'] if side == 1 else state['idrL']
         width = state['idrH'] - state['idrL']
         failed = state['failed']
         if failed is not None:
-            events.append(dict(base, id=f'{key}:broken:{failed}', kind='broken', closed_at=at(failed)))
+            events.append(dict(base, id=f'{key}:broken:{failed}', kind='broken', closed_at=at(failed), side=side,
+                               price=state['drL'] if side == 1 else state['drH']))
         elif live_bar is not None and live_bar[0] >= close:
             opp = state['drL'] if side == 1 else state['drH']
             if side * (live_bar[4] - opp) < 0:
-                events.append(dict(base, id=f'{key}:prebreak', kind='prebreak', closed_at=seen_at, live=True))
+                events.append(dict(base, id=f'{key}:prebreak', kind='prebreak', closed_at=seen_at, live=True, side=side,
+                                   price=opp))
         targets = [(f'{key}:sd:{level}', dict(kind='sd', sd=level), edge + side * level * width, None) for level in SD_LEVELS]
         reg = (levels or {}).get((inst, session))
         if reg and (reg['side'], reg['edge'], reg['width']) == (side, edge, width):
@@ -139,7 +143,7 @@ def session_events(inst, raw, levels=None):
                 hit = touch_time(bar, when, live, minutes, side, price, seen_at)
                 if hit is not None:
                     when, live, period = hit
-                    events.append(dict(base, **extra, id=tid, closed_at=when, live=live, period=period, since=since,
+                    events.append(dict(base, **extra, id=tid, closed_at=when, live=live, period=period, since=since, side=side, price=price,
                                        said_as=f'{tid}:pre{side}' if extra['kind'] == 'sd' else None))
                     break
     return events
@@ -159,6 +163,46 @@ def _was_seen(event_id):
         return db.execute('SELECT 1 FROM spoken WHERE id = ?', (event_id,)).fetchone() is not None
 
 
+# operator 03.12: «полностью история голосовых о 3 инструментах … продублировано в тексте»: every event of the day is kept
+# with its time, session, level and price (said = it was spoken; an event of the running session found after a restart
+# is kept too, unsaid). The page 23.5 shows them as notifications (GET /api/voice/events).
+def _journal(event, raw, said):
+    import pandas as pd
+    day = (pd.Timestamp(raw['fetched_at']).tz_convert('America/New_York') + pd.Timedelta(hours=6)).normalize()
+    rec = {k: event[k] for k in ('id', 'instrument', 'session', 'kind', 'sd', 'q', 'profile', 'name', 'side', 'price', 'live')
+           if event.get(k) is not None}
+    rec.update(at=event['closed_at'], minute=round((event['closed_at'] - day.timestamp())/60, 2), day=str(day.date()), said=bool(said))
+    RUNTIME.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(RUNTIME/'dr_voice_seen.sqlite3', timeout=5)) as db:
+        with db:
+            db.execute('CREATE TABLE IF NOT EXISTS journal (id TEXT PRIMARY KEY, day TEXT, at REAL, rec TEXT)')
+            # a touch said on the minute and confirmed on the M5 close is one notification, the first
+            if event.get('said_as') and db.execute('SELECT 1 FROM journal WHERE id = ?', (event['said_as'],)).fetchone(): return
+            if said: db.execute('DELETE FROM journal WHERE id = ?', (rec['id'],))
+            db.execute('INSERT OR IGNORE INTO journal VALUES (?, ?, ?, ?)', (rec['id'], rec['day'], rec['at'], json.dumps(rec)))
+
+
+def journal(day=None):
+    """The notifications of one trading day (the latest by default), oldest first."""
+    if not (RUNTIME/'dr_voice_seen.sqlite3').exists(): return dict(day=day, events=[])
+    with closing(sqlite3.connect(RUNTIME/'dr_voice_seen.sqlite3', timeout=5)) as db:
+        db.execute('CREATE TABLE IF NOT EXISTS journal (id TEXT PRIMARY KEY, day TEXT, at REAL, rec TEXT)')
+        if day is None:
+            row = db.execute('SELECT max(day) FROM journal').fetchone()
+            day = row[0] if row else None
+        rows = db.execute('SELECT rec FROM journal WHERE day = ? ORDER BY at, id', (day,)).fetchall()
+    return dict(day=day, events=[json.loads(r[0]) for r in rows])
+
+
+def _keep(event, raw, said):
+    # the «not confirmed yet» moments are notifications only when they were said
+    if not said and event['kind'] in ('pre', 'prebreak'): return
+    try: _journal(event, raw, said)
+    except Exception as exc:
+        RUNTIME.mkdir(parents=True, exist_ok=True)
+        (RUNTIME/'dr_voice_journal_error.txt').write_text(str(exc), encoding='utf-8')
+
+
 def observe(inst, raw):
     if _started is None: return
     first = inst not in _primed
@@ -175,19 +219,21 @@ def observe(inst, raw):
     _primed.add(inst)
     for event in events:
         # Ignore past events at launch/reconnect; never narrate replay or stale cached candles.
-        if event['closed_at'] <= _started or not 0 <= time.time()-event['closed_at'] <= 180: continue
+        if event['closed_at'] <= _started or not 0 <= time.time()-event['closed_at'] <= 180: _keep(event, raw, False); continue
         # already said on the minute, before the confirming M5 closed on that side
-        if event.get('said_as') and _was_seen(event['said_as']): _seen(event['id']); continue
-        if event['kind'] == 'sd' and not event.get('live') and event['closed_at'] - event.get('period', 300) < _started: continue
+        if event.get('said_as') and _was_seen(event['said_as']): _seen(event['id']); _keep(event, raw, False); continue
+        if event['kind'] == 'sd' and not event.get('live') and event['closed_at'] - event.get('period', 300) < _started: _keep(event, raw, False); continue
         if event['kind'] == 'tp':
             # a page level is news only once a poll after it was handed over saw it unreached
             since = event.get('since') or 0
-            if event.get('live') and (prev is None or since >= prev): _seen(event['id']); continue
-            if not event.get('live') and event['closed_at'] - event.get('period', 300) < since: _seen(event['id']); continue
+            if event.get('live') and (prev is None or since >= prev): _seen(event['id']); _keep(event, raw, False); continue
+            if not event.get('live') and event['closed_at'] - event.get('period', 300) < since: _seen(event['id']); _keep(event, raw, False); continue
         if event.get('live') and first:
             _seen(event['id'])        # already so on the first poll after launch: it may have happened before
+            _keep(event, raw, False)
             continue
-        if not _seen(event['id']): _queue.put(event)
+        if not _seen(event['id']): _queue.put(event); _keep(event, raw, True)
+        else: _keep(event, raw, False)
 
 
 def _speak():

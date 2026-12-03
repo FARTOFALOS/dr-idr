@@ -112,6 +112,12 @@ class Handler(SimpleHTTPRequestHandler):
                 # the author's day profile on the live candles, for the panel «Сводка» of 23.5 (lab/day_profile.py)
                 import day_profile
                 return self.json(day_profile.for_page())
+            if url.path == '/api/voice/events':
+                # operator 03.12: the notifications of the day (lab/dr_voice.py::journal) for the feed of 23.5
+                import dr_voice
+                d = (q.get('day') or [None])[0] if (q := parse_qs(url.query)) else None
+                if d is not None and not re.fullmatch(r'20[0-2]\d-[01]\d-[0-3]\d', d): raise ValueError('day: YYYY-MM-DD')
+                return self.json(dr_voice.journal(d))
             if url.path == '/api/health':
                 return self.json({'status':'ok','data_kind':DATA_KIND,'version':engine.VERSION,'integration':INTEGRATION,'workspace':str(ROOT.parent),
                                   'source_revision':START_SOURCE_REVISION,'current_source_revision':runtime_identity.current(),
