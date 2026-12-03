@@ -316,8 +316,10 @@
       c.beginPath(); c.moveTo(Math.min(V.plot.w, A_.x + 2), y); c.lineTo(A_.x + A_.w - 2, y); c.stroke(); c.restore();
       // operator 24.11: the words UNDER their line, on a dark plate, never over the bars' numbers (drawProjRX keeps
       // their rows free: tpReachRows)
-      c.font = '700 9.5px ' + FONT; c.textBaseline = 'top';
-      const t = L.q + '% · ' + sd(L.k / 10), tw = c.measureText(t).width, tx = A_.x + A_.w - tw - 6;
+      // operator 03.12 (evening): in the narrow column the words fit inside it, from its left edge
+      const nar = A_.w < 80;
+      c.font = (nar ? '700 8.5px ' : '700 9.5px ') + FONT; c.textBaseline = 'top';
+      const t = L.q + '% · ' + sd(L.k / 10), tw = c.measureText(t).width, tx = nar ? A_.x + 3 : A_.x + A_.w - tw - 6;
       c.fillStyle = 'rgba(11,12,16,.88)'; c.fillRect(tx - 3, y + 1, tw + 6, 12);
       // operator 03.12 (later): no circle here — circles are only for STD steps of different sessions that meet
       c.fillStyle = rgba(cfg.X, hit ? 0.6 : 0.95); c.fillText(t, tx, y + 2);
@@ -891,11 +893,13 @@
     const k50 = ks[Math.ceil(ks.length / 2) - 1], k70 = ks[Math.ceil(0.7 * ks.length) - 1];
     const y = k => V.Y(F.u2p(k / 10)), near = Math.abs(y(k50) - y(k70)) < 15;
     const windowName = TP_NAME[w];
-    const marks = near ? [{ k: k70, median: k50, text: '½ · 70-й R · ' + windowName }]
-      : [{ k: k50, text: '½ R' }, { k: k70, text: '70-й R · ' + windowName }];
+    // operator 03.12 (evening): shorter words, so they stay inside the narrow column
+    const nar = A_.w < 80;
+    const marks = near ? [{ k: k70, median: k50, text: nar ? '½·70 R·' + windowName : '½ · 70-й R · ' + windowName }]
+      : [{ k: k50, text: '½ R' }, { k: k70, text: nar ? '70 R·' + windowName : '70-й R · ' + windowName }];
     const sl = sliceOf(ctx), reached = reachOf(F, ctx).ext.R, x = A_.x + A_.w - 10;
     V.tpRDepth = [];
-    c.save(); c.font = '600 9px ' + FONT; c.textAlign = 'right'; c.textBaseline = 'middle';
+    c.save(); c.font = (nar ? '600 8px ' : '600 9px ') + FONT; c.textAlign = 'right'; c.textBaseline = 'middle';
     for (const m of marks) {
       const yy = y(m.k);
       if (yy < top + 7 || yy > bottom - 7) continue;

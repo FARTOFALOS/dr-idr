@@ -1202,11 +1202,13 @@
     }
     // the anchored view keeps its right edge where it belongs now: the field after the live candle moves with time
     if (!st.free && st.v1 > st.v0) { const r = rightEdge(); if (Math.abs(r - st.v1) > 0.5) { const sp = st.v1 - st.v0; st.v1 = r; st.v0 = Math.max(pw > 80 ? leftMostW(pw) : leftMost(), r - sp); if (st.wide) st.wideV0 = st.v0; } }
-    const W = cv.clientWidth, H = cv.clientHeight, handleH = st.L.det ? 22 : 0, axisW = CMP() ? 38 : 66, timeH = 28;   // a window of the split screen: the scale ~half as wide (operator 02.12)
+    const W = cv.clientWidth, H = cv.clientHeight, handleH = st.L.det ? 22 : 0, axisW = CMP() ? 38 : 58, timeH = 28;   // operator 03.12: 66 → 58, the tags as wide as a price   // a window of the split screen: the scale ~half as wide (operator 02.12)
     const bounds = !!(ctx.F && ctx.F.N) && st.mode === 'bounds';
     // the price column holds R and X in one column in «Границы хода» (each its own 100 %; operator 2026-10-06: one
     // column, not two), one M5 column in «Путь семьи»
-    const projW = !continuationMode() && st.L.proj && ctx.F && ctx.F.N ? (bounds ? 116 : 96) : 0;
+    // operator 03.12 (evening): the column half as wide, its words inside it («в 2 раза уже … надписи … внутри этих боксов»);
+    // «От этой свечи» keeps its own wide column
+    const projW = !continuationMode() && st.L.proj && ctx.F && ctx.F.N ? (ancOn() ? (bounds ? 116 : 96) : bounds ? 58 : 48) : 0;
     // the time band under the chart (variant «Окна времени»): capsules, hills, columns; operator 2026-10-06: the candles
     // take the height, the band about an eighth of it (84-118 px)
     const bandH = bounds && st.L.strip ? Math.round(clamp((H - handleH - timeH) * cfg.bandH / 100, 60, (H - handleH - timeH) * 0.4)) : 0;
@@ -3166,11 +3168,19 @@
     let f = AXF(); c.font = wt + f + 'px ' + FONT;
     if (CMP()) while (f > 7 && c.measureText(text).width > w) { f -= 0.5; c.font = wt + f + 'px ' + FONT; c.letterSpacing = '-0.4px'; }
   }
-  function axisTag(c, y, text, bg, fg) {
-    const x = V.plot.w + 1, w = V.axisW - 2;
-    c.fillStyle = bg; roundRect(c, x, y - 8, w, 16, 3); c.fill();
-    const tx = CMP() ? text.replace(/\s/g, '') : text;
-    c.fillStyle = fg; axFit(c, tx, w - 3, '600 '); c.textBaseline = 'middle'; c.fillText(tx, x + (CMP() ? 2 : 4), y + 0.5); c.letterSpacing = '0px';
+  // operator 03.12 (evening): a level's tag no wider than the price itself, outlined in the level's colour on the scale's
+  // ground («так же само обведена … до размера … как обычная цена»); fill = the cursor's and the last price's tags
+  function axisTag(c, y, text, bg, fg, fill) {
+    const x = V.plot.w + 1, tx = CMP() ? text.replace(/\s/g, '') : text, pad = CMP() ? 2 : 4;
+    axFit(c, tx, V.axisW - 2 - 2 * pad, '600 ');
+    const w = Math.min(V.axisW - 2, Math.ceil(c.measureText(tx).width) + 2 * pad);
+    if (fill) { c.fillStyle = bg; roundRect(c, x, y - 8, w, 16, 3); c.fill(); c.fillStyle = fg; }
+    else {
+      c.fillStyle = C.axis; roundRect(c, x, y - 8, w, 16, 3); c.fill();
+      c.strokeStyle = bg; c.lineWidth = 1.3; roundRect(c, x + 0.65, y - 7.35, w - 1.3, 14.7, 3); c.stroke();
+      c.fillStyle = '#E6EAF0';
+    }
+    c.textBaseline = 'middle'; c.fillText(tx, x + pad, y + 0.5); c.letterSpacing = '0px';
   }
   function drawPriceAxis(c, ctx) {
     const x = V.plot.w, H = V.plot.h;
@@ -3202,15 +3212,17 @@
       if (y > 0 && y < H) {
         if (ctx.live && A.src === 'live') {
           const m = etMinute(), left = Math.max(0, Math.round((5 - (m % 5)) * 60)), cd = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
-          const xx = V.plot.w + 1, w = V.axisW - 2;
+          const xx = V.plot.w + 1, pad = CMP() ? 2 : 4;
+          axFit(c, pxA(lastP), V.axisW - 2 - 2 * pad, '600 ');
+          const w = Math.min(V.axisW - 2, Math.ceil(c.measureText(pxA(lastP)).width) + 2 * pad);   // as wide as the price (03.12)
           c.fillStyle = bg; roundRect(c, xx, y - 8, w, 29, 3); c.fill();
-          c.fillStyle = '#fff'; c.textBaseline = 'middle'; axFit(c, pxA(lastP), V.axisW - 5, '600 '); c.fillText(pxA(lastP), xx + (CMP() ? 2 : 4), y + 0.5); c.letterSpacing = '0px';
+          c.fillStyle = '#fff'; c.textBaseline = 'middle'; axFit(c, pxA(lastP), V.axisW - 2 - 2 * pad, '600 '); c.fillText(pxA(lastP), xx + pad, y + 0.5); c.letterSpacing = '0px';
           c.font = '500 ' + (CMP() ? 8.5 : 10) + 'px ' + FONT; c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText(cd, xx + (CMP() ? 2 : 4), y + 13.5);
-        } else axisTag(c, y, px(lastP), bg, '#fff');
+        } else axisTag(c, y, px(lastP), bg, '#fff', true);
       }
     }
     for (const a of alList()) { const y = V.Y(a.p); if (y > 0 && y < H) axisTag(c, y, px(a.p), a.fired ? '#5A606B' : cfg.alC, '#0B0C10'); }
-    if (st.mx >= 0 && st.my >= 0 && st.my < H && st.mx < V.plot.w) axisTag(c, st.my, px(V.P(st.my)), '#363A45', '#fff');
+    if (st.mx >= 0 && st.my >= 0 && st.my < H && st.mx < V.plot.w) axisTag(c, st.my, px(V.P(st.my)), '#363A45', '#fff', true);
     // the «+» left of the cursor's price on the scale: a click sets a price alert there (as in TradingView)
     V.alPlus = null;
     if (st.mx >= 0 && st.my >= 8 && st.my < H - 8 && st.mx < V.plot.w + V.axisW && !st.drag) {
@@ -3248,7 +3260,7 @@
   // always right of it. Rows of a zone brighter, each zone's densest row in a larger type; a zone's price extent is a
   // thin tick at the right edge. A segment is the share of the whole band over the whole horizon, never the zone's.
   function drawProjRX(c, ctx) {
-    const F = ctx.F, A_ = V.proj, h = hv(), top0 = 40, bot0 = A_.h - 16, x0 = A_.x + 38, blen = A_.w - 38 - 36;
+    const F = ctx.F, A_ = V.proj, h = hv(), top0 = 40, bot0 = A_.h - 16, NAR = A_.w < 80, x0 = A_.x + (NAR ? 2 : 38), blen = A_.w - (NAR ? 2 + 9 : 38 + 36);
     c.fillStyle = C.axis; c.fillRect(A_.x, 0, A_.w, A_.h);
     c.fillStyle = C.grid; c.fillRect(A_.x, 0, 1, A_.h);
     V.projBars = []; V.projCols = { X: [A_.x, A_.x + A_.w], R: [A_.x, A_.x + A_.w] }; V.projUnk = null; V.projEdge = null;
@@ -3330,16 +3342,19 @@
       }
     }
     // the labels: R left of the bar, X right of it; per side the hovered and the zones' peaks first, never overlapping
-    const used = { R: [], X: [] };
+    // operator 03.12 (evening): in the narrow column the words stand inside it, over the bars on a dark veil — R's at the
+    // left, X's at the right; a word never covers another (rows and extents checked together)
+    const used = [], ink = (x, y, w, fs) => { if (NAR) { c.fillStyle = 'rgba(11,12,16,.62)'; c.fillRect(x - 1.5, y - fs / 2 - 1, w + 3, fs + 2); } };
+    const free = (y, fs, xa, xb) => !used.some(u => Math.abs(u[0] - y) < (u[1] + fs) / 2 + 1 && u[2] < xb + 2 && u[3] > xa - 2);
     // operator 24.11: the rows of the level words (70 % / 50 %) stay free of the column's own percentages
-    if (F._tp && !(typeof antOn === 'function' && antOn())) for (const y of tpReachRows(F, top0, bot0)) { used.R.push([y, 14]); used.X.push([y, 14]); }
+    if (F._tp && !(typeof antOn === 'function' && antOn())) for (const y of tpReachRows(F, top0, bot0)) used.push([y, 14, A_.x, A_.x + A_.w]);
     for (const L of labels.sort((a, b) => (+!!focusRow(b.ev, b.k) - +!!focusRow(a.ev, a.k)) || (b.on - a.on) || (b.pk - a.pk) || (b.n - a.n))) {
       if (focusRow(L.ev, L.k)) {
-        const fs = (focus.active ? 13 : 9) * cfg.colSize / 100, wt = focus.active ? '700 ' : '';
-        if (used.R.some(u => Math.abs(u[0] - L.y) < (u[1] + fs) / 2 + 1)) continue;
-        used.R.push([L.y, fs]);
-        const t = ppTxt(focus.pass), w = pctW(c, t, wt, fs), x = Math.max(A_.x + 3, x0 - 3 - w);
-        c.textBaseline = 'middle';
+        const fs = (focus.active ? 13 : 9) * cfg.colSize / 100 * (NAR ? 0.82 : 1), wt = focus.active ? '700 ' : '';
+        const t = ppTxt(focus.pass), w = pctW(c, t, wt, fs), x = NAR ? x0 + 2 : Math.max(A_.x + 3, x0 - 3 - w);
+        if (!free(L.y, fs, x, x + w)) continue;
+        used.push([L.y, fs, x, x + w]);
+        c.textBaseline = 'middle'; ink(x, L.y, w, fs);
         pctDraw(c, t, x, L.y + 0.5, wt, fs, tpFocusColor(focus));
         V.tpFocusLabel = [x - 2, L.y - fs / 2 - 2, x + w + 2, L.y + fs / 2 + 2];
         continue;
@@ -3350,14 +3365,15 @@
       // with nothing ahead is grey and small: it has played out today (operator 2026-10-06)
       // grey only when today's final event can no longer lie in the band (reachability); a band whose family events are
       // all behind the clock but still reachable today is green (history clock) — DR-LAB-NOW-1.0 F2, the audit's D4
-      const dead = !L.on && (L.ahead <= 0 || !L.ok), gone = dead && L.ok, r = str(L.ahead), q = L.ahead / m1, fs = (L.on ? 13 : dead ? 8.5 : L.z != null ? 8.5 + 5.5 * q : 8 + 1.2 * q) * cfg.colSize / 100;
-      if (used[L.ev].some(u => Math.abs(u[0] - L.y) < (u[1] + fs) / 2 + 1)) continue;
-      used[L.ev].push([L.y, fs]);
+      const dead = !L.on && (L.ahead <= 0 || !L.ok), gone = dead && L.ok, r = str(L.ahead), q = L.ahead / m1, fs = (L.on ? 13 : dead ? 8.5 : L.z != null ? 8.5 + 5.5 * q : 8 + 1.2 * q) * cfg.colSize / 100 * (NAR ? 0.82 : 1);
       const col = cfg[L.ev], wt = L.on || (!dead && q > 0.7) ? '700 ' : L.z != null && !dead ? '600 ' : '';
-      c.textBaseline = 'middle';
       const p = L.mv ? mxCellPass(F, L.ev, L.mv) : evPass(F, L.ev, 'price_cell', [L.k, L.k + 1], null, L.n), t = ppTxt(p), tw = pctW(c, t, wt, fs);
+      const lx = NAR ? (L.ev === 'R' ? x0 + 2 : A_.x + A_.w - 9 - tw) : L.ev === 'R' ? Math.max(A_.x + 3, x0 - 3 - tw) : Math.min(L.xe + 3, A_.x + A_.w - tw - 6);
+      if (!free(L.y, fs, lx, lx + tw)) continue;
+      used.push([L.y, fs, lx, lx + tw]);
+      c.textBaseline = 'middle'; ink(lx, L.y, tw, fs);
       if (L.mv) V.projLbl.push({ ev: L.ev, k: L.k, b: L.mv.b, n: L.mv.n, est: p.estimand, yes: p.yes_count, N: p.N });
-      pctDraw(c, t, L.ev === 'R' ? Math.max(A_.x + 3, x0 - 3 - tw) : Math.min(L.xe + 3, A_.x + A_.w - tw - 6), L.y + 0.5, wt, fs,
+      pctDraw(c, t, lx, L.y + 0.5, wt, fs,
         L.on ? '#FFFFFF' : gone ? rgba(cfg.projDoneC, 0.85) : dead ? 'rgba(140,146,157,.5)' : L.z != null ? rgba(mixW(col, 0.45 * r), 0.5 + 0.5 * r) : C.text3);
     }
     // the zones' price extents: thin ticks at the right edge, one lane per overlap
@@ -3380,24 +3396,25 @@
     if (F._tp) { if (antOn()) antMarks(c, F, A_, top0, bot0); else tpReachMarks(c, F, A_, top0, bot0, ctx); }   // TP-2.0 Ч12 (ant235.js: «Слой от Anthropic»)
     if (rDepth) tpDrawRDepth(c, ctx, A_, top0, bot0);
     // the heads (R on the left, X on the right, as their percentages) and the shares beyond the frame
-    c.textBaseline = 'top'; c.font = '700 10.5px ' + FONT;
-    c.fillStyle = cfg.R; c.fillText('R откат', A_.x + 5, 3);
+    // narrow: «R откат» on the first line at the left, «X прод.» on the second at the right
+    c.textBaseline = 'top'; c.font = (NAR ? '700 9.5px ' : '700 10.5px ') + FONT;
+    c.fillStyle = cfg.R; c.fillText('R откат', A_.x + (NAR ? 3 : 5), NAR ? 2 : 3);
     const hx = 'X прод.';
-    c.fillStyle = cfg.X; c.fillText(hx, A_.x + A_.w - c.measureText(hx).width - 5, 3);
+    c.fillStyle = cfg.X; c.fillText(hx, A_.x + A_.w - c.measureText(hx).width - (NAR ? 3 : 5), NAR ? 13 : 3);
     const shares = (i, y, base) => {
-      c.font = '10px ' + FONT; c.textBaseline = base;
-      c.fillStyle = C.text2; c.fillText(i ? '▼' : '▲', A_.x + A_.w / 2 - 4, y);
-      if (out.R[i]) { c.fillStyle = cfg.R; c.fillText(ppTxt(outPass(F, 'R', i, outK.R[i], out.R[i])), A_.x + 5, y); }
-      if (out.X[i]) { const t = ppTxt(outPass(F, 'X', i, outK.X[i], out.X[i])); c.fillStyle = cfg.X; c.fillText(t, A_.x + A_.w - c.measureText(t).width - 5, y); }
+      c.font = (NAR ? '9px ' : '10px ') + FONT; c.textBaseline = base;
+      if (!NAR) { c.fillStyle = C.text2; c.fillText(i ? '▼' : '▲', A_.x + A_.w / 2 - 4, y); }
+      if (out.R[i]) { c.fillStyle = cfg.R; c.fillText((NAR ? (i ? '▼' : '▲') : '') + ppTxt(outPass(F, 'R', i, outK.R[i], out.R[i])), A_.x + (NAR ? 2 : 5), y); }
+      if (out.X[i]) { const t = ppTxt(outPass(F, 'X', i, outK.X[i], out.X[i])); c.fillStyle = cfg.X; c.fillText(t, A_.x + A_.w - c.measureText(t).width - (NAR ? 2 : 5), y); }
     };
-    if (out.X[0] + out.R[0]) shares(0, 18, 'top');
+    if (out.X[0] + out.R[0]) shares(0, NAR ? 26 : 18, 'top');
     if (out.X[1] + out.R[1]) shares(1, A_.h - 3, 'bottom');
     c.restore();
   }
   function drawProj(c, ctx) {
     if (ancOn()) return ancProj(c, ctx);                            // «От этой свечи» (anc235.js)
     if (st.mode === 'bounds') return drawProjRX(c, ctx);
-    const F = ctx.F, A_ = V.proj, W = A_.w - 40, h = hv(), d = projData(ctx);
+    const F = ctx.F, A_ = V.proj, NAR = A_.w < 80, W = A_.w - (NAR ? 6 : 40), h = hv(), d = projData(ctx);
     c.fillStyle = C.axis; c.fillRect(A_.x, 0, A_.w, A_.h);
     c.fillStyle = C.grid; c.fillRect(A_.x, 0, 1, A_.h);
     V.projBars = [];
@@ -3422,7 +3439,9 @@
     for (const L of labels.sort((a, b) => b.n - a.n)) {
       if (L.y < 20 || L.y > A_.h - 16 || used.some(u => Math.abs(u - L.y) < 11)) continue;
       used.push(L.y);
-      c.fillStyle = d.col; c.fillText(ppTxt(closePass(F, d.cd.j, L.k, L.k + 1, L.n)), Math.min(L.x, A_.x + A_.w - 34), L.y + 0.5);
+      const t = ppTxt(closePass(F, d.cd.j, L.k, L.k + 1, L.n)), lx = NAR ? A_.x + 4 : Math.min(L.x, A_.x + A_.w - 34);
+      if (NAR) { const tw = c.measureText(t).width; c.fillStyle = 'rgba(11,12,16,.62)'; c.fillRect(lx - 1.5, L.y - 6.5, tw + 3, 13); }   // inside the bar (03.12)
+      c.fillStyle = d.col; c.fillText(t, lx, L.y + 0.5);
     }
     c.font = '600 10px ' + FONT; c.fillStyle = C.text2; c.textBaseline = 'top';
     c.fillText(d.head, A_.x + 4, 3);
@@ -4207,7 +4226,7 @@
     if (!el || !V) return;
     const ctx = V.ctx, use = h && h.k !== 'stripBg' ? h : st.pin;
     let html = continuationMode() ? continuationInspector(ctx) : use && /^sw/.test(use.k) ? swInspector(ctx, use) : use && /^pb/.test(use.k) ? pbInspector(ctx, use) : pullbackMode() && use?.k === 'pcell' ? pbRegionInspector(ctx,use) : use ? tipHtml(use, ctx) : '';
-    if (!html && ctx.F && ctx.F.N) html = '<div class="ih">Слепок семьи</div><div class="is">' + esc(ctx.F.cond) + '</div>' + ifoot(ctx.F, lbl('FF:SHARE-STEP', 'foot_fixed', { event: lbl('FF:PASSPORT-VIEW', 'at_act', null, VW(ctx.F)), t: clk(ctx.F.act0) }));
+    // operator 03.12: «этот слепок семьи мне не надо» — with nothing under the cursor the inspector stays empty («Профиль дня» there)
     if (el._h !== html) { el.innerHTML = html; el._h = html; }
   }
 

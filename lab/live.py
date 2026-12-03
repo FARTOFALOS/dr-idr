@@ -42,6 +42,11 @@ def start_minute_refresh():
     import dr_voice
     dr_voice.start()
     _minute_stop.clear()
+    # operator 03.12: «голосовые приходят с опозданием … при закрытии минуты сразу»: the candles and the voice are read
+    # every 5 s (1 s after each 5-second mark, so the first read after a minute's close is at :01), not once a minute at
+    # :03 — a touch during the minute is said within seconds, a minute's close a second after it. The level tracker
+    # (STD knots) keeps its once-a-minute pace.
+    STEP, last_min = 5, {}
     def poll(inst):
         try:
             data = fetch(inst)
@@ -51,11 +56,14 @@ def start_minute_refresh():
                 dr_voice.observe(inst, data)
             except Exception as exc:
                 status['voice_error'] = str(exc)
-            try:   # operator 03.12: the profile «Отработка уровней» of the tracker — the STD knots and their touches
-                import knots235, scene21
-                knots235.observe(inst, scene21.day_view(inst))
-            except Exception as exc:
-                status['levels_error'] = str(exc)
+            minute = int(time.time() // 60)
+            if last_min.get(inst) != minute:
+                last_min[inst] = minute
+                try:   # operator 03.12: the profile «Отработка уровней» of the tracker — the STD knots and their touches
+                    import knots235, scene21
+                    knots235.observe(inst, scene21.day_view(inst))
+                except Exception as exc:
+                    status['levels_error'] = str(exc)
             return status
         except Exception as exc:
             return dict(ok=False, error=str(exc), checked_at=pd.Timestamp.now(tz='UTC').isoformat())
@@ -67,7 +75,7 @@ def start_minute_refresh():
                 tmp = LIVE / f'refresh_status.{os.getpid()}.tmp'
                 tmp.write_text(json.dumps(status, ensure_ascii=False), encoding='utf-8')
                 _put(tmp, LIVE / 'refresh_status.json')
-                _minute_stop.wait(max(1, 63 - time.time() % 60))
+                _minute_stop.wait(max(0.5, STEP + 1 - time.time() % STEP))
     _minute_thread = threading.Thread(target=run, name='passive-live-minute', daemon=True)
     _minute_thread.start()
 

@@ -311,7 +311,7 @@ html:not(.win235) #focb{display:none}
 .pbcompare:hover{color:#EEF1F5;text-decoration:underline}
 
 /* «Профиль дня» (operator 25.11): a box at the bottom of the inspector, under the family's snapshot (prof235.js) */
-#profbox{position:absolute;right:0;bottom:0;width:var(--p21-width);max-height:calc(var(--insp-h) - 92px);overflow-y:auto;padding:6px 10px 8px;border-left:1px solid #1C2027;background:#0B0C10;font-variant-numeric:tabular-nums;z-index:2}
+#profbox{position:absolute;right:0;bottom:0;width:var(--p21-width);max-height:var(--insp-h);overflow-y:auto;padding:6px 10px 8px;border-left:1px solid #1C2027;background:#0B0C10;font-variant-numeric:tabular-nums;z-index:2}
 #profbox .hd{display:flex;align-items:baseline;color:#8F98A6;font-size:11px;margin:0 2px 3px;border-top:1px solid #2A303A;padding-top:5px}
 #profbox .hd span{margin-left:auto;font-size:10.5px;color:#6F7582}
 #profbox .pr{padding:3px 6px;margin:2px 0;border:1px solid #2A303A;border-radius:5px;cursor:pointer;font-size:12px;color:#D7DCE4}
@@ -331,7 +331,8 @@ html:not(.win235) #focb{display:none}
 #profbox .pr .g u{text-decoration:none;color:#6F7582}
 #profbox .pr .g{line-height:1.3;margin-top:1px}
 #dr21-root.panel21closed #profbox{display:none}
-@media(max-width:700px){#profbox{display:none}}
+/* operator 03.12: «Профиль дня» also in a window of the split screen (3 windows are narrower than 700 px); a phone only hides it */
+@media(max-width:700px){html:not(.win235) #profbox{display:none}}
 
 /* a window of the split screen (operator 02.12, «три инструмента на одном экране»): the bar may take two rows; the chart,
    the panel and the menus start under it (--tb-h is measured by the page) */
