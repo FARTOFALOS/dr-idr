@@ -511,7 +511,10 @@
   // (sd10Rays: both counted from the IDR edge of the confirmation side, as in TradingView); the grid's own step 10
   // (counted from its own IDR edge, one IDR width away on the side against the confirmation) is then not drawn
   const rayOwns = (s, l) => l.j === 20 && !!s.side && s.obs < NY_CLOSE && s.idrH > s.idrL;
-  const stdShown = (s, l) => l.type !== 'std' || (st.L.std && (!playSide(s) || l.dir === playSide(s)) && !rayOwns(s, l));
+  // operator 03.12 (evening): while the box is still forming, its STD lines above and below appear only from half an hour
+  // after the session's start (RDR 10:00, ODR 03:30, ADR 20:00): «в начале … они только создают шум»
+  const stdEarly = s => s.status === 'forming' && s.obs < s.start + 30;
+  const stdShown = (s, l) => l.type !== 'std' || (st.L.std && !stdEarly(s) && (!playSide(s) || l.dir === playSide(s)) && !rayOwns(s, l));
   function where(s, p) {
     const L = levels(s).filter(l => l.type !== 'open').sort((a, b) => a.p - b.p), w = s.idrH - s.idrL;
     let best = null;
@@ -1941,6 +1944,8 @@
     }
     // the IDR fractions inside the box (0,1 ... 0,9 of the IDR), as in the Pine indicator; operator 2026-10-06: a thin line
     // for each over the box only (box start .. box end), the 0,5 (the IDR mid) clearly stronger
+    // operator 03.12 (evening): not while the box is still forming — «они излишни, потому что он расширяется»
+    if (s.status === 'forming') return;
     const w = s.idrH - s.idrL, xb = V.X(s.start) - 4, bx0 = V.X(s.start), bx1 = V.X(s.formed), hpx = w * V.plot.h / (V.p1 - V.p0);
     if (hpx > 30 && bx1 > bx0) for (let j = 1; j <= 9; j++) {
       const y = pxY(V.Y(s.idrL + j * w / 10));

@@ -10,7 +10,8 @@ const dbl=(i,pt)=>evaluate(b.cdp,([i,pt])=>{
  const f=document.querySelectorAll('#wins235 iframe')[i-1],w=f?f.contentWindow:window,d=w.__d24,cv=w.document.getElementById('cv'),r=cv.getBoundingClientRect();
  let p=pt;if(!p)for(let y=40;y<d.V.plot.h-140&&!p;y+=17)for(let x=40;x<d.V.plot.w-40;x+=23)if(!d.hit(x,y)){p=[x,y];break;}
  if(!p)return null;cv.dispatchEvent(new w.MouseEvent('dblclick',{bubbles:true,clientX:r.left+p[0],clientY:r.top+p[1],button:0}));return p;},[i,pt]);
-const ready=async(n)=>{for(let i=0;i<240;i++){if(await evaluate(b.cdp,n=>{const fs=[...document.querySelectorAll('#wins235 iframe')];if(n===1)return !!window.__d24?.V?.ctx?.F;return fs.length===n&&fs.every(f=>f.contentWindow.__d24?.V?.ctx?.F);},n))return true;await pause(250);}return false;};
+// ready = each window has its session on screen (not the family: while the box is forming there is none yet)
+const ready=async(n)=>{for(let i=0;i<240;i++){if(await evaluate(b.cdp,n=>{const fs=[...document.querySelectorAll('#wins235 iframe')];if(n===1)return !!window.__d24?.V?.ctx?.s;return fs.length===n&&fs.every(f=>f.contentWindow.__d24?.V?.ctx?.s);},n))return true;await pause(250);}return false;};
 try{
  await b.cdp.send('Emulation.setDeviceMetricsOverride',{width:1800,height:900,deviceScaleFactor:1,mobile:false});
  await b.cdp.send('Page.navigate',{url:base+'/23-5/#inst=ES'});await pause(800);
