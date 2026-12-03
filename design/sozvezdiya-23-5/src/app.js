@@ -1655,7 +1655,11 @@
     if (PREV) for (const d of [1, -1]) add('PREV', PREV, d, PREV.formed);
     for (const k of ORDER) {
       const s = sess(ctx.D, k, ctx.obs, ctx.live);
-      if (!s.complete || s.drH == null) continue;
+      // operator 03.12 (evening): the box on screen still forming takes part as soon as its STD lines are drawn (RDR from
+      // 10:00), both sides, rebuilt with each closed M5 as the box widens — «заранее … подготавливаться»; its knots count
+      // as reached only from the box's end, as a formed one's
+      const early = k === ctx.s.k && s.status === 'forming' && s.drH != null && !stdEarly(s);
+      if (!early && (!s.complete || s.drH == null)) continue;
       const p = k === ctx.s.k ? playSide(s) : 0;
       for (const d of p ? [p] : [1, -1]) add(k, s, d, s.formed);
     }
@@ -1904,7 +1908,7 @@
         else if (ss === 'next') line(l.p, mixW(C.stdOn, 0.35), on ? 1 : Math.min(1, 1.25 * cfg.stdA / 100), 1.6, []);
         else if (ss === 'far') line(l.p, C.std, on ? 1 : 0.6 * cfg.stdA / 100, 1, []);
         else line(l.p, C.std, on ? 1 : (inPlay ? cfg.stdA : cfg.stdOffA) / 100, 1, []);
-      } else if (l.type === 'dr') line(l.p, s.k === 'RDR' ? '#FFFFFF' : mixHex(styOf(s.k).col, sideCol(s, C.dr), 0.3), on ? 1 : cfg.drA / 100, s.k === 'RDR' ? Math.max(2.2, +cfg.drW) : styOf(s.k).w + 0.3, []);
+      } else if (l.type === 'dr') line(l.p, s.k === 'RDR' ? '#FFFFFF' : mixHex(styOf(s.k).col, sideCol(s, C.dr), 0.3), on ? 1 : cfg.drA / 100, s.k === 'RDR' ? Math.max(2.2, +cfg.drW) - 1 : styOf(s.k).w + 0.3, []);   // RDR: 1.2 px (operator 03.12: one less, «чересчур жирная»)
       else if (l.type === 'idr') line(l.p, s.k === 'RDR' ? '#E6E9EE' : mixHex(styOf(s.k).col, sideCol(s, C.idr), 0.3), on ? 1 : cfg.idrA / 100, s.k === 'RDR' ? Math.max(1.6, +cfg.idrW) : styOf(s.k).w, DASH[cfg.idrDash] || []);
       // fifth round: the IDR midpoint was too weak — a solid line, a little stronger, with its «0,5» tag (drawTags)
       else if (l.type === 'mid') line(l.p, C.mid, on ? 1 : Math.max(0.85, cfg.midA / 100), 1.4, []);
