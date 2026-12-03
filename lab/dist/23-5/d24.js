@@ -4071,8 +4071,18 @@
   // shortly after a passport is first shown it is sent to POST /api/d24/verify (lab/contract.py::verify_passports) with
   // the request of its own family; a mismatch withholds it and is surfaced; a reference that cannot be reached three times
   // running is surfaced too (the page's numbers are then unproven); at most one request at a time, nothing sent twice
-  const VQ = { timer: 0, busy: false, fails: 0, last: null };
-  function verifySoon() { if (VQ.timer || VQ.busy || VQ.fails > 2) return; VQ.timer = setTimeout(() => { VQ.timer = 0; verifyNow(); }, 1200); }
+  // operator 03.12 («SC-1.1 … unavailable … : ok»): three failed requests (the server busy for a moment) stopped the check
+  // for good and named the status of the last GOOD answer. Now the failure's own cause is named, the check is retried
+  // (15 s, 30 s … up to a minute), and the message goes away with the first good answer.
+  const VQ = { timer: 0, busy: false, fails: 0, last: null, err: null };
+  const VQ_DOWN = 'the reference check of the page’s numbers is unavailable (POST /api/d24/verify): ';
+  function vqClear() {
+    const gone = K.list.filter(v => v.ctx === '*' && v.msg.startsWith(VQ_DOWN));
+    if (!gone.length) return;
+    for (const v of gone) K.seen.delete(v.ctx + '|' + v.msg);
+    K.list = K.list.filter(v => !gone.includes(v)); redraw(true);
+  }
+  function verifySoon() { if (VQ.timer || VQ.busy) return; VQ.timer = setTimeout(() => { VQ.timer = 0; verifyNow(); }, VQ.fails > 2 ? Math.min(60000, 15000 * (VQ.fails - 2)) : 1200); }
   async function verifyNow() {
     if (VQ.busy) return VQ.last;
     const groups = new Map();
@@ -4089,20 +4099,20 @@
         const body = Object.assign({}, list[0].req, { passports: list.map(p => ({ id: p.id, estimand: p.estimand, params: p.params, yes_count: p.yes_count, unknown_count: p.unknown_count, no_event_count: p.no_event_count, N: p.N })) });
         const r = await (await fetch('/api/d24/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
         VQ.last = r;
-        if (r.status !== 'ok') { VQ.fails++; continue; }
+        if (r.status !== 'ok') { VQ.fails++; VQ.err = r.error || r.status || 'no answer'; continue; }
         const byId = new Map(list.map(p => [p.id, p]));
         for (const p of list) p.checked = true;
         if (r.snapshot_id !== sid) { kViolate('the reference recomputed another snapshot (' + r.snapshot_id + ') than the page’s ' + sid, null, sid); continue; }
         for (const x of r.mismatches || []) kViolate('the reference recomputes another number: ' + x.estimand + ' ' + JSON.stringify(x.params || (byId.get(x.id) || {}).params || {}) + ' — ' + x.error, byId.get(x.id));
-        VQ.fails = 0;
+        VQ.fails = 0; VQ.err = null; vqClear();
       }
-    } catch (e) { VQ.fails++; }
+    } catch (e) { VQ.fails++; VQ.err = String(e && e.message || e).slice(0, 80) || 'no answer'; }
     VQ.busy = false;
     const focus = V?.tpFocus;
     if (focus && (!focus.shown || focus.count == null) &&
       [focus.pass, ...focus.clocks].every(p => p.checked && !p.violation)) redraw(false);
     if (V?.tpRDepthPending && VQ.last?.status === 'ok') redraw(false);
-    if (VQ.fails > 2) kViolate('the reference check of the page’s numbers is unavailable (POST /api/d24/verify): ' + ((VQ.last && (VQ.last.status || VQ.last.error)) || 'no answer'), null, '*');
+    if (VQ.fails > 2) { vqClear(); kViolate(VQ_DOWN + (VQ.err || 'no answer'), null, '*'); verifySoon(); }
     else if (P24.list.some(p => !p.checked && !p.violation && p.req)) verifySoon();
     return VQ.last;
   }
@@ -4165,7 +4175,9 @@
   const LEFT_MOST_1 = -885;
   // operator 03.12: the farthest view (one chart and 2–3 windows alike) leaves just the room of a circled step number
   // (~30 px) left of yesterday's RDR box — «буквально пару процентов», the chart keeps its area
-  const leftMost = () => { const lim = rightEdge(), w = V && V.plot && V.plot.w > 80 ? V.plot.w : 400; return -870 - Math.max(5, 30 * (lim + 870) / (w - 30)); };
+  // operator 03.12 (later): in 2–3 windows half of that — the step numbers («0,5», «1,5» …) touch the window's left edge
+  const leftMostW = w => { const lim = rightEdge(), m = CMP() ? 19 : 30; return -870 - Math.max(5, m * (lim + 870) / (w - m)); };
+  const leftMost = () => leftMostW(V && V.plot && V.plot.w > 80 ? V.plot.w : 400);
   function anchorRight(v0) {
     const lim = rightEdge(), maxSpan = lim - leftMost(), minSpan = Math.min(lim - (SESS[st.session].start - 25), maxSpan);
     st.v1 = lim; st.v0 = lim - clamp(lim - v0, minSpan, maxSpan); st.free = false;
@@ -4184,7 +4196,9 @@
   }
   // operator 03.12: in 2–3 windows a chart opens zoomed out as far as «−» goes (back to yesterday's RDR); ↺ / Alt+R
   // still brings the session close. One chart (single screen or ⤢) opens on the session as before.
-  function wideIfWins() { if (CMP()) { anchorRight(leftMost()); anchorRight(leftMost()); } }
+  // the farthest view of 2–3 windows is set before the window has its final width (the page, the price column and the
+  // bar settle later), so geom() sets it again with the real width until the operator moves the view (st.wide)
+  function wideIfWins() { if (CMP()) { anchorRight(leftMost()); anchorRight(leftMost()); st.wide = true; st.wideV0 = st.v0; } }
   function panFree(v0, span) { const lim = rightEdge(); st.v0 = clamp(v0, leftMost(), lim - span); st.v1 = st.v0 + span; }
   function fitSession(k) { const S = SESS[k]; st.v0 = S.start - 25; st.v1 = S.end + cfg.rightPad; st.v1 = rightEdge(); st.auto = true; st.p0 = st.p1 = null; st.free = false; }
   function selSession(k) {
@@ -4217,8 +4231,14 @@
 
   // ---------- geometry ----------
   function geom(ctx) {
+    // the plot width of THIS frame (V.plot.w is the previous frame's, which in a window just opened is the page's)
+    const pw = cv.clientWidth - (CMP() ? 38 : 66) - (!continuationMode() && st.L.proj && ctx.F && ctx.F.N ? (st.mode === 'bounds' ? 116 : 96) : 0);
+    if (st.wide) {
+      if (!CMP() || st.free || Math.abs(st.v0 - st.wideV0) > 0.5 || pw < 80) st.wide = false;     // the operator moved the view
+      else for (let i = 0; i < 3; i++) { st.v1 = rightEdge(); st.v0 = st.wideV0 = leftMostW(pw); }
+    }
     // the anchored view keeps its right edge where it belongs now: the field after the live candle moves with time
-    if (!st.free && st.v1 > st.v0) { const r = rightEdge(); if (Math.abs(r - st.v1) > 0.5) { const sp = st.v1 - st.v0; st.v1 = r; st.v0 = Math.max(leftMost(), r - sp); } }
+    if (!st.free && st.v1 > st.v0) { const r = rightEdge(); if (Math.abs(r - st.v1) > 0.5) { const sp = st.v1 - st.v0; st.v1 = r; st.v0 = Math.max(pw > 80 ? leftMostW(pw) : leftMost(), r - sp); if (st.wide) st.wideV0 = st.v0; } }
     const W = cv.clientWidth, H = cv.clientHeight, handleH = st.L.det ? 22 : 0, axisW = CMP() ? 38 : 66, timeH = 28;   // a window of the split screen: the scale ~half as wide (operator 02.12)
     const bounds = !!(ctx.F && ctx.F.N) && st.mode === 'bounds';
     // the price column holds R and X in one column in «Границы хода» (each its own 100 %; operator 2026-10-06: one
@@ -10357,7 +10377,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '166bf0002efc';
+  const BUILD235 = '7ba9483a9ce8';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
