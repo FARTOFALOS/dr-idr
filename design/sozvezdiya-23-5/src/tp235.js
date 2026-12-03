@@ -779,11 +779,12 @@
         }
         if (!st.L.pts) return;
         c.save();
+        const core = on ? null : starCore(G.ev.R.pts, ctx, q => pointZone(G, q) === i);   // only the core, as the window on screen (operator 03.12)
         for (const q of G.ev.R.pts) {
-          if (pointZone(G, q) !== i) continue;
+          if (pointZone(G, q) !== i || core && !core.has(q)) continue;
           const x = V.X(q.t + 2.5), y = V.Y(q.p);
           if (x < -4 || x > V.plot.w + 4 || y < -4 || y > V.plot.h + 4) continue;
-          const a = ((q.t + 5 <= sl ? cfg.pastA : cfg.ptA) / 100) * 1.1 * TPG.starA * (on ? 1.6 : k < 1 ? 0.6 : 1) * dim;
+          const a = ((q.t + 5 <= sl ? cfg.pastA : cfg.ptA) / 100) * 1.1 * TPG.starA * (on ? 1.6 : (k < 1 ? 0.6 : 1) * STAR_CORE.a) * dim;
           c.fillStyle = rgba(col, Math.min(1, a)); c.beginPath(); c.arc(x, y, R0 * TPG.star, 0, 6.2832); c.fill();
         }
         if (on) { c.strokeStyle = rgba(col, 0.55); c.lineWidth = 1; loopsPath(c, g.ln); c.stroke(); }

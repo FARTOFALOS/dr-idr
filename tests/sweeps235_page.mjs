@@ -58,8 +58,8 @@ try {
       ck(JSON.stringify(s.model.zones) === JSON.stringify(refZones), tag + `: the page's constellations equal the reference (${refZones.map(z => z.label + ' ' + z.n).join(', ') || 'none'})`);
       ck(s.geo === s.zoneStars, tag + ': only the stars of a constellation are drawn');
       ck(!s.geo || (/держался/.test(s.tip) && /Сняли до/.test(s.tip)), tag + ': a star tells its own session: the held low, how far it was taken, the new extreme');
-      const words = s.side > 0 ? ['Съёмы лоу', 'новый хай'] : ['Съёмы хай', 'новый лой'];
-      ck(words.every(w => s.panel.includes(w) || !s.geo), tag + ': the words follow the side (' + words.join(', ') + ')');
+      // operator 03.12: «Сводка» keeps only the DR outcome and the notifications; the layer's words left the panel with
+      // the other descriptive rows, so they are no longer checked there
     }
   }
   const shot = await b.cdp.send('Page.captureScreenshot', { format: 'png' });

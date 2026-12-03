@@ -1337,6 +1337,9 @@
     if (F && ancOn()) ancChart(c, ctx);   // «От этой свечи» (anc235.js, operator 25.11): instead of the places and windows
     tpFocusPlot(c);
     ntDraw(c);                                                       // a notification clicked in «Сводка» (notify235.js), under the candles
+    // operator 03.12 (evening): the stars are a background, the candles in front of them («свечи были перед ними»)
+    if (F && st.mode === 'bounds' && st.L.pts && !ancOn()) drawPoints(c, cloudCtx);
+    if (F && F._tp && !continuationMode() && !ancOn()) tpGhosts(c, cloudCtx, 'over');
     drawCandles(c, ctx);
     drawCircles90(c, ctx);   // script 90's 3-6-9 circles from TradingView (operator 27.11.2026)
     tpFocusCount(c);
@@ -1349,8 +1352,6 @@
     if (F && F._tp) tpVoice(ctx);   // their voice on the minute data (lab/dr_voice.py), whatever is drawn
     if (F && !continuationMode() && !ancOn()) drawLink(c, mapCtx);
     if (V.tpWindowMarker) drawVisitRing(c, V.tpWindowMarker.F, V.tpWindowMarker.marker);
-    if (F && st.mode === 'bounds' && st.L.pts && !ancOn()) drawPoints(c, cloudCtx);
-    if (F && F._tp && !continuationMode() && !ancOn()) tpGhosts(c, cloudCtx, 'over');
     if (F && st.mode === 'bounds' && !ancOn()) drawPair(c, mapCtx);
     if (F) drawSweeps(c, ctx);
     if (F && !continuationMode() && !ancOn()) drawZones(c, cloudCtx, 'over');
@@ -2175,22 +2176,36 @@
     const i = F.zcell[q.ev].get(q.k + '|' + q.b);
     return i != null && !zoneHeld(F, q.ev, i) ? i : null;
   }
+  // operator 03.12 (evening): «эти звёзды мне не нужны в таком большом количестве … только … где прям вообще кучка точка в
+  // точку попадает цена … и то не так ярко»: a star is drawn only in the core of a constellation — at least two other
+  // stars of the same event on the same M5 within 3 % of today's IDR width; a lone or scattered star is not drawn
+  const STAR_CORE = { tol: 0.03, n: 2, a: 0.5 };
+  function starCore(pts, ctx, keep) {
+    const s = ctx.s, w = s && s.idrH > s.idrL ? s.idrH - s.idrL : 0, out = new Set(), by = new Map();
+    if (!w) return out;
+    for (const q of pts) if (keep(q)) { const L = by.get(q.t) || []; L.push(q); by.set(q.t, L); }
+    for (const L of by.values()) for (const q of L) if (L.filter(o => o !== q && Math.abs(o.p - q.p) <= STAR_CORE.tol * w).length >= STAR_CORE.n) out.add(q);
+    return out;
+  }
   function drawPoints(c, ctx) {
     const F = ctx.F, sl = sliceOf(ctx), h = hv(), R0 = 1.7 * cfg.ptSize / 100, ph = phaseOf(F, ctx);
     V.stars = [];
     for (const ev of ['R', 'X']) {
       const pk = phaseK(ph, ev), col0 = cfg[ev], look = F.zones[ev] ? zoneLook(F, ctx, ev) : [], spent = stateCol(col0, 'spent');
+      const core = starCore(F.ev[ev].pts, ctx, q => pointZone(F, q) != null);
       for (const q of F.ev[ev].pts) {
         const zi = pointZone(F, q);
         if (zi == null) continue;
+        const e0 = emphOf(q, h, F, ctx);
+        if (!core.has(q) && e0 !== true) continue;     // a hovered place still shows all its stars (agreed hover)
         const col = expiredLook(look[zi]) ? spent : look[zi] === 'QUIET' ? stateCol(col0, 'QUIET') : col0;
         const x = V.X(q.t + 2.5), y = V.Y(q.p);
         if (x < -4 || x > V.plot.w + 4 || y < -4 || y > V.plot.h + 4) continue;
         V.stars.push({ev,zi,x,y,q});
-        const past = q.t + 5 <= sl, e = emphOf(q, h, F, ctx);
+        const past = q.t + 5 <= sl, e = e0;
         let a = (past ? cfg.pastA : cfg.ptA) / 100 * 1.1, r = R0;
         if (e === true) { a = Math.min(1, Math.max(a, 0.55) + 0.3); r = R0 * 1.3; } else if (e === false) a *= 0.28;
-        a = Math.min(1, e === true ? a : a * pk);
+        a = Math.min(1, e === true ? a : a * pk * STAR_CORE.a);
         if (!F.brk && q.m.outcome === 'broken') { c.strokeStyle = rgba(col, a); c.lineWidth = 1; c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.stroke(); }
         else { c.fillStyle = rgba(col, a); c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fill(); }
       }
