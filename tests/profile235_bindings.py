@@ -15,7 +15,9 @@ outcomes={o['id'] for o in proposal['outcomes']}
 catalog=read('integration/reference/trace/catalog/60-facets.yaml')
 facets={f['id'] for f in catalog['facet_definitions']}
 assert set(mapping['facets'])==facets
-assert len(accepted)==53 and len(proposed)==72
+# a tripwire on the registries' size: any change must be seen and named here. 53 -> 55 accepted: TP-2.0
+# (EST:TP-DR-AT-DEPTH, EST:TP-MASS-R); 72 -> 74 proposed: «Слой от Anthropic» (EST:ANT-REACH-AHEAD, EST:ANT-COND-WINDOW)
+assert len(accepted)==55 and len(proposed)==74,(len(accepted),len(proposed))
 assert not any(k.startswith(('EST:PB-','EST:TS-')) for k in accepted)
 assert mapping['surface']=='/23-5/'
 for carrier in mapping['bindings']:
@@ -41,9 +43,11 @@ for binding in mapping['fact_bindings']:
     print('PASS fact / presentation boundary:',binding['carrier'])
 covered={i for b in mapping['bindings'] for i in b['estimands']}
 assert {i for i in covered if i.startswith('EST:TS-')} == {'EST:TS-LINK'} | {'EST:TS-'+k+'-'+e for k in ('CORE','PEAK','REGION','SESSIONS') for e in ('R','X')}
-assert (covered & set(accepted)) | set(mapping['accepted_inherited']) == set(accepted)
+tp2={b['estimand'] for b in mapping['accepted_tp2']}           # TP-2.0, accepted straight into the base registry
+assert tp2 <= set(accepted) and not tp2 & proposed.keys()
+assert (covered & set(accepted)) | set(mapping['accepted_inherited']) | tp2 == set(accepted)
 doc=(ROOT/mapping['source']).read_text(encoding='utf-8')
 for facet in facets:assert facet.split(':')[1] in doc
 assert (ROOT/'design/sozvezdiya-23-5/src/app.js').is_file()
 assert (ROOT/'design/sozvezdiya-24/src/app.js').is_file()
-print('ALL GOOD:',len(mapping['bindings']),'statistical carriers,',len(mapping['fact_bindings']),'fact/presentation carriers,',len(facets),'existing facets; accepted 53 unchanged')
+print('ALL GOOD:',len(mapping['bindings']),'statistical carriers,',len(mapping['fact_bindings']),'fact/presentation carriers,',len(facets),'existing facets; accepted',len(accepted),'(TP-2.0 included)')

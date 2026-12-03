@@ -16,7 +16,8 @@ import { startChrome, evaluate } from './trace_page.mjs';
 const base = (process.argv[2] || 'http://127.0.0.1:8735').replace(/\/$/, '');
 const SHOTS = process.env.ANT_SHOTS || null;
 const SCENES = (process.env.ANT_SCENES ? process.env.ANT_SCENES.split(';').map(s => s.split(',')) : null) ||
-  [['NQ', 'RDR', '2025-12-17', '11:40'], ['NQ', 'RDR', '2025-12-17', '10:50'], ['ES', 'RDR', '2025-12-18', '12:30'], ['NQ', 'ODR', '2025-12-19', '06:00'], ['YM', 'ADR', '2025-12-16', '00:30']];
+  // ES 18.12.2025: its DR broke at 12:25 (M5 12:20 closed under DR low) — 12:00 is the held scene, 12:30 the broken one
+  [['NQ', 'RDR', '2025-12-17', '11:40'], ['NQ', 'RDR', '2025-12-17', '10:50'], ['ES', 'RDR', '2025-12-18', '12:00'], ['ES', 'RDR', '2025-12-18', '12:30'], ['NQ', 'ODR', '2025-12-19', '06:00'], ['YM', 'ADR', '2025-12-16', '00:30']];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let bad = 0;
 const ck = (ok, what) => { if (!ok) bad++; console.log((ok ? '  ok   ' : '  FAIL ') + what); };
@@ -29,7 +30,8 @@ async function settle(cdp) {
       const t = d.tp(), c = d.contract(), s = d.V.ctx.s;
       if (['before', 'forming', 'waiting', 'noconf'].includes(s.status)) return 'noconf';
       if (!s.conf) return 'page';
-      if (t.on && !t.w) return 'tp';
+      const brk = s.status === 'broken' && d.V.ctx.F && d.V.ctx.F.brk;      // the break family: no pullback window
+      if (t.on && !t.w && !brk) return 'tp';
       if (!d.passports().length) return 'passports';
       d.verify();
       return c.unchecked ? 'unchecked' : 'ok';
@@ -40,7 +42,7 @@ async function settle(cdp) {
   return 'timeout';
 }
 const click = async (cdp, x, y) => { await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 }); await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 }); };
-const button = cdp => evaluate(cdp, function () { const b = document.getElementById('antb'), r = b.getBoundingClientRect(), a = document.getElementById('areab').getBoundingClientRect(); return { hidden: b.hidden, on: b.classList.contains('on'), text: b.textContent, x: r.left + r.width / 2, y: r.top + r.height / 2, leftOfArea: r.right <= a.left + 1 && Math.abs(r.top - a.top) < 4 }; });
+const button = cdp => evaluate(cdp, function () { const b = document.getElementById('antb'), r = b.getBoundingClientRect(), a = document.getElementById('ancb').getBoundingClientRect(); return { hidden: b.hidden, on: b.classList.contains('on'), text: b.textContent, x: r.left + r.width / 2, y: r.top + r.height / 2, leftOfArea: r.right <= a.left + 1 && Math.abs(r.top - a.top) < 4 }; });
 const shot = async (cdp, name) => {
   if (!SHOTS) return;
   const r = await cdp.send('Page.captureScreenshot', { format: 'png' });
@@ -58,9 +60,10 @@ try {
     if (st === 'noconf') { console.log('  (no confirmation in this scene: skipped)'); continue; }
     ck(st === 'ok', 'the scene settles with every passport checked (' + st + ')');
     let b = await button(B.cdp);
-    ck(!b.hidden && !b.on && b.text === 'Слой отAnthropic' && b.leftOfArea, 'the button «Слой от Anthropic» stands left of «▭ Область», off at the start');
+    ck(!b.hidden && !b.on && b.text === 'Слой отAnthropic' && b.leftOfArea, 'the button «Слой от Anthropic» stands left of «От этой свечи» (02.12: «▭ Область» hidden), off at the start');
     const off = await evaluate(B.cdp, function () { const d = window.__d24; return { a: d.ant(), panel: document.getElementById('panel').innerText, n: d.passports().filter(p => /^EST:ANT-/.test(p.estimand)).length }; });
-    ck(!off.a.on && !/Слой от Anthropic/.test(off.panel) && /Время отката/.test(off.panel), 'off: the original 23.5 (TP-2.0 panel, no layer words)');
+    const broken = await evaluate(B.cdp, function () { const d = window.__d24; return !!(d.V.ctx.F && d.V.ctx.F.brk); });
+    ck(!off.a.on && !/Слой от Anthropic/.test(off.panel) && (broken ? /Семья слома/.test(off.panel) : /Время отката/.test(off.panel)), 'off: the original 23.5 (' + (broken ? 'break family' : 'TP-2.0 panel') + ', no layer words)');
     await shot(B.cdp, `${inst}-${sess}-${date}-off`);
     await click(B.cdp, b.x, b.y); await sleep(400);
     st = await settle(B.cdp);

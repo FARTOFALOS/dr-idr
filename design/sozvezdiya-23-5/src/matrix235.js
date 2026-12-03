@@ -157,7 +157,7 @@
       if (!P.key || P.state === 'IMPOSSIBLE' || (focusing && !P.focus)) continue;
       const ym = (q.y0 + q.y1) / 2, xm = (P.a + P.z) / 2;
       c.save(); c.setLineDash([2, 4]); c.lineWidth = 1; c.strokeStyle = rgba(cfg[P.ev], 0.5);
-      c.beginPath(); c.moveTo(q.x1, Math.round(ym) + 0.5); c.lineTo(X1, Math.round(ym) + 0.5); c.moveTo(Math.round(xm) + 0.5, q.y1); c.lineTo(Math.round(xm) + 0.5, Y1); c.stroke(); c.restore();
+      c.beginPath(); c.moveTo(q.x1, pxY(ym)); c.lineTo(X1, pxY(ym)); c.moveTo(pxX(xm), q.y1); c.lineTo(pxX(xm), Y1); c.stroke(); c.restore();
     }
     c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const q of rect) for (const P of q.parts) {
@@ -165,7 +165,7 @@
       if (P.key || (P.state === 'HOLDS' && P.n >= MX_KEY_MIN) || on) {
         c.lineWidth = on || P.state === 'HOLDS' ? 2 : 1;
         c.strokeStyle = on ? '#F0F5FF' : P.state === 'IMPOSSIBLE' ? rgba(stateCol(cfg[P.ev], 'spent'), 0.5) : P.state === 'HOLDS' ? mixW(cfg[P.ev], 0.6) : rgba(mixW(cfg[P.ev], 0.35), 0.9);
-        c.strokeRect(Math.round(P.a) + 0.5, Math.round(q.y0) + 0.5, Math.max(1, Math.round(P.z - P.a) - 1), Math.max(1, Math.round(q.y1 - q.y0) - 1));
+        c.strokeRect(pxX(P.a), pxY(q.y0), Math.max(1, Math.round(P.z - P.a) - 1), Math.max(1, Math.round(q.y1 - q.y0) - 1));
       }
       if (P.key && !(focusing && !P.focus)) {
         const t = ppTxt(mxCellPass(F, P.ev, { k: q.k, b: q.b, n: P.n })).replace('%', ''), fs = Math.min(13, Math.max(9.5, (q.y1 - q.y0) * 0.55));

@@ -12,3 +12,9 @@
 #draw235-list>div{display:flex;align-items:center;gap:4px;margin:3px 0}
 #draw235-list button:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :is(#draw235-menu,#draw235-menu button,#draw235-text,#draw235-object-panel)[hidden]{display:none}
+
+/* «+» at the price scale (operator 03.12): a menu as in TradingView, same look as the drawing menu */
+#alplus-menu{position:fixed;z-index:30;min-width:190px;padding:4px;display:grid;gap:3px;box-sizing:border-box;color:#edf1f7;background:#171c26;border:1px solid #414d61;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#alplus-menu button{font:inherit;font-size:12.5px;text-align:left;color:inherit;background:#252f40;border:1px solid #45536a;border-radius:4px;padding:6px 9px;cursor:pointer}
+#alplus-menu button:hover,#alplus-menu button:focus-visible{background:#2c5066;outline:none}
+#alplus-menu[hidden]{display:none}

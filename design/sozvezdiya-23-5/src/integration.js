@@ -40,13 +40,13 @@
   function requestScene() {
     if (!ICFG.enabled || !A.day || A.day.status !== 'ok') return;
     const q = sceneRequest();
-    if (IS.key === q.key && IS.error) return;
+    if (IS.key === q.key && IS.error && Date.now() - (IS.errAt || 0) < 5000) return;   // a failed scene is asked again after 5 s (03.12)
     if (IS.key === q.key && IS.packet || IS.pending.has(q.key)) return;
     if (IS.key !== q.key) { IS.error = null; IS.key = q.key; IS.packet = null; }
     IS.pending.add(q.key);
     const query = new URLSearchParams({ instrument: A.inst, session: q.s.k, at: q.cut, view: q.view + RBX, scope: st.scope, trials: q.trials.join(',') });
     if (A.src === 'hist') query.set('date', A.date);
-    fetch('/api/integration/scene?' + query).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(r => {
+    fetch('/api/integration/scene?' + query, { signal: AbortSignal.timeout(NET_MS) }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(r => {
       if (q.key !== sceneRequest().key) { IS.discarded++; return; }
       if (r.status !== 'OK' || !r.context || r.context.instrument !== A.inst || r.context.date !== q.D.iso || r.context.session !== q.s.k || r.context.cut !== q.cut || r.context.scope !== st.scope) throw new Error(r.message || 'Ответ другого состояния');
       if (r.context.registry_hash !== SC11.registry_hash) throw new Error('Реестр сцены отличается от страницы');
@@ -68,7 +68,7 @@
       IS.packet = r; IS.key = q.key; IS.error = null; IS.committed++;
       if (st.pin && st.pin.context && st.pin.context !== intentContext({ D: q.D, s: q.s, F: fam.status === 'ok' ? { r: fam } : null })) { st.pin = null; st.hover = null; }
       if (st.pin && st.pin.k === 'pre' && q.s.status !== 'waiting') { st.pin = null; st.hover = null; }
-    }).catch(e => { if (q.key === sceneRequest().key) { IS.packet = null; IS.error = e.message; } })
+    }).catch(e => { if (q.key === sceneRequest().key) { IS.packet = null; IS.error = e.name === 'TimeoutError' ? 'Локальный сервер не ответил за 20 с, спрашиваю снова' : e.message; IS.errAt = Date.now(); setTimeout(() => redraw(true), 5000); } })
       .finally(() => { IS.pending.delete(q.key); redraw(true); });
   }
   function candidateOf(name) { if (!ICFG.enabled || !TRIAL[name]) return null; requestScene(); return scenePacket()?.candidates[name] || null; }
@@ -247,11 +247,11 @@
     const F = ctx.F, n = nowOf(ctx), E = n && n.R;
     if (!E || (n.status !== 'OK' && n.status !== 'FROZEN_AT_BREAK') || !E.state || !E.continuation || !nowBundle(n, 'EST:N-NEW-R', 'MAIN', E.continuation)) return;
     const q = E.continuation.p_new_extreme && nowBundle(n, 'EST:N-IF-NEW-R', 'MAIN') ? E.continuation.delta_if_new || {} : {};
-    const u0 = E.state.r_seen, col = cfg.R, xr = V.plot.w, y0 = Math.round(V.Y(F.u2p(u0))) + 0.5;
+    const u0 = E.state.r_seen, col = cfg.R, xr = V.plot.w, y0 = pxY(V.Y(F.u2p(u0)));
     c.save(); c.lineWidth = 1;
     c.strokeStyle = rgba(col, 0.9); c.setLineDash([3, 2]); c.beginPath(); c.moveTo(xr - 24, y0); c.lineTo(xr, y0); c.stroke(); c.setLineDash([]);
     if (q.q25 != null && q.q75 != null && q.q50 != null) {
-      const ya = V.Y(F.u2p(u0 - q.q25)), yb = V.Y(F.u2p(u0 - q.q75)), ym = Math.round(V.Y(F.u2p(u0 - q.q50))) + 0.5;
+      const ya = V.Y(F.u2p(u0 - q.q25)), yb = V.Y(F.u2p(u0 - q.q75)), ym = pxY(V.Y(F.u2p(u0 - q.q50)));
       c.strokeStyle = rgba(col, 0.4); c.beginPath(); c.moveTo(xr - 7.5, y0); c.lineTo(xr - 7.5, ya); c.stroke();
       c.fillStyle = rgba(col, 0.5); c.fillRect(xr - 10, Math.min(ya, yb), 5, Math.max(2, Math.abs(yb - ya)));
       c.strokeStyle = rgba(col, 1); c.lineWidth = 2; c.beginPath(); c.moveTo(xr - 16, ym); c.lineTo(xr, ym); c.stroke();

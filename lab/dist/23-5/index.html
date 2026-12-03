@@ -49,9 +49,9 @@ button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer
    a frame (html.win235); the button ▥ chooses how many */
 /* operator 02.12: the windows button bigger and green; next to it (in a window) «this window on the whole page» */
 /* operator 02.12 (later): a third smaller and much quieter — the chart, not the buttons, takes the eye */
-#winb,#focb{height:24px;min-width:28px;padding:0 6px;border-radius:5px;background:rgba(76,191,134,.07);color:rgba(76,191,134,.72);border:1px solid rgba(76,191,134,.22);font-size:13.5px;line-height:1;font-weight:500}
-#winb:hover,#winb.on,#focb:hover{background:rgba(76,191,134,.15);color:#4CBF86}
-#focb.on{background:rgba(76,191,134,.22);color:#BFE9D2;border-color:rgba(76,191,134,.4)}
+#winb,#focb,#fsq{height:24px;min-width:28px;padding:0 6px;border-radius:5px;background:rgba(76,191,134,.07);color:rgba(76,191,134,.72);border:1px solid rgba(76,191,134,.22);font-size:13.5px;line-height:1;font-weight:500}
+#winb:hover,#winb.on,#focb:hover,#fsq:hover{background:rgba(76,191,134,.15);color:#4CBF86}
+#focb.on,#fsq.on{background:rgba(76,191,134,.22);color:#BFE9D2;border-color:rgba(76,191,134,.4)}
 html:not(.win235) #focb{display:none}
 #winmenu{position:absolute;top:38px;right:60px;padding:4px;background:#12151B;border:1px solid var(--line2);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.6);z-index:21;display:flex;gap:4px}
 #winmenu[hidden]{display:none}
@@ -356,6 +356,12 @@ html.win235 .seg button{padding:0 6px}
 #draw235-list button:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :is(#draw235-menu,#draw235-menu button,#draw235-text,#draw235-object-panel)[hidden]{display:none}
 
+/* «+» at the price scale (operator 03.12): a menu as in TradingView, same look as the drawing menu */
+#alplus-menu{position:fixed;z-index:30;min-width:190px;padding:4px;display:grid;gap:3px;box-sizing:border-box;color:#edf1f7;background:#171c26;border:1px solid #414d61;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#alplus-menu button{font:inherit;font-size:12.5px;text-align:left;color:inherit;background:#252f40;border:1px solid #45536a;border-radius:4px;padding:6px 9px;cursor:pointer}
+#alplus-menu button:hover,#alplus-menu button:focus-visible{background:#2c5066;outline:none}
+#alplus-menu[hidden]{display:none}
+
 </style>
 </head>
 <body>
@@ -388,6 +394,7 @@ html.win235 .seg button{padding:0 6px}
 <div id="winmenu" hidden role="menu" aria-label="Сколько окон"></div>
 <div id="cfgp" hidden></div>
 <div id="dayp" hidden></div>
+<div id="alplus-menu" hidden role="menu" aria-label="Действия у цены"><button type="button" data-a="alert"></button><button type="button" data-a="ray"></button></div>
 <div id="draw235-menu" hidden aria-label="Действия с объектом">
   <button type="button" id="draw235-edit" hidden>Изменить текст</button>
   <label>Цвет <input type="color" id="draw235-color" value="#f4c267"></label>

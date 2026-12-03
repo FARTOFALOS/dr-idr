@@ -5,7 +5,10 @@ import { startChrome, evaluate } from './trace_page.mjs';
 const base = (process.argv[2] || 'http://127.0.0.1:8735').replace(/\/$/, '');
 const ym = process.argv.includes('--ym-case');
 const nq = process.argv.includes('--nq-count');
-const scene = ym ? 'inst=YM&session=ODR&at=04:45' : nq ? 'inst=NQ&session=ODR&at=06:40' : 'date=2025-12-17&inst=NQ&session=RDR&at=11:40';
+// 17.12.2025 NQ RDR: today's pullback came at 10:40, inside window W1 (10:30–11:00). At 10:45 the window is open and
+// the focus cell must be drawn; at 11:40 (the old scene) W1 has ended, so no cell is ahead and the screen rightly
+// shows nothing. The default scene checks both.
+const scene = ym ? 'inst=YM&session=ODR&at=04:45' : nq ? 'inst=NQ&session=ODR&at=06:40' : 'date=2025-12-17&inst=NQ&session=RDR&at=10:45';
 const browser = await startChrome(), cdp = browser.cdp;
 const query = () => evaluate(cdp, () => {
   const d = window.__d24, F = d?.V?.ctx?.F;
@@ -84,6 +87,13 @@ try {
     const expired = await query();
     assert.equal(expired.w,'W2');
     assert.equal(expired.q,null,'an exhausted window has no focus or zero label');
+  }
+  if (!ym && !nq) {
+    await evaluate(cdp, () => { const d=window.__d24;d.st.hover=null;d.st.rp=700;d.render(true); });
+    const over = await query();
+    assert.equal(over.sl,700);
+    assert.equal(over.q,null,'after the window W1 has ended there is no focus cell');
+    console.log('verified: no focus at 11:40, after W1 ended');
   }
   const mode = await evaluate(cdp, () => { window.__d24.st.mode='path';window.__d24.render(true);return window.__d24.V.tpFocus; });
   assert.equal(mode,null);

@@ -1,11 +1,14 @@
 // Real browser/real API. Only the throw-away browser is fault-injected.
 import fs from 'node:fs';
 import {startChrome,evaluate} from './trace_page.mjs';
-const base=process.argv[2]||'http://127.0.0.1:8773';
+const base=process.argv[2]||'http://127.0.0.1:8735';
 const out='lab/.runtime/release-checks/continuations235-shots';fs.mkdirSync(out,{recursive:true});
 const B=await startChrome(),results=[],errors=[],frames=[];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 B.cdp.on('Runtime.exceptionThrown',e=>errors.push(e.exceptionDetails.exception?.description||e.exceptionDetails.text));
+// the lower window «Окна семьи» is off by default since 02.12 (operator: never used); the link's &det=1 shows it, and
+// the test opens or closes it by its state, never by a blind toggle
+const det=on=>evaluate(B.cdp,on=>{const d=document.getElementById('det');if(d.classList.contains('open')!==on)document.querySelector('#deth').click();},on);
 function check(ok,name){if(!ok)throw Error(name);results.push(name);console.log('PASS '+name);}
 async function ready(cut){
  for(let i=0;i<400;i++){
@@ -17,7 +20,7 @@ async function ready(cut){
 }
 async function go(at='11:10',seed=true){
  await B.cdp.send('Page.navigate',{url:'about:blank'});await sleep(80);
- await B.cdp.send('Page.navigate',{url:base+'/23-5/#date=2025-12-17&inst=NQ&session=RDR&at='+at+'&scope=all&trial=continuations&mode=continuations&tp=0'+(seed?'&cont=17,19,685,700,670':'')});
+ await B.cdp.send('Page.navigate',{url:base+'/23-5/#date=2025-12-17&inst=NQ&session=RDR&at='+at+'&scope=all&trial=continuations&mode=continuations&tp=0'+(seed?'&cont=17,19,685,700,670':'')+'&det=1'});
  if(seed)await ready(670);
  else for(let i=0;i<200;i++){if(await evaluate(B.cdp,()=>!!window.__d24?.cur().F)){await sleep(200);break;}await sleep(150);}
 }
@@ -42,7 +45,7 @@ try{
   check(JSON.stringify(first.ids)===JSON.stringify(first.draw_ids)&&first.draw_release===first.release,'drawing is bound to every exact case of the published release, '+width);
   check(!first.overflow,'toolbar fits '+width);
   await snap(width+'-initial');
-  await evaluate(B.cdp,()=>document.querySelector('#deth').click());await sleep(200);
+  await det(true);await sleep(200);
   const selected=await evaluate(B.cdp,()=>{
    const d=window.__d24,c=d.continuations(),F=new Set(d.cur().F.M.map(m=>m.id)),w=c.packet.proof.witnesses.find(w=>!F.has(w.id)),el=document.querySelector('#c24case');
    if(!el||!w)return null;el.value=w.id;el.dispatchEvent(new Event('change',{bubbles:true}));return w.id;
@@ -50,7 +53,7 @@ try{
   check(!!selected&&await evaluate(B.cdp,id=>window.__d24.continuations().selected===id&&window.__d24.continuations().drawing.ids.includes(id),selected),
         'case inspector selects a real witness outside F / '+width);
   await snap(width+'-witness');
-  await evaluate(B.cdp,()=>{const el=document.querySelector('#c24case');el.value='';el.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#deth').click();});await sleep(150);
+  await evaluate(B.cdp,()=>{const el=document.querySelector('#c24case');el.value='';el.dispatchEvent(new Event('change',{bubbles:true}));});await det(false);await sleep(150);
   for(const cut of [675,680,685,690,695,700]){
    await evaluate(B.cdp,()=>document.querySelector('#step21 [data-step="5"]').click());await ready(cut);
    const next=await state();frames.push({viewport:[width,height],cut,status:next.status,support:next.support,counts:next.counts,question:next.question,release:next.release});
@@ -88,7 +91,7 @@ try{
   check(await evaluate(B.cdp,()=>[...document.querySelectorAll('[data-c24-cut]')].every(x=>+x.dataset.c24Cut<=675)),
         'replay through a receipt cannot show answers from later knowledge cuts / '+width);
   await evaluate(B.cdp,()=>{window.__d24.st.rp=700;window.__d24.render(true);});await ready(700);
-  await evaluate(B.cdp,()=>document.querySelector('#deth').click());
+  await det(false);
   await evaluate(B.cdp,()=>document.querySelector('#mode [data-m="bounds"]').click());await sleep(250);
   const restored=await evaluate(B.cdp,()=>{const f=window.__d24.cur().F;return JSON.stringify([f.r.family_id,f.r.snapshot_id,f.r.members,f.r.counts,f.r.zones]);});
   check(restored===first.family,'original historical R/X snapshot restored identically / '+width);await snap(width+'-bounds');

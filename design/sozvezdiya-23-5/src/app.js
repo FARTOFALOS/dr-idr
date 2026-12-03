@@ -40,6 +40,9 @@
     for (const i of INSTS) if (insts.length < 3 && !insts.includes(i)) insts.push(i);
     // a layout kept before the new order (v < 2) is turned once into YM · ES · NQ
     if ((L.v || 0) < 2) { insts.splice(0, 3, ...INSTS); }
+    // operator 03.12: the windows always open as YM · ES · NQ (left to right), whatever was chosen in a window or on the
+    // single screen before — never two windows of one instrument
+    insts.splice(0, 3, ...INSTS);
     return { n: [1, 2, 3].includes(L.n) ? L.n : 1, insts, v: 2 };
   };
   const layoutSet = L => { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(L)); } catch (e) { /* optional */ } };
@@ -107,14 +110,27 @@
     });
     return;
   }
+  // compact (narrow scale, smaller names, half the field after the live candle) only while two or three charts stand
+  // side by side; one chart — the single screen or a window opened on the whole page (⤢) — is drawn full size
+  // (operator 02.12: «когда один график — ярлыки как раньше, больше; когда 3 или 2 — меньше, и зазор в 2 раза меньше»)
+  let WFOCUS = false;
+  const CMP = () => !!WIN && WN > 1 && !WFOCUS;
+  // Operator 03.12: in 2–3 windows the level lines (DR / IDR, SD grids, 0,5, ±10, opens, higher-timeframe levels)
+  // «чересчур жирные, чересчур яркие … свечей практически не видно». Side by side every level line is thinner and quieter;
+  // one chart (single screen or ⤢) keeps its weights. A lit (hovered) line keeps full strength.
+  const LW = w => CMP() ? Math.max(0.75, w * 0.6) : w, LA = a => CMP() ? a * 0.55 : a;
   const winHash = () => WIN ? '&win=' + WIN + '&n=' + WN : '';
   const winTell = m => { try { window.top.postMessage(m, location.origin); } catch (e) { /* the top page is gone */ } };
   // the top page says whether this window is the one opened on the whole page: ⤢ lights up and turns into ⤡
+  // ⛶ lights up while the browser page is full screen, in every window (the top page's state)
+  const fsMark = () => { const b = document.getElementById('fsq'); if (!b) return; const on = fsOn(); b.classList.toggle('on', on); b.title = on ? 'Выйти из полного экрана (или Esc)' : 'Во весь экран браузера (ещё раз или Esc — выйти)'; };
+  try { fsDoc().addEventListener('fullscreenchange', fsMark); } catch (e) { /* optional */ }
   if (WIN) addEventListener('message', e => {
     const m = e.data;
     if (e.origin !== location.origin || !m || m.drlab235 !== 'focus') return;
     const b = document.getElementById('focb'); if (!b) return;
-    const on = m.win === WIN; b.classList.toggle('on', on); b.textContent = on ? '⤡' : '⤢';
+    const on = m.win === WIN; if (on !== WFOCUS) { WFOCUS = on; setTimeout(() => dispatchEvent(new Event('resize')), 0); }
+    b.classList.toggle('on', on); b.textContent = on ? '⤡' : '⤢';
     b.title = on ? 'Снова все окна' : 'Это окно на всю страницу (ещё раз — снова все окна)';
   });
   const LBLC1 = { on: false };     // DR-LAB-TP-2.0: labels of the C1 twin forms while the screen family is a TP set (lbl)
@@ -235,7 +251,8 @@
     ['Свечи и фон', [['upC', 'Свеча вверх', 'color'], ['dnC', 'Свеча вниз', 'color'], ['bg', 'Фон', 'color']]]
   ];
   const DASH_NAMES = { solid: 'сплошная', dash: 'штрих', dots: 'точки', dashdot: 'штрихпунктир' };
-  const FONT = '-apple-system,BlinkMacSystemFont,"Trebuchet MS",Roboto,Ubuntu,sans-serif';
+  // operator 03.12: «шрифт … голимый» — Trebuchet MS (what the old stack fell to on Windows) replaced by Segoe UI
+  const FONT = '"Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,sans-serif';
   const LAYERS = [
     ['pts', 'Точки: одна сессия — одно событие', '#EBA06C'], ['zones', 'Созвездия: зоны R / X (карта зон)', '#72A9EC'],
     ['cells', 'Клетки: 15 мин × 0,1 SD как есть, без зон (кандидат 30.10)', '#C9B27A'],   // matrix235.js, off by default
@@ -249,8 +266,8 @@
   const num = (v, d) => Number(v).toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d });
   const px = v => { const r = Math.round(v / 0.25) * 0.25; return num(r, r % 1 === 0 ? 0 : 2); };
   // the price on the narrow scale of a split-screen window: no thousands gap (27514, 7428,75)
-  const pxA = v => WIN ? px(v).replace(/\s/g, '') : px(v);
-  const AXF = WIN ? 8.5 : 10.5;
+  const pxA = v => CMP() ? px(v).replace(/\s/g, '') : px(v);
+  const AXF = () => CMP() ? 8.5 : 10.5;
   // spec §6: shares computed before rounding, shown with one decimal and no trailing zero; details may show two
   const pct = v => { const r = Math.round(v * 10) / 10; return num(r, Number.isInteger(r) ? 0 : 1) + '%'; };
   const pct2 = v => { const r = Math.round(v * 100) / 100; return num(r, Number.isInteger(r) ? 0 : (Math.round(r * 10) === r * 10 ? 1 : 2)) + '%'; };
@@ -381,6 +398,9 @@
       if (b.c > res.drH) { conf = { t: b.t + 5, side: 1 }; break; }
       if (b.c < res.drL) { conf = { t: b.t + 5, side: -1 }; break; }
     }
+    // after the block end the grid still stands to the right: a step the price reached later is no longer «ahead» on the
+    // picture (operator 03.12: YM ADR −0,5 stayed bold after the price went through it at 02:00, the block ending 02:00)
+    res.after = closed.filter(b => b.t >= lim && b.t >= S.formed);
     const taken = (sd_, edge, from, to) => {
       const out = [];
       for (const j of STD_STEPS) {
@@ -466,11 +486,21 @@
     if (p) { if (l.dir !== p) return 'plain'; e = ((s.failed ? s.takenN : s.taken) || []).find(z => z.j === l.j); }
     else if (s.takenU) e = (l.dir > 0 ? s.takenU : s.takenD).find(z => z.j === l.j);   // both sides before the confirmation
     else return 'plain';
-    return e && e.t ? 'taken' : e ? 'next' : 'far';
+    if (e && e.t) return 'taken';
+    // reached after the block end (the session's own counts stay as they were: s.taken / s.takenN are not changed)
+    const late = q => (s.after || []).some(b => q.dir > 0 ? b.h >= q.p : b.l <= q.p);
+    if (late(l)) return 'taken';
+    const list = p ? ((s.failed ? s.takenN : s.taken) || []) : (l.dir > 0 ? s.takenU : s.takenD);
+    const nx = levels(s).find(q => q.type === 'std' && q.dir === l.dir && !list.some(z => z.j === q.j && z.t) && !late(q));
+    return nx && nx.j === l.j ? 'next' : 'far';
   }
   // operator 02.12 (fourth round): both sides until the confirmation (was: the box colour's side, operator 11.11); after
   // it the side in play only
-  const stdShown = (s, l) => l.type !== 'std' || (st.L.std && (!playSide(s) || l.dir === playSide(s)));
+  // operator 03.12 («почему там две линии» at −10 on YM): a confirmed session's ±10 is the brown ray of script 90
+  // (sd10Rays: both counted from the IDR edge of the confirmation side, as in TradingView); the grid's own step 10
+  // (counted from its own IDR edge, one IDR width away on the side against the confirmation) is then not drawn
+  const rayOwns = (s, l) => l.j === 20 && !!s.side && s.obs < NY_CLOSE && s.idrH > s.idrL;
+  const stdShown = (s, l) => l.type !== 'std' || (st.L.std && (!playSide(s) || l.dir === playSide(s)) && !rayOwns(s, l));
   function where(s, p) {
     const L = levels(s).filter(l => l.type !== 'open').sort((a, b) => a.p - b.p), w = s.idrH - s.idrL;
     let best = null;
@@ -498,14 +528,21 @@
   const RBX = ':rpre:tcells';
   const famKey = (D, s, view) => A.inst + '|' + (D.iso || D.d) + '|' + s.k + '|' + s.conf + '|' + s.side + '|' + view + '|' + (view === 'brk' ? s.failed : '') + '|' + st.scope;
   const sliceOf = ctx => ctx.live ? Math.floor(NOW / 5) * 5 : ctx.obs;      // the last closed M5 (AGENTS.md rule 6)
+  // Operator 03.12: ES ADR «не прогружало минут 5». A request without a time limit could hang (sleep, a restarted server,
+  // a dropped connection) and its key stayed «pending», so the page never asked again; a failed answer stayed for good.
+  // Every family / NOW / scene request now gives up after 20 s (the server's own longest wait, TradingView, is 12 s), and a
+  // failed answer is forgotten after 3 s, so the next drawing asks again.
+  const NET_MS = 20000;
+  const getJ = url => fetch(url, { signal: AbortSignal.timeout(NET_MS) });
+  const forget = (map, key, v) => setTimeout(() => { if (map.get(key) === v) { map.delete(key); redraw(true); } }, 3000);
   function requestFamily(fk, s, view) {
     if (ICFG.enabled) { requestScene(); return; }
     if (A.pending.has(fk)) return;
     A.pending.add(fk);
     const at = s.live ? Math.floor(NOW / 5) * 5 : s.obs;
-    fetch('/api/d24/family?instrument=' + A.inst + '&session=' + s.k + '&at=' + at + (A.src === 'hist' ? '&date=' + A.date : '') + '&view=' + view + (st.scope === 'all' ? ':all' : '') + RBX)
+    getJ('/api/d24/family?instrument=' + A.inst + '&session=' + s.k + '&at=' + at + (A.src === 'hist' ? '&date=' + A.date : '') + '&view=' + view + (st.scope === 'all' ? ':all' : '') + RBX)
       .then(r => r.json()).then(r => { r._fk = fk; r._ctx = 'fam|' + (A.respSeq = (A.respSeq || 0) + 1); A.fams.set(fk, r); if (A.fams.size > 40) A.fams.delete(A.fams.keys().next().value); })
-      .catch(() => A.fams.set(fk, { status: 'error', message: 'Локальный сервер не ответил' }))
+      .catch(() => { const e = { status: 'error', message: 'Локальный сервер не ответил, спрашиваю снова' }; A.fams.set(fk, e); forget(A.fams, fk, e); })
       .finally(() => { A.pending.delete(fk); redraw(true); });
   }
   // DR-LAB-NOW-1.0: the layer «Сейчас» of the family on screen at the slice (lab/now24.py), one request per closed M5;
@@ -519,11 +556,11 @@
     if (r) return r;
     if (!A.nowPending.has(key)) {
       A.nowPending.add(key);
-      fetch('/api/d24/now?instrument=' + A.inst + '&session=' + ctx.s.k + '&at=' + sl + (A.src === 'hist' ? '&date=' + A.date : '') + '&view=' + F.view + (st.scope === 'all' ? ':all' : '') + RBX)
+      getJ('/api/d24/now?instrument=' + A.inst + '&session=' + ctx.s.k + '&at=' + sl + (A.src === 'hist' ? '&date=' + A.date : '') + '&view=' + F.view + (st.scope === 'all' ? ':all' : '') + RBX)
         .then(x => x.json()).then(x => { x._ctx = 'now|' + (A.respSeq = (A.respSeq || 0) + 1); A.now.set(key, x); if (A.now.size > 80) A.now.delete(A.now.keys().next().value); })
         // SWPC-1.1 W13: a request that did not arrive says so in the block's place (not «нет данных», which reads as an
         // answer); the base map stays as it is
-        .catch(() => A.now.set(key, { status: 'ERROR', message: 'Локальный сервер не ответил', _ctx: 'now|' + (A.respSeq = (A.respSeq || 0) + 1) }))
+        .catch(() => { const e = { status: 'ERROR', message: 'Локальный сервер не ответил', _ctx: 'now|' + (A.respSeq = (A.respSeq || 0) + 1) }; A.now.set(key, e); forget(A.now, key, e); })
         .finally(() => { A.nowPending.delete(key); redraw(true); });
     }
     return null;
@@ -840,7 +877,10 @@
   // asserts its share by length, fill or glow. The passport is the one of the same estimand and parameters made on this
   // snapshot (no passport = the number was never shown alone; its count is then proven by the reconciled table)
   const ppHeld = (F, est, params) => { if(F._ts && /^EST:B-RX-(BAND|WINDOW)-[RX]$/.test(est))return tsProjectionHeld(F,est,params); if (F._pb && /^EST:B-RX-(BAND|WINDOW)-R$/.test(est)) return pbRegionPass(F, 'k0' in params ? [params.k0, params.k1] : null, 'b0' in params ? [F.f + 15 * params.b0, F.f + 15 * params.b1] : null).pct == null; const p = P24.byKey.get(F.r.snapshot_id + '|' + est + '|' + JSON.stringify(params)); return !!(p && p.violation); };
-  const zoneHeld = (F, ev, i) => { if(F._ts)return tsZoneHeld(F,ev,i); if (F._pb && ev === 'R') return !pbBundle(F._pb, 'EST:PB-ZONE', p => p.scale === PB.scale && p.zone_id === F.zones.R.zones[i]?.zone_id); const z = F.zones[ev] && F.zones[ev].zones[i]; return !!z && ppHeld(F, 'EST:B-ZONE-' + ev, { zone_id: z.zone_id }); };
+  const zoneHeld = (F, ev, i) => { if(F._ts)return tsZoneHeld(F,ev,i); if (F._pb && ev === 'R') return !pbBundle(F._pb, 'EST:PB-ZONE', p => p.scale === PB.scale && p.zone_id === F.zones.R.zones[i]?.zone_id); const z = F.zones[ev] && F.zones[ev].zones[i];
+    // since the reset of 27.10 a zone's number is its strongest cell, so its own passport is that cell's (test audit 02.12)
+    if (F._mx) { const c = z && mxZoneCell(F, ev, z); return !!c && ppHeld(F, 'EST:B-RX-REGION-' + ev, { k0: c.k, k1: c.k + 1, b0: c.b, b1: c.b + 1 }); }
+    return !!z && ppHeld(F, 'EST:B-ZONE-' + ev, { zone_id: z.zone_id }); };
   // a NOW number (lab/contract.py::attach_now, all C1) is shown only with its bundle on this cut, under the registered
   // claim form admissible there; the shown values must be the bundle's
   function nowBundle(n, est, role, C) {
@@ -1028,6 +1068,19 @@
   const root = document.getElementById('dr21-root');
   const dom = id => id === 'dr21-root' ? root : root.querySelector('#' + id);
   const cv = dom('cv'), g2 = cv.getContext('2d'), tip = dom('tip'), panel = dom('panel'), nav = dom('nav'), det = dom('det');
+  // Sharpness (operator 03.12: «качество свечей просело»). His browser runs at a pixel ratio of 1.2 (Windows scaling ×
+  // browser zoom), so a CSS pixel is not a screen pixel. As in TradingView, the canvas bitmap takes the exact size of
+  // its box in screen pixels (devicePixelContentBox), so the browser never resamples it, and the candles are snapped to
+  // whole screen pixels (drawCandles). PX = screen pixels per CSS pixel along each axis, set by render.
+  const PX = { w: 0, h: 0, x: 1, y: 1 };
+  // a 1-px line through the centre of the screen pixel at CSS x / y (was Math.round(v) + 0.5, a CSS half pixel)
+  const pxX = x => (Math.floor(x * PX.x) + 0.5) / PX.x, pxY = y => (Math.floor(y * PX.y) + 0.5) / PX.y;
+  try {
+    new ResizeObserver(es => {
+      for (const e of es) { const s = e.devicePixelContentBoxSize && e.devicePixelContentBoxSize[0]; if (!s) continue;
+        if (s.inlineSize !== PX.w || s.blockSize !== PX.h) { PX.w = s.inlineSize; PX.h = s.blockSize; if (V) redraw(true); } }
+    }).observe(cv, { box: 'device-pixel-content-box' });
+  } catch (e) { /* older browsers: the size from devicePixelRatio below */ }
   let V = null;   // this frame's geometry and context
 
   function cur() {
@@ -1043,16 +1096,46 @@
     return { D, obs, live, s, F };
   }
   // the right edge of the time axis is anchored at the session end + rightPad minutes (12; was 45 until 2026-10-06) (design 22's wheel; operator 2026-10-06:
-  // for every gesture): only the left edge moves, from the «↺» view (box start .. session end) to the previous day's RDR (LEFT_MOST)
-  const rightEdge = () => SESS[st.session].end + cfg.rightPad;
+  // for every gesture): only the left edge moves, from the «↺» view (box start .. session end) to the previous day's RDR (leftMost())
+  // operator 02.12 (late): after the last candle there is always an empty field for the names of the lines, as in
+  // TradingView — the live candle never runs under «RDR high» or the price. While the session's last hour runs past its
+  // end (16:00 → 17:00 for RDR), the edge follows the live candle; the field is ~84 px (30 while 2-3 charts stand side by side) or rightPad
+  // minutes, whichever is wider
+  const LBL_PX = () => (CMP() ? 30 : 84);
+  const rightEdge = () => {
+    const S = SESS[st.session];
+    let end = S.end;
+    if (A.src === 'live' && NOW > S.start && NOW <= S.end + 60) end = Math.max(end, Math.ceil(NOW / 5) * 5);
+    const span = st.v1 > st.v0 ? st.v1 - st.v0 : S.end - S.start + 25, w = V && V.plot && V.plot.w > 50 ? V.plot.w : 600;
+    return end + Math.max(cfg.rightPad, LBL_PX() * span / w);
+  };
   // operator 2026-10-06: the left edge goes back no further than the previous trading day's RDR (its box at 09:30
   // yesterday, minute −870, plus a quarter of an hour): further left there is nothing to read, only black
-  const LEFT_MOST = -885;
+  const LEFT_MOST_1 = -885;
+  // operator 03.12: the farthest view (one chart and 2–3 windows alike) leaves just the room of a circled step number
+  // (~30 px) left of yesterday's RDR box — «буквально пару процентов», the chart keeps its area
+  const leftMost = () => { const lim = rightEdge(), w = V && V.plot && V.plot.w > 80 ? V.plot.w : 400; return -870 - Math.max(5, 30 * (lim + 870) / (w - 30)); };
   function anchorRight(v0) {
-    const lim = rightEdge(), maxSpan = lim - LEFT_MOST, minSpan = Math.min(lim - (SESS[st.session].start - 25), maxSpan);
-    st.v1 = lim; st.v0 = lim - clamp(lim - v0, minSpan, maxSpan);
+    const lim = rightEdge(), maxSpan = lim - leftMost(), minSpan = Math.min(lim - (SESS[st.session].start - 25), maxSpan);
+    st.v1 = lim; st.v0 = lim - clamp(lim - v0, minSpan, maxSpan); st.free = false;
   }
-  function fitSession(k) { const S = SESS[k]; st.v0 = S.start - 25; st.v1 = S.end + cfg.rightPad; st.auto = true; st.p0 = st.p1 = null; }
+  // Ctrl + wheel (operator 02.12: «как в TradingView … зажимаю Ctrl и приближаю, эта зона приближается»): the time
+  // under the cursor stays under the cursor and the view closes in on it, down to four candles; the right edge is then
+  // free (st.free) and a drag moves the whole view. Zoomed back out to the session view, the old anchored view returns.
+  const ZOOM_MIN = 20;
+  function zoomAt(tc, f) {
+    const lim = rightEdge(), span = st.v1 - st.v0, minSpan = Math.min(lim - (SESS[st.session].start - 25), lim - leftMost());
+    const ns = clamp(span * f, ZOOM_MIN, lim - leftMost());
+    if (ns >= minSpan && f > 1) { anchorRight(lim - ns); return; }
+    let v0 = tc - (tc - st.v0) * ns / span;
+    v0 = clamp(v0, leftMost(), lim - ns);
+    st.v0 = v0; st.v1 = v0 + ns; st.free = true;
+  }
+  // operator 03.12: in 2–3 windows a chart opens zoomed out as far as «−» goes (back to yesterday's RDR); ↺ / Alt+R
+  // still brings the session close. One chart (single screen or ⤢) opens on the session as before.
+  function wideIfWins() { if (CMP()) { anchorRight(leftMost()); anchorRight(leftMost()); } }
+  function panFree(v0, span) { const lim = rightEdge(); st.v0 = clamp(v0, leftMost(), lim - span); st.v1 = st.v0 + span; }
+  function fitSession(k) { const S = SESS[k]; st.v0 = S.start - 25; st.v1 = S.end + cfg.rightPad; st.v1 = rightEdge(); st.auto = true; st.p0 = st.p1 = null; st.free = false; }
   function selSession(k) {
     st.session = k; st.pin = null; st.hover = null; st.area = null; st.col = null; st.view = 'auto';
     if (A.src === 'hist') { const s = sess(day(), k, NOW, false); st.rp = s.conf || null; }
@@ -1060,7 +1143,7 @@
       if (NOW >= SESS[k].end) { const s = sess(day(), k, SESS[k].end, false); st.rp = s.conf ? Math.min(SESS[k].end, s.conf + 30) : null; }
       else st.rp = null;
     } else st.rp = null;
-    fitSession(k);
+    fitSession(k); wideIfWins();
     render(true);
   }
   function sessOf(t) { return ORDER.find(k => t > SESS[k].start && t <= SESS[k].end) || null; }
@@ -1083,7 +1166,9 @@
 
   // ---------- geometry ----------
   function geom(ctx) {
-    const W = cv.clientWidth, H = cv.clientHeight, handleH = st.L.det ? 22 : 0, axisW = WIN ? 38 : 66, timeH = 28;   // a window of the split screen: the scale ~half as wide (operator 02.12)
+    // the anchored view keeps its right edge where it belongs now: the field after the live candle moves with time
+    if (!st.free && st.v1 > st.v0) { const r = rightEdge(); if (Math.abs(r - st.v1) > 0.5) { const sp = st.v1 - st.v0; st.v1 = r; st.v0 = Math.max(leftMost(), r - sp); } }
+    const W = cv.clientWidth, H = cv.clientHeight, handleH = st.L.det ? 22 : 0, axisW = CMP() ? 38 : 66, timeH = 28;   // a window of the split screen: the scale ~half as wide (operator 02.12)
     const bounds = !!(ctx.F && ctx.F.N) && st.mode === 'bounds';
     // the price column holds R and X in one column in «Границы хода» (each its own 100 %; operator 2026-10-06: one
     // column, not two), one M5 column in «Путь семьи»
@@ -1113,6 +1198,8 @@
     let lo = Infinity, hi = -Infinity;
     const inV = t => t + 5 >= st.v0 && t <= st.v1;
     for (const b of ctx.D.bars) if (inV(b.t)) { lo = Math.min(lo, b.l); hi = Math.max(hi, b.h); }
+    // closer than the session view (Ctrl + wheel): the frame fits the candles in view only, as TradingView's autoscale
+    if (st.free && isFinite(lo)) { const pd = Math.max((hi - lo) * 0.08, 2 * ((A.day && A.day.tick) || 0.25)); return [lo - pd, hi + pd]; }
     const s = ctx.s;
     if (s.drH != null) { lo = Math.min(lo, s.drL); hi = Math.max(hi, s.drH); }
     // operator 2026-10-06: the «↺» view fits the candles, the box and the zones still ahead (status HOLDS or POSSIBLE,
@@ -1173,7 +1260,9 @@
   // ---------- drawing ----------
   function render(full) {
     const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
-    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const bw = PX.w && Math.abs(PX.w - W * dpr) < 2 ? PX.w : Math.round(W * dpr), bh = PX.h && Math.abs(PX.h - H * dpr) < 2 ? PX.h : Math.round(H * dpr);
+    if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
+    PX.x = W ? bw / W : dpr; PX.y = H ? bh / H : dpr;
     const ctx = cur();
     continuationSeed(ctx);
     if (ICFG.enabled && (!scenePacket() || !TRIAL.arrive || hv()?.k !== 'arrive')) { IS.selection = null; IS.pathEvidence = null; }
@@ -1184,7 +1273,7 @@
     V.tpScenario = tpScenario(ctx);
     V.tpFocus = tpFocusOf(ctx);
     const c = g2;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.setTransform(PX.x, 0, 0, PX.y, 0, 0);
     Object.assign(C, { dr: cfg.dr, idr: cfg.idr, mid: cfg.mid, std: cfg.std, stdOn: cfg.std, vib: cfg.viC, up: cfg.upC, dn: cfg.dnC, bg: cfg.bg });
     c.fillStyle = C.bg; c.fillRect(0, 0, W, H);
     c.save(); c.beginPath(); c.rect(V.plot.x, V.plot.y, V.plot.w, V.plot.h); c.clip();
@@ -1209,7 +1298,7 @@
     if (F && st.mode === 'bounds' && !continuationMode() && !ancOn()) drawMxCells(c, mapCtx);      // the layer «Клетки» (matrix235.js)
     if (F && !continuationMode() && !ancOn()) drawZones(c, cloudCtx, 'under');
     if (F && F._tp && !continuationMode() && !ancOn()) tpGhosts(c, cloudCtx, 'under');      // TP: the pullback places of the other windows (tp235.js)
-    if (F && F._tp && st.mode === 'bounds' && V.projW && !continuationMode() && !ancOn()) tpReachLines(c, F);   // TP-2.0 Ч12: 70 % and 50 % across the chart (tp235.js)
+    if (F && F._tp && st.mode === 'bounds' && V.projW && !continuationMode() && !ancOn()) tpReachLines(c, F, ctx);   // TP-2.0 Ч12: 70 % and 50 % across the chart (tp235.js)
     if (F && V.lk && V.lk.row && V.lk.k0 != null) drawBandProfile(c, ctx, V.lk, 'body');
     if (F && ancOn()) ancChart(c, ctx);   // «От этой свечи» (anc235.js, operator 25.11): instead of the places and windows
     tpFocusPlot(c);
@@ -1296,7 +1385,7 @@
   // operator 2026-10-06: New York midnight as an orange dashed line over the whole height (chart and time band), so the
   // dimmer candles of the previous trading day are clearly set apart; drawn under the candles
   function drawMidnight(c, y0, y1) {
-    const x = Math.round(V.X(0)) + 0.5;
+    const x = pxX(V.X(0));
     if (x < 0 || x > V.plot.w) return;
     c.save(); c.strokeStyle = rgba('#F29A38', cfg.midnightA / 100); c.lineWidth = 1; c.setLineDash([6, 3, 1, 3]);
     c.beginPath(); c.moveTo(x, y0); c.lineTo(x, y1); c.stroke(); c.restore();
@@ -1323,9 +1412,12 @@
   // timeframes (PDH … PML) — bold capitals on a filled tag.
   const SESS_STY = { ADR: { col: '#8E86C0', a: 0.5, w: 1.1, fs: 9.5 }, ODR: { col: '#C483A8', a: 0.62, w: 1.4, fs: 10 }, RDR: { col: '#8B9DB6', a: 0.75, w: 1.9, fs: 10.5 } };
   const styOf = k => SESS_STY[k === 'PREV' ? 'RDR' : k] || SESS_STY.RDR;
-  const REF_C = { PDH: '#B95077', PDL: '#B95077', PWH: '#4A85C2', PWL: '#4A85C2', PMH: '#9568B5', PML: '#9568B5', '8:30': '#C98A72', '9:30': '#E2B33C' };
+  // operator 03.12: PDH / PWH are very important levels — brighter, thicker, a larger tag of their own shape (a flag that
+  // points at its line), and never in the blue of the 70 % / 50 % levels (cfg.X): PDH hot pink, PWH bright magenta,
+  // brighter than the soft pink of ODR and the lavender of ADR
+  const REF_C = { PDH: '#FF4FA0', PDL: '#FF4FA0', PWH: '#E54BFF', PWL: '#E54BFF', PMH: '#B38CFF', PML: '#B38CFF', '8:30': '#C98A72', '9:30': '#E2B33C' };
   // line width, tag font size, line opacity by importance
-  const REF_W = { PDH: [1.1, 9.5, 0.8], PDL: [1.1, 9.5, 0.8], PWH: [1.5, 10.5, 0.7], PWL: [1.5, 10.5, 0.7], PMH: [1.9, 11.5, 0.75], PML: [1.9, 11.5, 0.75], '8:30': [1.6, 9.5, 0.7], '9:30': [2.6, 12, 0.95] };
+  const REF_W = { PDH: [2, 11, 0.95], PDL: [2, 11, 0.95], PWH: [2.4, 12, 0.95], PWL: [2.4, 12, 0.95], PMH: [2.8, 12.5, 0.95], PML: [2.8, 12.5, 0.95], '8:30': [1.6, 9.5, 0.7], '9:30': [2.6, 12, 0.95] };
   const MONO = 'Consolas, "Cascadia Mono", "SF Mono", Menlo, monospace';
   // operator 02.12 (sixth round): the knot's tolerance a third of what it was — «буквально 1 пункт» on NQ
   const CF_TOL = { NQ: 1, ES: 0.25, YM: 2 };
@@ -1342,14 +1434,15 @@
     for (const b of closedBars(ctx)) if (b.t >= from && b.l <= p && b.h >= p) return b.t;
     return null;
   }
-  function stateLine(c, p, x0, hitT, col, w, a, ra = 0.55) {
-    const y = Math.round(V.Y(p)) + 0.5, xa = Math.max(0, x0);
+  function stateLine(c, p, x0, hitT, col, w, a, ra = 0.55, rw = 0.8) {
+    const y = pxY(V.Y(p)), xa = Math.max(0, x0);
     if (y < 0 || y > V.plot.h || xa >= V.plot.w) return;
     const xh = hitT == null ? V.plot.w : Math.min(V.plot.w, Math.max(xa, V.X(hitT + 2.5)));
+    w = LW(w); a = LA(a);
     c.setLineDash([]); c.lineWidth = w; c.strokeStyle = rgba(col, a);
     if (xh > xa) { c.beginPath(); c.moveTo(xa, y); c.lineTo(xh, y); c.stroke(); }
     if (hitT != null && xh < V.plot.w) {
-      c.lineWidth = Math.max(1, w * 0.8); c.strokeStyle = rgba(col, a * ra); c.setLineDash(REACHED_DASH);
+      c.lineWidth = Math.max(1, w * rw); c.strokeStyle = rgba(col, a * ra); c.setLineDash(rw < 1 ? REACHED_DASH : [6, 4]);
       c.beginPath(); c.moveTo(xh, y); c.lineTo(V.plot.w, y); c.stroke(); c.setLineDash([]);
     }
   }
@@ -1393,19 +1486,19 @@
       const x1 = E.alive ? V.plot.w : Math.min(V.plot.w, V.X(prevEnd(P)));
       if (x1 <= x0) continue;
       const on = h && h.k === 'prev' && h.id === P.k && (Math.abs(h.p - E.dr) < 1e-6 || Math.abs(h.p - E.idr) < 1e-6);
-      const ya = V.Y(E.dr), yb = V.Y(E.idr), y = Math.round(ya) + 0.5;
+      const ya = V.Y(E.dr), yb = V.Y(E.idr), y = pxY(ya);
       // the band fades from the DR edge toward the IDR edge (the wick part of the box hour); operator 02.12 (fourth round):
       // about 15 % brighter, so the place where the IDR began is seen
       const g = c.createLinearGradient(0, ya, 0, yb), ba = Math.min(1, on ? 0.38 : (E.alive ? 0.104 : 0.063) * f);
       g.addColorStop(0, rgba(sty.col, ba)); g.addColorStop(1, rgba(sty.col, ba * 0.4));
       c.fillStyle = g; c.fillRect(x0, Math.min(ya, yb), x1 - x0, Math.max(1, Math.abs(yb - ya)));
-      c.strokeStyle = rgba(on ? mixW(sty.col, 0.25) : sty.col, on ? 1 : Math.min(1, sty.a * (E.alive ? 1 : 0.7) * f)); c.lineWidth = on ? sty.w + 0.8 : sty.w; c.setLineDash([]);
+      c.strokeStyle = rgba(on ? mixW(sty.col, 0.25) : sty.col, on ? 1 : LA(Math.min(1, sty.a * (E.alive ? 1 : 0.7) * f))); c.lineWidth = on ? sty.w + 0.8 : LW(sty.w); c.setLineDash([]);
       c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke();
       // operator 02.12: where the band ends — the IDR edge — over the box hour only; fourth round: white, in the long dash
       // of the PDH / PWH lines, so it is seen
-      const xb1 = Math.min(V.plot.w, V.X(P.s.formed)), yi = Math.round(yb) + 0.5;
+      const xb1 = Math.min(V.plot.w, V.X(P.s.formed)), yi = pxY(yb);
       if (xb1 > x0) {
-        c.strokeStyle = rgba('#E6E9EE', on ? 1 : 0.72); c.lineWidth = 1.2; c.setLineDash([12, 5]);
+        c.strokeStyle = rgba('#E6E9EE', on ? 1 : LA(0.72)); c.lineWidth = LW(1.2); c.setLineDash([12, 5]);
         c.beginPath(); c.moveTo(x0, yi); c.lineTo(xb1, yi); c.stroke(); c.setLineDash([]);
       }
       // where the level earned its length: a small notch at the touch the price turned from
@@ -1428,7 +1521,8 @@
   // fifth round: every one of them a solid line while ahead, dashed from the touch on (the pattern no longer names the
   // kind: the tag's shape does — a hexagon for the static levels of the higher timeframes, a round pill for the times)
   function drawRefs(c, ctx) {
-    for (const r of refLevels(ctx)) { const [lw, , la] = REF_W[r.id]; stateLine(c, r.p, V.X(r.t0), r.hit, r.col, lw, la); }
+    // operator 03.12: PDH … PML after the touch keep their width, a little dimmer (as the 70 % / 50 % levels)
+    for (const r of refLevels(ctx)) { const [lw, , la] = REF_W[r.id]; if (r.kind === 'ref') stateLine(c, r.p, V.X(r.t0), r.hit, r.col, lw, la, 0.6, 1); else stateLine(c, r.p, V.X(r.t0), r.hit, r.col, lw, la); }
   }
   // operator 02.12 (fourth round): «постоянно держи в две стороны ADR и ODR, и предыдущего дня RDR, Standard Deviation
   // все». Sixth round: a past session's grid (prevList: yesterday's RDR and today's sessions before the one on screen),
@@ -1470,12 +1564,12 @@
     let pinShown = 0;
     c.save(); c.textAlign = 'right'; c.textBaseline = 'middle';
     for (const q of pastStd(ctx)) {
-      const s = q.P.s, pinned = q.P.k === 'PREV' && pin, y = Math.round(V.Y(q.p)) + 0.5;
+      const s = q.P.s, pinned = q.P.k === 'PREV' && pin, y = pxY(V.Y(q.p));
       const x0 = pinned ? pin.x0 : V.X(s.start), x1 = pinned ? pin.x1 : Math.min(V.plot.w, V.X(s.formed));
       if (x1 <= 0 || x0 >= V.plot.w || y < 0 || y > V.plot.h) continue;
       if (pinned) pinShown++;
       const sty = styOf(q.P.k), on = h && h.k === 'pstd' && Math.abs(h.p - q.p) < 1e-9, K = KM.get(q.P.k + '|' + q.dir + '|' + q.j);
-      c.strokeStyle = rgba(sty.col, on ? 1 : 0.3 + 0.2 * sty.a); c.lineWidth = on ? 1.6 : 1; c.setLineDash([]);
+      c.strokeStyle = rgba(sty.col, on ? 1 : LA(0.3 + 0.2 * sty.a)); c.lineWidth = on ? 1.6 : LW(1); c.setLineDash([]);
       c.beginPath(); c.moveTo(Math.max(0, x0), y); c.lineTo(x1, y); c.stroke();
       // the step at the left of the box, small, on a dark plate; all of them while the steps stand ≥ 11 px apart, else
       // the whole ones, else only the 10; a step in a knot always, in the knot's green (seventh round)
@@ -1484,8 +1578,15 @@
         const t = stepLbl(q.j);
         c.font = (K && K.n >= 3 ? '700 ' : K ? '600 ' : '') + fs + 'px ' + FONT;
         const tw = c.measureText(t).width;
+        if (K) {                       // operator 03.12: each member of a knot circled in green, so the match is found at once
+          const rh = fs + 6, rw = Math.max(rh, tw + 10), rx = x0 - 4 - tw / 2 - rw / 2;
+          c.fillStyle = C.bg; roundRect(c, rx, y - rh / 2, rw, rh, rh / 2); c.fill();
+          c.strokeStyle = rgba(knotCol(K), 1); c.lineWidth = 1.5; c.stroke();
+          c.fillStyle = rgba(knotCol(K), 1); c.fillText(t, x0 - 4, y + 0.5);
+          continue;
+        }
         c.fillStyle = rgba(C.bg, 0.85); c.fillRect(x0 - 4 - tw - 2, y - fs / 2 - 1.5, tw + 4, fs + 3);
-        c.fillStyle = K ? rgba(knotCol(K), 1) : rgba(mixHex(sty.col, '#8C95A3', 0.35), on ? 1 : 0.8); c.fillText(t, x0 - 4, y);
+        c.fillStyle = rgba(mixHex(sty.col, '#8C95A3', 0.35), on ? 1 : 0.8); c.fillText(t, x0 - 4, y);
       }
     }
     // the name of the pinned grid where its box would be (between its two IDR edges), quiet, as the box names
@@ -1503,6 +1604,9 @@
   // to. Each session's grid on its side in play (the box colour's before a confirmation, the break's after a break),
   // steps 0,5 … 4 and 10 of its IDR from its IDR edge, as the STD grid of the screen. A knot the price has reached
   // after it formed ends there.
+  // operator 03.12: a knot is named in a fixed order — RDR, yesterday's RDR, ODR, ADR — one entry per session
+  const KNOT_ORD = { RDR: 0, PREV: 1, ODR: 2, ADR: 3 };
+  const knotOrder = g => [...new Map(g.map(q => [q.k, q])).values()].sort((a, b) => (KNOT_ORD[a.k] ?? 9) - (KNOT_ORD[b.k] ?? 9));
   function stdKnots(ctx) {
     const lv = [], tol = CF_TOL[A.inst] || 3;
     const add = (k, s, side, from) => {
@@ -1530,7 +1634,7 @@
         const hit = bars.find(b => b.t >= from && b.l <= hi && b.h >= lo);
         // n = how many sessions meet here; t0 = the start of the earliest one's box (the line is drawn from there);
         // mem = the steps that make it (session | side | step), to colour their numbers
-        out.push({ p, lo, hi, from, t0: Math.min(...g.map(q => q.start)), n: ks.size, mem: g.map(q => q.k + '|' + q.side + '|' + q.j), hit: hit ? hit.t : null, name: [...new Map(g.map(q => [q.k, q.name])).values()].join(' · ') });
+        out.push({ p, lo, hi, from, t0: Math.min(...g.map(q => q.start)), n: ks.size, mem: g.map(q => q.k + '|' + q.side + '|' + q.j), hit: hit ? hit.t : null, name: knotOrder(g).map(q => q.name).join(' · '), segs: knotOrder(g).map(q => ({ k: q.k, step: stepName(q.j, q.side > 0) })) });
       }
       i = j;
     }
@@ -1540,6 +1644,7 @@
   // sessions — green; three or more — a brighter green, thicker; a mint green apart from the candles' teal
   const KNOT_G2 = '#4CBF86', KNOT_G3 = '#7DF0AE';
   const knotCol = K => K.n >= 3 ? KNOT_G3 : KNOT_G2;
+  const KNOT_NAME_C = { RDR: '#FFFFFF', ODR: '#F2D24B', ADR: '#B8F07A' };
   function knotMap(ctx) {
     const m = new Map();
     if (st.L.std) for (const K of stdKnots(ctx)) for (const k of K.mem) if (!m.has(k) || m.get(k).n < K.n) m.set(k, K);
@@ -1554,9 +1659,9 @@
     // box's end), so the picture does not say the knot was there before
     for (const K of stdKnots(ctx)) {
       const col = knotCol(K), w = K.n >= 3 ? 2.2 : 1.5, a = K.n >= 3 ? 1 : 0.9;
-      const xs = Math.max(0, V.X(K.t0)), xf = Math.min(V.plot.w, V.X(K.from)), y = Math.round(V.Y(K.p)) + 0.5;
+      const xs = Math.max(0, V.X(K.t0)), xf = Math.min(V.plot.w, V.X(K.from)), y = pxY(V.Y(K.p));
       if (xf > xs && y >= 0 && y <= V.plot.h) {
-        c.strokeStyle = rgba(col, a * 0.4); c.lineWidth = 1; c.setLineDash([]);
+        c.strokeStyle = rgba(col, LA(a * 0.4)); c.lineWidth = LW(1); c.setLineDash([]);
         c.beginPath(); c.moveTo(xs, y); c.lineTo(xf, y); c.stroke();
       }
       stateLine(c, K.p, V.X(K.from), K.hit, col, w, a);
@@ -1574,7 +1679,17 @@
       const y = Math.round(V.Y(K.p)), x0 = Math.max(0, V.X(K.from)), x1 = V.plot.w - 80;
       if (y < 14 || y > V.plot.h - 4 || x1 - x0 < 80) continue;
       c.font = (K.n >= 3 ? '600 10px ' : '9.5px ') + FONT;
-      const t = K.name.replace(/,0\b/g, ''), tw = c.measureText(t).width;
+      // operator 03.12: the session names in their own colours — RDR white, ODR yellow, ADR a light green; «вчера», the
+      // steps and the dots in the knot's green
+      const kc = rgba(knotCol(K), K.n >= 3 ? 0.95 : 0.8), toks = [];
+      (K.segs || []).forEach((q, i) => {
+        const nm = q.k === 'PREV' ? 'RDR' : q.k;
+        if (i) toks.push([' · ', kc]);
+        toks.push([nm, KNOT_NAME_C[nm] || kc]);
+        if (q.k === 'PREV') toks.push([' вчера', kc]);
+        toks.push([' ' + q.step.replace(/,0\b/g, ''), kc]);
+      });
+      const t = toks.map(x => x[0]).join(''), tw = c.measureText(t).width;
       let xm = (x0 + x1) / 2;
       for (let n = 0; n < 4; n++) {
         const u = used.find(u => Math.abs(u.y - y) < 11 && Math.abs(u.x - xm) < (u.w + tw) / 2 + 12);
@@ -1582,7 +1697,9 @@
         xm = u.x + (u.w + tw) / 2 + 16;
       }
       used.push({ x: xm, y, w: tw });
-      c.fillStyle = rgba(knotCol(K), K.n >= 3 ? 0.95 : 0.8); c.fillText(t, xm, y - 2);
+      c.textAlign = 'left'; let xt = xm - tw / 2;
+      for (const [txt, col] of toks) { c.fillStyle = col; c.fillText(txt, xt, y - 2); xt += c.measureText(txt).width; }
+      c.textAlign = 'center';
     }
     c.restore();
   }
@@ -1601,7 +1718,7 @@
       const vf = cfg.vibA / 20, done = v.fill != null, vc = done ? SPENT : C.vib;
       c.fillStyle = rgba(vc, Math.min(1, done ? (on ? 0.2 : 0.04 * vf) : on ? 0.55 : 0.2 * vf));
       c.fillRect(x0, y0 - 1, x1 - x0, Math.max(2, y1 - y0 + 2));
-      if (on) { c.strokeStyle = rgba(vc, 0.95); c.lineWidth = 1; c.strokeRect(Math.round(x0) + 0.5, Math.round(y0 - 1) + 0.5, Math.round(x1 - x0) - 1, Math.max(2, Math.round(y1 - y0 + 2)) - 1); }
+      if (on) { c.strokeStyle = rgba(vc, 0.95); c.lineWidth = 1; c.strokeRect(pxX(x0), pxY(y0 - 1), Math.round(x1 - x0) - 1, Math.max(2, Math.round(y1 - y0 + 2)) - 1); }
       c.fillStyle = rgba(vc, Math.min(1, done ? (on ? 0.25 : 0.12) * vf : on ? 0.9 : 0.5 * vf));
       c.fillRect(x0, y0 - 1, 1.5, Math.max(2, y1 - y0 + 2));
       // its name inside the rectangle at the right end, only when it fits (operator 2026-10-06)
@@ -1629,7 +1746,7 @@
         c.fillRect(x0 + 0.5, ya + 0.5, Math.max(1, x1 - x0 - 1), Math.max(1, yb - ya - 1));
       }
       const on = (h && (h.k === 'col' || h.k === 'fcell') && h.j === cd.j) || (!h && st.col === cd.j);
-      if (on) { c.strokeStyle = 'rgba(236,240,246,.8)'; c.lineWidth = 1; c.strokeRect(Math.round(x0) + 0.5, 0.5, Math.max(1, Math.round(x1 - x0) - 1), V.plot.h - 1); }
+      if (on) { c.strokeStyle = 'rgba(236,240,246,.8)'; c.lineWidth = 1; c.strokeRect(pxX(x0), 0.5, Math.max(1, Math.round(x1 - x0) - 1), V.plot.h - 1); }
       if (h && h.k === 'fcell' && h.j === cd.j) { const [ya, yb] = cellY(F, h.kk, h.kk + 1); c.strokeStyle = '#FFFFFF'; c.lineWidth = 1.5; c.strokeRect(x0 + 0.5, ya + 0.5, x1 - x0 - 1, yb - ya - 1); }
     }
   }
@@ -1642,13 +1759,13 @@
     // extreme so far, a fact of the prefix
     const ok = E.continuation && nowBundle(n, 'EST:N-IF-NEW-' + ev, 'MAIN');
     const sgn = ev === 'R' ? -1 : 1, u0 = ev === 'R' ? E.state.r_seen : E.state.x_seen, col = cfg[ev], q = ok ? E.continuation.delta_if_new || {} : {};
-    const y0 = Math.round(V.Y(F.u2p(u0))) + 0.5;
+    const y0 = pxY(V.Y(F.u2p(u0)));
     c.save(); c.strokeStyle = rgba(col, 0.8); c.lineWidth = 1; c.setLineDash([4, 3]);
     c.beginPath(); c.moveTo(0, y0); c.lineTo(V.plot.w, y0); c.stroke(); c.setLineDash([]);
     if (q.q25 != null && q.q75 != null) {
       const ya = V.Y(F.u2p(u0 + sgn * q.q25)), yb = V.Y(F.u2p(u0 + sgn * q.q75)), ym = V.Y(F.u2p(u0 + sgn * q.q50));
       c.fillStyle = rgba(col, 0.1); c.fillRect(0, Math.min(ya, yb), V.plot.w, Math.max(1, Math.abs(yb - ya)));
-      c.strokeStyle = rgba(col, 0.55); c.beginPath(); c.moveTo(0, Math.round(ym) + 0.5); c.lineTo(V.plot.w, Math.round(ym) + 0.5); c.stroke();
+      c.strokeStyle = rgba(col, 0.55); c.beginPath(); c.moveTo(0, pxY(ym)); c.lineTo(V.plot.w, pxY(ym)); c.stroke();
       V.win = { t0: null, t1: null, pA: F.u2p(u0 + sgn * q.q25), pB: F.u2p(u0 + sgn * q.q75), col };
     }
     c.restore();
@@ -1686,7 +1803,7 @@
       const [ya, yb] = cellY(F, h.k0, h.k1);
       c.fillStyle = rgba(col, 0.09); c.fillRect(0, ya, V.plot.w, Math.max(1, yb - ya));
       c.strokeStyle = rgba(col, 0.5); c.setLineDash([3, 3]); c.lineWidth = 1;
-      c.beginPath(); c.moveTo(0, Math.round(ya) + 0.5); c.lineTo(V.plot.w, Math.round(ya) + 0.5); c.moveTo(0, Math.round(yb) + 0.5); c.lineTo(V.plot.w, Math.round(yb) + 0.5); c.stroke(); c.setLineDash([]);
+      c.beginPath(); c.moveTo(0, pxY(ya)); c.lineTo(V.plot.w, pxY(ya)); c.moveTo(0, pxY(yb)); c.lineTo(V.plot.w, pxY(yb)); c.stroke(); c.setLineDash([]);
       V.win = { t0: null, t1: null, pA: F.u2p(h.k0 / 10), pB: F.u2p(h.k1 / 10), col };
     }
     if (h.k === 'mcell') V.win = { t0: F.f + 15 * h.b0, t1: F.f + 15 * (h.b0 + 1), pA: F.u2p(h.k0 / 10), pB: F.u2p((h.k0 + 1) / 10), col };
@@ -1711,22 +1828,40 @@
       V.win = { t0: F.f + 15 * h.b0, t1: F.f + 15 * h.b1, pA: null, pB: null, col: '#C9CDD4' };
     }
   }
-  function drawLevels(c, ctx) {
+  // operator 03.12: a step of today's STD grid that coincides with the 70 % or 50 % level (TP-2.0 Ч12, within a twentieth
+  // of an IDR width or the knot tolerance) has its number circled, so the match is seen at once
+  // operator 03.12 (later): a 70 % / 50 % on a step of today's grid stays in the 70/50 blue (cfg.X) — line and circled
+  // number — so it is read as that level; green is kept for the knots of sessions
+  function tpMatchSet(ctx) {
+    const F = ctx.F, s = ctx.s;
+    if (!F || !F._tp || st.mode !== 'bounds' || continuationMode() || ancOn() || !s || s.idrH == null) return null;
+    const tol = Math.max(CF_TOL[A.inst] || 1, 0.05 * (s.idrH - s.idrL)), ps = tpLevels(F).map(L => F.u2p(L.k / 10));
+    return ps.length ? l => l.type === 'std' && ps.some(p => Math.abs(p - l.p) <= tol) : null;
+  }
+  // the same match from the 70 % / 50 % side: is price p on a shown step of today's grid
+  function tpOnStd(ctx, p) {
     const s = ctx.s;
+    if (!s || s.idrH == null || !st.L.std) return false;
+    const tol = Math.max(CF_TOL[A.inst] || 1, 0.05 * (s.idrH - s.idrL));
+    return levels(s).some(l => l.type === 'std' && stdShown(s, l) && Math.abs(l.p - p) <= tol);
+  }
+  function drawLevels(c, ctx) {
+    const s = ctx.s, tpm = tpMatchSet(ctx);
     if (s.drH == null) return;
     const x0 = V.X(s.start), x1 = V.plot.w, h = hv();
     if (x1 <= x0) return;
     const play = gridSide(s);
     // operator 02.12 (fifth round): the hovered level itself lights up (full brightness, a little thicker), no white line
     let lit = false;
-    const line = (p, col, a, w, dash) => { const y = Math.round(V.Y(p)) + 0.5; c.strokeStyle = rgba(col, a); c.lineWidth = lit ? w + 1 : w; c.setLineDash(dash); c.beginPath(); c.moveTo(Math.max(x0, 0), y); c.lineTo(x1, y); c.stroke(); c.setLineDash([]); };
+    const line = (p, col, a, w, dash) => { const y = pxY(V.Y(p)); c.strokeStyle = rgba(col, lit ? a : LA(a)); c.lineWidth = lit ? w + 1 : LW(w); c.setLineDash(dash); c.beginPath(); c.moveTo(Math.max(x0, 0), y); c.lineTo(x1, y); c.stroke(); c.setLineDash([]); };
     for (const l of levels(s)) {
       const on = h && h.k === 'lvl' && h.id === l.id;
       lit = !!on;
       if (l.type === 'std') {
         if (!stdShown(s, l)) continue;
         const inPlay = play === l.dir, ss = stdState(s, l);
-        if (ss === 'taken') { c.lineCap = 'round'; line(l.p, C.std, on ? 1 : 0.5 * cfg.stdA / 100, 1.6, [0.1, 4.5]); c.lineCap = 'butt'; }
+        if (tpm && tpm(l)) line(l.p, cfg.X, on ? 1 : 0.9, 1.6, []);   // operator 03.12: the 70/50 blue, solid, no dash
+        else if (ss === 'taken') { c.lineCap = 'round'; line(l.p, C.std, on ? 1 : 0.5 * cfg.stdA / 100, 1.6, [0.1, 4.5]); c.lineCap = 'butt'; }
         else if (ss === 'next') line(l.p, mixW(C.stdOn, 0.35), on ? 1 : Math.min(1, 1.25 * cfg.stdA / 100), 1.6, []);
         else if (ss === 'far') line(l.p, C.std, on ? 1 : 0.6 * cfg.stdA / 100, 1, []);
         else line(l.p, C.std, on ? 1 : (inPlay ? cfg.stdA : cfg.stdOffA) / 100, 1, []);
@@ -1736,6 +1871,27 @@
       else if (l.type === 'mid') line(l.p, C.mid, on ? 1 : Math.max(0.85, cfg.midA / 100), 1.4, []);
       // opens are round dots (line grammar 02.12); the RDR open is script 90's 9:30 line (drawRefs), not drawn twice
       else if (l.type === 'open' && s.k !== 'RDR') { c.lineCap = 'round'; line(l.p, styOf(s.k).col, on ? 1 : 0.85, 2.2, [0.1, 5]); c.lineCap = 'butt'; }
+    }
+    // operator 03.12: once a side is in play, the other side's grid stays too, but only over the box hour (as the past
+    // sessions' grids), quiet, so it does not load the chart; the side in play keeps going to the right
+    if (play && st.L.std && playSide(s)) {
+      const bx0 = Math.max(0, V.X(s.start)), bx1 = Math.min(V.plot.w, V.X(s.formed));
+      // operator 03.12: each step named at the left of the box (0,5, 1 … 10), as the past sessions' grids
+      const stepPx = (s.idrH - s.idrL) / 2 * V.plot.h / (V.p1 - V.p0), fs = cfg.fracLbl, xl = V.X(s.start) - 4, room = xl > 14;
+      c.save(); c.font = fs + 'px ' + FONT; c.textBaseline = 'middle'; c.textAlign = room ? 'right' : 'left';
+      if (bx1 > bx0) for (const l of levels(s)) {
+        if (l.type !== 'std' || l.dir === play || rayOwns(s, l)) continue;
+        const y = pxY(V.Y(l.p));
+        if (y < 0 || y > V.plot.h) continue;
+        c.strokeStyle = rgba(C.std, LA(0.5)); c.lineWidth = LW(1); c.setLineDash([]);
+        c.beginPath(); c.moveTo(bx0, y); c.lineTo(bx1, y); c.stroke();
+        if (stepPx >= 11 || (stepPx >= 5.5 && l.j % 2 === 0)) {
+          const t = stepLbl(l.j), tw = c.measureText(t).width, tx = room ? xl : bx0 + 3;
+          c.fillStyle = rgba(C.bg, 0.85); c.fillRect(room ? tx - tw - 2 : tx - 2, y - fs / 2 - 1.5, tw + 4, fs + 3);
+          c.fillStyle = rgba(mixHex(C.std, '#8C95A3', 0.35), 0.9); c.fillText(t, tx, y);
+        }
+      }
+      c.restore();
     }
     // the next STD beyond the frame: a marker at the chart's edge with its name and price (operator 2026-10-06)
     if (st.L.std) {
@@ -1751,8 +1907,8 @@
     // for each over the box only (box start .. box end), the 0,5 (the IDR mid) clearly stronger
     const w = s.idrH - s.idrL, xb = V.X(s.start) - 4, bx0 = V.X(s.start), bx1 = V.X(s.formed), hpx = w * V.plot.h / (V.p1 - V.p0);
     if (hpx > 30 && bx1 > bx0) for (let j = 1; j <= 9; j++) {
-      const y = Math.round(V.Y(s.idrL + j * w / 10)) + 0.5;
-      c.strokeStyle = j === 5 ? rgba(C.mid, 0.85) : rgba('#D1D4DC', cfg.fracLine / 100); c.lineWidth = j === 5 ? 1.4 : 1;
+      const y = pxY(V.Y(s.idrL + j * w / 10));
+      c.strokeStyle = j === 5 ? rgba(C.mid, LA(0.85)) : rgba('#D1D4DC', LA(cfg.fracLine / 100)); c.lineWidth = LW(j === 5 ? 1.4 : 1);
       c.beginPath(); c.moveTo(Math.max(bx0, 0), y); c.lineTo(bx1, y); c.stroke();
     }
     c.textBaseline = 'middle'; c.textAlign = 'right';
@@ -1777,8 +1933,9 @@
     for (const k of ORDER) {
       const s = sess(D, k, ctx.obs, ctx.live);
       if (!s || !s.side || s.idrH == null || !(s.idrH > s.idrL)) continue;
-      const edge = s.side === 1 ? s.idrH : s.idrL, w = s.idrH - s.idrL;
-      for (const k10 of [10, -10]) { const p = edge - s.side * k10 * w; out.push({ k, p, x0: V.X(s.start), hit: reachT(ctx, p, s.formed) }); }
+      // operator 03.12: symmetric — each side 10 IDR widths beyond its own IDR edge (script 90 v118 the same)
+      const w = s.idrH - s.idrL;
+      for (const k10 of [10, -10]) { const p = k10 > 0 ? s.idrH + k10 * w : s.idrL + k10 * w; out.push({ k, p, x0: V.X(s.start), hit: reachT(ctx, p, s.formed) }); }
     }
     return out;
   }
@@ -1791,7 +1948,7 @@
     const pin = prevPin(ctx);           // the name stands right of yesterday's pinned grid, not over its numbers
     for (const r of sd10Rays(ctx)) {
       stateLine(c, r.p, r.x0, r.hit, SD10_C, 1.2, 0.62);
-      const y = Math.round(V.Y(r.p)) + 0.5, xa = Math.max(pin && st.L.pstd ? pin.x1 : 0, r.x0), text = r.k + ' 10';
+      const y = pxY(V.Y(r.p)), xa = Math.max(pin && st.L.pstd ? pin.x1 : 0, r.x0), text = r.k + ' 10';
       if (y < 0 || y > V.plot.h || xa >= V.plot.w) continue;
       c.font = '500 10.5px ' + FONT;
       const tx = xa + 10, tw = c.measureText(text).width;
@@ -1805,7 +1962,7 @@
   }
   const midnightOpen = ctx => { const b0 = ctx.D.bars.find(b => b.t === 0); return b0 && ctx.obs >= 0 && ctx.obs < NY_CLOSE ? b0.o : null; };
   function brightLine(c, p, text) {
-    const y = Math.round(V.Y(p)) + 0.5;
+    const y = pxY(V.Y(p));
     c.strokeStyle = 'rgba(246,248,252,.95)'; c.lineWidth = 2; c.setLineDash([]);
     c.beginPath(); c.moveTo(0, y); c.lineTo(V.plot.w, y); c.stroke();
     if (text) {
@@ -1844,7 +2001,7 @@
     F.grid.forEach((T, j) => {
       const q = m.path[j];
       if (!q) return;
-      const x = Math.round(V.X(T - 2.5)) + 0.5, ya = V.Y(F.u2p(q[0] / m.w)), yb = V.Y(F.u2p(q[1] / m.w));
+      const x = pxX(V.X(T - 2.5)), ya = V.Y(F.u2p(q[0] / m.w)), yb = V.Y(F.u2p(q[1] / m.w));
       // the session's M5 ranges: a quiet trace (operator 2026-10-06: they must not pull the eye off today's candles)
       c.strokeStyle = rgba('#ECF0F6', Math.min(1, (T <= m.act ? 0.06 : 0.14) * cfg.pathA / 100)); c.lineWidth = 1;
       c.beginPath(); c.moveTo(x, Math.min(ya, yb)); c.lineTo(x, Math.max(ya, yb)); c.stroke();
@@ -1881,18 +2038,24 @@
   }
   // today's candles; after the slice (replay) shown faint, never used
   function drawCandles(c, ctx) {
-    const bw = bodyW(V.bs), used = ctx.live ? NOW : ctx.obs;
+    // drawn in screen pixels (see PX): the wick is one whole screen pixel (two from a ratio of 2), the body an odd
+    // number of screen pixels centred on it, its top and bottom on whole screen rows; no edge falls between pixels
+    const used = ctx.live ? NOW : ctx.obs, rx = PX.x, ry = PX.y, ww = Math.max(1, Math.floor(rx)), bw = bodyW(V.bs * rx);
+    let bwB = bw <= ww ? ww : bw; if ((bwB - ww) % 2) bwB--;
+    const half = (bwB - ww) / 2, pw = V.plot.w * rx;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
     for (const b of ctx.D.bars) {
-      const cx = Math.round(V.X(b.t + 2.5));
-      if (cx < -bw || cx > V.plot.w + bw) continue;
+      const cx = Math.round(V.X(b.t + 2.5) * rx - ww / 2);
+      if (cx < -bwB || cx > pw + bwB) continue;
       const future = !ctx.live && b.t + 5 > used;
       // operator 2026-10-06: the previous trading day's candles (before New York midnight) are context, drawn dimmer
       const col = b.c >= b.o ? C.up : C.dn, a = (future ? 0.22 : 1) * (b.t < 0 ? cfg.prevDayA / 100 : 1);
       c.fillStyle = rgba(col, a);
-      const yh = V.Y(b.h), yl = V.Y(b.l), yo = V.Y(b.o), yc = V.Y(b.c);
-      c.fillRect(cx, yh, 1, Math.max(1, yl - yh));
-      c.fillRect(cx - (bw - 1) / 2, Math.min(yo, yc), bw, Math.max(1, Math.abs(yo - yc)));
+      const yh = Math.round(V.Y(b.h) * ry), yl = Math.round(V.Y(b.l) * ry), y0 = Math.round(V.Y(Math.max(b.o, b.c)) * ry), y1 = Math.round(V.Y(Math.min(b.o, b.c)) * ry);
+      c.fillRect(cx, yh, ww, Math.max(1, yl - yh));
+      if (bwB > ww) c.fillRect(cx - half, y0, bwB, Math.max(1, y1 - y0));
     }
+    c.restore();
   }
   // operator 2026-10-06: «лейбл 10:55 сильно сплошной, я не вижу за ним свечи» — a pill is a translucent tint with an
   // outline in its colour and the text in that colour; candles show through it; its box is kept so zone names avoid it
@@ -1930,7 +2093,7 @@
     // Operator 2026-10-16: midnight is the only standing time-divider. The cut stays in the clock/axis pill.
     const pNow = ctx.s.priceNow;
     if (pNow != null) {
-      const b = ctx.D.bars.filter(q => q.t + 5 <= (ctx.live ? NOW + 5 : ctx.obs)).pop(), y = Math.round(V.Y(pNow)) + 0.5;
+      const b = ctx.D.bars.filter(q => q.t + 5 <= (ctx.live ? NOW + 5 : ctx.obs)).pop(), y = pxY(V.Y(pNow));
       c.strokeStyle = rgba(b && b.c >= b.o ? C.up : C.dn, 0.8); c.lineWidth = 1; c.setLineDash([1, 3]);
       c.beginPath(); c.moveTo(0, y); c.lineTo(V.plot.w, y); c.stroke(); c.setLineDash([]);
     }
@@ -2223,7 +2386,7 @@
   function drawMini(c, ctx) {
     const m = st.mini, F = ctx.F, [ya, yb] = cellY(F, m.k0, m.k1), xa = V.X(m.t0), xb = V.X(m.t1);
     c.save(); c.fillStyle = rgba(m.col, 0.16); c.fillRect(xa, ya, xb - xa, yb - ya);
-    c.strokeStyle = rgba(m.col, 0.95); c.lineWidth = 1.5; c.strokeRect(Math.round(xa) + 0.5, Math.round(ya) + 0.5, Math.max(2, xb - xa - 1), Math.max(2, yb - ya - 1));
+    c.strokeStyle = rgba(m.col, 0.95); c.lineWidth = 1.5; c.strokeRect(pxX(xa), pxY(ya), Math.max(2, xb - xa - 1), Math.max(2, yb - ya - 1));
     c.restore();
   }
   // «Путь семьи», a price band hovered in the column → its TIME PROFILE (operator 2026-10-06: brightness alone did not
@@ -2259,7 +2422,7 @@
       // the scale: a dotted line at the row's maximum
       const yTop = base + sgn * (H + 1), x0 = V.X(row[0].t0), x1 = V.X(row[row.length - 1].t1);
       c.strokeStyle = 'rgba(236,240,246,.14)'; c.lineWidth = 1; c.setLineDash([2, 3]);
-      c.beginPath(); c.moveTo(x0, Math.round(yTop) + 0.5); c.lineTo(x1, Math.round(yTop) + 0.5); c.stroke(); c.setLineDash([]);
+      c.beginPath(); c.moveTo(x0, pxY(yTop)); c.lineTo(x1, pxY(yTop)); c.stroke(); c.setLineDash([]);
       c.restore();
       return;
     }
@@ -2277,7 +2440,7 @@
       if (i === 0 && !past) {
         c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1;
         const ya = up ? base - hh - 2 : ra - 1, yb = up ? rb + 1 : base + hh + 2;
-        c.strokeRect(Math.round(xa) - 0.5, Math.round(ya) + 0.5, Math.max(2, Math.round(xb - xa) + 1), Math.round(yb - ya));
+        c.strokeRect(Math.round(xa) - 0.5, pxY(ya), Math.max(2, Math.round(xb - xa) + 1), Math.round(yb - ya));
       }
       c.shadowColor = 'rgba(0,0,0,.95)'; c.shadowBlur = 4; c.textAlign = 'center'; c.textBaseline = up ? 'bottom' : 'top';
       const fs = i === 0 ? 12 : 10.5;
@@ -2322,7 +2485,7 @@
         if (xb > xs) { const g = c.createLinearGradient(xs, 0, xb, 0); g.addColorStop(0, rgba(cfg[lk.ev], 0.26)); g.addColorStop(1, rgba(cfg[lk.ev], 0.1)); c.fillStyle = g; c.fillRect(xs, ya, xb - xs, H); }
       } else { c.fillStyle = rgba(tl.state === 'HOLDS' ? cfg[lk.ev] : tl.col, tl.state === 'HOLDS' ? 0.28 : tl.state === 'IMPOSSIBLE' ? 0.1 : 0.16); c.fillRect(xa, ya, W, H); }
       c.lineWidth = 1; c.setLineDash([3, 3]); c.strokeStyle = rgba(cfg[lk.ev], 0.6);
-      c.strokeRect(Math.round(xa) + 0.5, Math.round(ya) + 0.5, Math.max(2, Math.round(W) - 1), Math.max(2, Math.round(H) - 1));
+      c.strokeRect(pxX(xa), pxY(ya), Math.max(2, Math.round(W) - 1), Math.max(2, Math.round(H) - 1));
       c.setLineDash(tl.state === 'IMPOSSIBLE' || tl.state === 'UNKNOWN' ? [3, 3] : []);
       const xo = tl.state === 'VALID' ? xs : xa;
       if (xb > xo + 1) { c.strokeStyle = tl.state === 'HOLDS' ? 'rgba(255,255,255,.8)' : rgba(tl.col, 0.85); c.strokeRect(Math.round(xo) + 1.5, Math.round(ya) + 1.5, Math.max(2, Math.round(xb - xo) - 3), Math.max(2, Math.round(H) - 3)); }
@@ -2344,7 +2507,7 @@
         g.addColorStop(0, rgba(col, 0.03)); g.addColorStop(1, rgba(col, 0.15));
         c.fillStyle = g; c.fillRect(xa, lk.y, xb - xa, yb - lk.y);
         c.strokeStyle = rgba(col, 0.45); c.lineWidth = 1; c.setLineDash([3, 3]);
-        c.beginPath(); for (const x of [xa, xb]) { c.moveTo(Math.round(x) + 0.5, lk.y); c.lineTo(Math.round(x) + 0.5, yb); } c.stroke(); c.setLineDash([]);
+        c.beginPath(); for (const x of [xa, xb]) { c.moveTo(pxX(x), lk.y); c.lineTo(pxX(x), yb); } c.stroke(); c.setLineDash([]);
       }
     } else if (lk.k0 != null) {
       const [ya, yb] = cellY(F, lk.k0, lk.k1);
@@ -2352,7 +2515,7 @@
       g.addColorStop(0, rgba(col, 0.06)); g.addColorStop(0.5, rgba(col, 0.16)); g.addColorStop(1, rgba(col, 0.06));
       c.fillStyle = g; c.fillRect(xa, ya, xb - xa, yb - ya);
       c.strokeStyle = rgba(col, 0.55); c.lineWidth = 1; c.setLineDash([3, 3]);
-      c.strokeRect(Math.round(xa) + 0.5, Math.round(ya) + 0.5, Math.max(2, Math.round(xb - xa) - 1), Math.max(2, Math.round(yb - ya) - 1)); c.setLineDash([]);
+      c.strokeRect(pxX(xa), pxY(ya), Math.max(2, Math.round(xb - xa) - 1), Math.max(2, Math.round(yb - ya) - 1)); c.setLineDash([]);
     }
     if (REVIEW && lk.marker) drawVisitRing(c, F, lk.marker, lk.x, lk.y);
     else {
@@ -2406,16 +2569,16 @@
     c.save();
     c.fillStyle = rgba(col, 0.06); c.fillRect(x0, ya, x1 - x0, yb - ya);
     c.strokeStyle = rgba(col, 0.9); c.lineWidth = 1; c.setLineDash(live ? [4, 3] : []);
-    if (a.b0 != null && hasBand) c.strokeRect(Math.round(x0) + 0.5, Math.round(ya) + 0.5, Math.round(x1 - x0), Math.round(yb - ya));
-    else if (hasBand) { c.beginPath(); for (const y of [ya, yb]) { c.moveTo(x0, Math.round(y) + 0.5); c.lineTo(x1, Math.round(y) + 0.5); } c.stroke(); }
-    else { c.beginPath(); for (const x of [x0, x1]) { c.moveTo(Math.round(x) + 0.5, 0); c.lineTo(Math.round(x) + 0.5, V.plot.h); } c.stroke(); }
+    if (a.b0 != null && hasBand) c.strokeRect(pxX(x0), pxY(ya), Math.round(x1 - x0), Math.round(yb - ya));
+    else if (hasBand) { c.beginPath(); for (const y of [ya, yb]) { c.moveTo(x0, pxY(y)); c.lineTo(x1, pxY(y)); } c.stroke(); }
+    else { c.beginPath(); for (const x of [x0, x1]) { c.moveTo(pxX(x), 0); c.lineTo(pxX(x), V.plot.h); } c.stroke(); }
     c.setLineDash([]);
     if (st.mode === 'bounds' && !live) {
       const ev = a.ev || st.ev;
       c.font = '700 13px ' + FONT; c.textBaseline = 'middle';
       if (hasBand) {
         // the bracket of the whole band
-        const x = Math.round(xE) + 0.5, top = Math.max(1, ya), bot = Math.min(V.plot.h - 1, yb);
+        const x = pxX(xE), top = Math.max(1, ya), bot = Math.min(V.plot.h - 1, yb);
         c.strokeStyle = rgba(col, 0.9); c.lineWidth = 1.2;
         c.beginPath(); c.moveTo(x, top); c.lineTo(x, bot); c.moveTo(x - 4, top); c.lineTo(x, top); c.moveTo(x - 4, bot); c.lineTo(x, bot); c.stroke();
         const nb = areaCount(F, ev, { k0: a.k0, k1: a.k1 }), tb = ppTxt(evPass(F, ev, 'price_band', [a.k0, a.k1], null, nb)), yl = clamp((top + bot) / 2, 10, V.plot.h - 10);
@@ -2472,7 +2635,7 @@
           const set = new Set(z.cell_mask.map(([k, b]) => k + '|' + b)), up = F.u2p(0.1) > F.u2p(0);
           c.save(); c.strokeStyle = rgba(col, 0.32); c.lineWidth = 1; c.setLineDash([1.5, 2.5]); c.beginPath();
           for (const [k, b] of z.cell_mask) {
-            const x0 = Math.round(V.X(F.f + 15 * b)) + 0.5, x1 = Math.round(V.X(F.f + 15 * b + 15)) + 0.5, [ya0, yb0] = cellY(F, k, k + 1), ya = Math.round(ya0) + 0.5, yb = Math.round(yb0) + 0.5;
+            const x0 = pxX(V.X(F.f + 15 * b)), x1 = pxX(V.X(F.f + 15 * b + 15)), [ya0, yb0] = cellY(F, k, k + 1), ya = pxY(ya0), yb = pxY(yb0);
             if (!set.has((up ? k + 1 : k - 1) + '|' + b)) { c.moveTo(x0, ya); c.lineTo(x1, ya); }
             if (!set.has((up ? k - 1 : k + 1) + '|' + b)) { c.moveTo(x0, yb); c.lineTo(x1, yb); }
             if (!set.has(k + '|' + (b - 1))) { c.moveTo(x0, ya); c.lineTo(x0, yb); }
@@ -2657,7 +2820,10 @@
         yLow = Math.max(yLow, V.Y(F.u2p(Math.min(...ks) / 10)), V.Y(F.u2p((Math.max(...ks) + 1) / 10)));
       });
     }
-    return Math.round(clamp(V.plot.h - yLow - 10, 0, V.plot.h * cfg.bandRise / 100));
+    // operator 03.12: dragging the price down frees room under the candles, and the band's columns rose into all of it
+    // (≈ 2–3 times their usual height, covering the chart). The rise is capped at 1.45 band heights: with the usual
+    // rise of ≈ 0.9 band heights the band grows at most ≈ 1.3 times when the price is dragged.
+    return Math.round(clamp(V.plot.h - yLow - 10, 0, Math.min(V.plot.h * cfg.bandRise / 100, 1.45 * (V.band ? V.band.h : 0))));
   }
   function drawBand(c, ctx) {
     if (ctx.F && ancOn()) return ancBand(c, ctx);                 // «От этой свечи» (anc235.js): 5-minute columns
@@ -2683,7 +2849,7 @@
     // short), R on the other (operator 2026-10-06), as on the chart
     const upEv = dir.X < 0 ? 'X' : 'R', dnEv = upEv === 'X' ? 'R' : 'X';
     const LH = 15, top = B.y + 3 + lanesUsed[upEv] * (LH + 2) + 2, bot = B.y + B.h - 3 - lanesUsed[dnEv] * (LH + 2) - 2;
-    const cy = Math.round((top + bot) / 2) + 0.5, half = (bot - top) / 2 - 2;
+    const cy = pxY((top + bot) / 2), half = (bot - top) / 2 - 2;
     c.save(); c.beginPath(); c.rect(B.x, B.y, B.w, B.h); c.clip();
     c.fillStyle = '#0A0B0F'; c.fillRect(B0.x, B0.y, B0.w, B0.h);
     if (ov > 0) { const gr = c.createLinearGradient(0, B.y, 0, B0.y); gr.addColorStop(0, 'rgba(10,11,15,0)'); gr.addColorStop(1, 'rgba(10,11,15,.72)'); c.fillStyle = gr; c.fillRect(B.x, B.y, B.w, ov); }
@@ -2727,7 +2893,7 @@
         // always quiet (operator 2026-10-06: an outline takes the eye, so only the winner and only lightly)
         if (false && n > o && cfg.domLine > 0 && Math.abs(y - cy) > 3) {   // the winner's outline is off with the tilt (29.10)
           c.strokeStyle = rgba(cfg[ev], Math.min(0.9, (0.12 + 0.18 * Math.min(1, 3 * dom)) * (past ? 0.6 : 1) * cfg.domLine / 100)); c.lineWidth = 1;   // barely visible (operator 2026-10-06)
-          c.strokeRect(Math.round(x0) + 0.5, Math.round(Math.min(cy + dir[ev], y)) + 0.5, Math.max(1, Math.round(x1 - x0) - 1), Math.max(1, Math.round(Math.abs(y - cy) - 1) - 1));
+          c.strokeRect(pxX(x0), pxY(Math.min(cy + dir[ev], y)), Math.max(1, Math.round(x1 - x0) - 1), Math.max(1, Math.round(Math.abs(y - cy) - 1) - 1));
         }
         if (n && (F._mx ? litE || (sec && sec.ev === ev) || keyB(ev) : lit)) labels.push({ x: (x0 + x1) / 2, y: dir[ev] < 0 ? y - 7 : y + 8, t: ppTxt(mv ? mxCellPass(F, ev, mv) : evPass(F, ev, 'time_cell', null, [t0, t0 + 15], n)).replace('%', ''), col: cfg[ev] });
       }
@@ -2782,7 +2948,7 @@
     // the centre line, the slice, the names of the halves, the unknown mass
     const xF = V.X(F.f), xE = V.X(F.end);
     c.fillStyle = 'rgba(209,212,220,.14)'; c.fillRect(Math.max(B.x, xF), cy, Math.min(B.x + B.w, xE) - Math.max(B.x, xF), 1);
-    const xs = Math.round(V.X(sl)) + 0.5;
+    const xs = pxX(V.X(sl));
     if (xs > B.x && xs < B.x + B.w) { c.strokeStyle = 'rgba(209,212,220,.35)'; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(xs, B.y + 1); c.lineTo(xs, B.y + B.h); c.stroke(); c.setLineDash([]); }
     c.font = '700 11px ' + FONT; c.textBaseline = 'middle';
     if (xF - 60 > B.x) {
@@ -2811,7 +2977,7 @@
     drawKnotNames(c, ctx);                                 // sixth round: the knots are named over their lines, quietly
     const items = [], s = ctx.s, xr = V.plot.w - 6;
     if (s.drH != null) {
-      const play = gridSide(s), KM = knotMap(ctx);
+      const play = gridSide(s), KM = knotMap(ctx), tpm = tpMatchSet(ctx);
       for (const l of levels(s)) {
         if (l.type === 'std' && !stdShown(s, l)) continue;   // every drawn line is named (operator 2026-10-06)
         // today's DR / IDR named on their own lines, not as wide tags on the price scale (operator 2026-10-06)
@@ -2824,6 +2990,10 @@
         const ss = stdState(s, l), K = l.type === 'std' ? KM.get(s.k + '|' + l.dir + '|' + l.j) : null;
         // seventh round: a step of today's grid that meets another session's step is named in the knot's green
         const kc = K ? rgba(knotCol(K), ss === 'taken' ? 0.6 : 1) : null;
+        // operator 03.12: a step of today's grid that meets a step of another session (a knot) — its number circled
+        if (K && l.type === 'std') { items.push({ y: V.Y(l.p), text: l.name, col: kc, pr: 3, big: 1, ring: 1 }); continue; }
+        // operator 03.12 (later): the step at the 70 % / 50 % level — in the 70/50 blue, NOT circled (circles = knots only)
+        if (tpm && tpm(l)) { items.push({ y: V.Y(l.p), text: l.name, col: rgba(cfg.X, ss === 'taken' ? 0.6 : 1), pr: 3, big: 1 }); continue; }
         items.push({ y: V.Y(l.p), text: (l.type === 'std' ? '' : s.k + ' ') + l.name, col: kc || (ss === 'taken' ? C.text3 : ss === 'next' ? '#FFFFFF' : col), pr: K || ss === 'next' ? 3 : l.type === 'std' ? 1 : 2, big: ss === 'next' ? 1 : 0 });
       }
     }
@@ -2836,7 +3006,7 @@
     // sixth round (operator 02.12: «мне больше нравилось, как было предыдущим разом»; the hexagons and hollow frames of
     // the fifth are gone): PDH … PML on the filled plate of the third round; 8:30 / 9:30 as round badges without the colon
     // («830», «930»); once the price has been at a level its plate stays filled but greyed (its line is dashed)
-    for (const r of refLevels(ctx)) items.push({ y: V.Y(r.p), text: r.kind === 'open' ? r.id.replace(':', '') : r.id, col: r.col, pr: r.id === '9:30' || r.id[1] === 'M' ? 3 : 2, shape: r.kind === 'open' ? 'pill' : 'plate', reached: r.hit != null, tight: r.kind === 'open', fs: REF_W[r.id][1], font: (r.kind === 'open' ? '600 ' + REF_W[r.id][1] + 'px ' + MONO : '700 ' + REF_W[r.id][1] + 'px ' + FONT) });
+    for (const r of refLevels(ctx)) items.push({ y: V.Y(r.p), text: r.kind === 'open' ? r.id.replace(':', '') : r.id, col: r.col, pr: r.id === '9:30' || r.id[1] === 'M' ? 3 : 2, shape: r.kind === 'open' ? 'pill' : 'flag', reached: r.hit != null, tight: r.kind === 'open', fs: REF_W[r.id][1], font: (r.kind === 'open' ? '600 ' + REF_W[r.id][1] + 'px ' + MONO : '700 ' + REF_W[r.id][1] + 'px ' + FONT) });
     // 00:00 as in the third round: its monospaced figures on the line, quieter once the price has been back at it
     const p0 = midnightOpen(ctx);
     if (p0 != null) items.push({ y: V.Y(p0), text: '00:00', col: rgba(MID_C, reachT(ctx, p0, 5) != null ? 0.5 : 0.8), pr: 1, font: '500 10px ' + MONO });
@@ -2852,7 +3022,7 @@
     // levels that stand within 3 px of each other are one place on the screen: one label names them all
     // a window of the split screen (operator 02.12: «лейблы сильно много места занимают, график важнее»): the names a
     // fifth smaller, «ADR high» written «ADR H»
-    if (WIN) for (const q of items) {
+    if (CMP()) for (const q of items) {
       q.text = q.text.replace(/ high$/, ' H').replace(/ low$/, ' L');
       if (q.fs) q.fs = Math.round(q.fs * 0.8 * 2) / 2;
       q.font = (q.font || ((q.big ? '600 ' + cfg.lineLbl + 'px ' : cfg.prevLbl + 'px ') + FONT)).replace(/([\d.]+)px/, (m, n) => (Math.round(n * 0.8 * 2) / 2) + 'px');
@@ -2865,8 +3035,13 @@
       vis.push(Object.assign({}, q));
     }
     // the room a label needs is its own height: a tag is fs + 5 px tall (9:30 is 17), a plain name 12
-    const hOf = q => q.shape ? Math.round((q.fs || 10) + 5) + 1 : (WIN ? 10 : 12), gap = (a, b) => (hOf(a) + hOf(b)) / 2;
-    const tagPath = (shape, x, y, w, h) => roundRect(c, x, y, w, h, shape === 'pill' ? h / 2 : shape === 'rect' ? 2 : 3);
+    const hOf = q => q.shape ? Math.round((q.fs || 10) + 5) + 1 : (CMP() ? 10 : 12), gap = (a, b) => (hOf(a) + hOf(b)) / 2;
+    // 'flag' (PDH … PML, operator 03.12): a plate whose left end points at its line
+    const tagPath = (shape, x, y, w, h) => {
+      if (shape !== 'flag') return roundRect(c, x, y, w, h, shape === 'pill' ? h / 2 : shape === 'rect' ? 2 : 3);
+      const k = h / 2; c.beginPath(); c.moveTo(x, y + k); c.lineTo(x + k, y); c.lineTo(x + w - 2, y); c.quadraticCurveTo(x + w, y, x + w, y + 2);
+      c.lineTo(x + w, y + h - 2); c.quadraticCurveTo(x + w, y + h, x + w - 2, y + h); c.lineTo(x + k, y + h); c.closePath();
+    };
     const placed = [];
     for (const q of vis.slice().sort((a, b) => b.pr - a.pr)) {
       let y = q.y;
@@ -2880,7 +3055,7 @@
     c.textBaseline = 'middle'; c.textAlign = 'right';
     const fontOf = q => q.font || ((q.big ? '600 ' + cfg.lineLbl + 'px ' : cfg.prevLbl + 'px ') + FONT);
     // a round badge is about as wide as it is tall; a plate keeps room on both sides of its word
-    const tagW = (q, tw0, th) => q.shape === 'pill' ? Math.max(th + 2, tw0 + 9) : tw0 + (q.shape === 'rect' ? 8 : 10);
+    const tagW = (q, tw0, th) => q.shape === 'pill' ? Math.max(th + 2, tw0 + 9) : q.shape === 'flag' ? tw0 + 8 + th / 2 : tw0 + (q.shape === 'rect' ? 8 : 10);
     // first every gap cut out of the lines, then the tags and names: a neighbour's gap never eats a tag (sixth round)
     for (const { q } of placed) {
       c.font = fontOf(q); if (q.tight) c.letterSpacing = '-0.3px';
@@ -2896,9 +3071,9 @@
         if (q.tight) c.letterSpacing = '-0.3px';
         const th = Math.round((q.fs || 10) + 5), tw = tagW(q, c.measureText(q.text).width, th);
         tagPath(q.shape, xr - tw + 0.5, y - th / 2 + 0.5, tw - 1, th - 1);
-        c.fillStyle = q.reached ? rgba(mixHex(q.col, '#5F6672', 0.55), 0.8) : rgba(q.col, 0.85); c.fill();
+        c.fillStyle = q.reached ? (q.shape === 'flag' ? rgba(q.col, 0.6) : rgba(mixHex(q.col, '#5F6672', 0.55), 0.8)) : rgba(q.col, q.shape === 'flag' ? 1 : 0.85); c.fill();
         c.fillStyle = q.reached ? 'rgba(11,12,16,.85)' : '#0B0C10';
-        c.textAlign = 'center'; c.fillText(q.text, xr - tw / 2, y + 0.5); c.textAlign = 'right';
+        c.textAlign = 'center'; c.fillText(q.text, xr - (q.shape === 'flag' ? (tw - th / 2) / 2 : tw / 2), y + 0.5); c.textAlign = 'right';
         if (q.tight) c.letterSpacing = '0px';
         continue;
       }
@@ -2907,6 +3082,13 @@
       // the gap, never over the line — the line's last stretch under and after the name is cut out with the chart's
       // background (a 3-px stripe along the line only, the candles around stay visible)
       void w;                          // its 2-px gap before the name was cut in the first pass
+      if (q.ring) {                    // operator 03.12: circled, as a pill outline around the number
+        const tw = c.measureText(q.text).width, rh = (CMP() ? 13 : 16), rw = Math.max(rh, tw + 10);
+        c.fillStyle = C.bg; roundRect(c, xr - rw + 2.5, y - rh / 2 + 0.5, rw - 1, rh - 1, rh / 2); c.fill();
+        c.strokeStyle = q.col; c.lineWidth = 1.5; c.stroke();
+        c.fillStyle = q.col; c.textAlign = 'center'; c.fillText(q.text, xr - rw / 2 + 2, y + 0.5); c.textAlign = 'right';
+        continue;
+      }
       c.save(); c.shadowColor = 'rgba(0,0,0,.85)'; c.shadowBlur = 3; c.fillStyle = q.col; c.fillText(q.text, xr - 2, y + 0.5); c.restore();
     }
     c.textAlign = 'left';
@@ -2914,29 +3096,29 @@
   function drawCross(c) {
     if (st.mx < 0 || (st.drag && !st.drag.area) || st.mx > V.plot.w || st.my > V.plot.h) return;
     c.strokeStyle = 'rgba(150,160,175,.55)'; c.lineWidth = 1; c.setLineDash([4, 4]);
-    const x = Math.round(V.X(snapT(V.T(st.mx)))) + 0.5, y = Math.round(st.my) + 0.5;
+    const x = pxX(V.X(snapT(V.T(st.mx)))), y = pxY(st.my);
     c.beginPath(); c.moveTo(x, 0); c.lineTo(x, V.plot.h); c.moveTo(0, y); c.lineTo(V.plot.w, y); c.stroke(); c.setLineDash([]);
   }
   const snapT = t => Math.floor(t / 5) * 5 + 2.5;
   function niceStep(span, pxs, minPx, list) { for (const s of list) if (s * pxs / span >= minPx) return s; return list[list.length - 1]; }
   // the narrow scale of a window: a price too long for it (27498,75) is drawn a size smaller and tighter, never cut
   function axFit(c, text, w, wt) {
-    let f = AXF; c.font = wt + f + 'px ' + FONT;
-    if (WIN) while (f > 7 && c.measureText(text).width > w) { f -= 0.5; c.font = wt + f + 'px ' + FONT; c.letterSpacing = '-0.4px'; }
+    let f = AXF(); c.font = wt + f + 'px ' + FONT;
+    if (CMP()) while (f > 7 && c.measureText(text).width > w) { f -= 0.5; c.font = wt + f + 'px ' + FONT; c.letterSpacing = '-0.4px'; }
   }
   function axisTag(c, y, text, bg, fg) {
     const x = V.plot.w + 1, w = V.axisW - 2;
     c.fillStyle = bg; roundRect(c, x, y - 8, w, 16, 3); c.fill();
-    const tx = WIN ? text.replace(/\s/g, '') : text;
-    c.fillStyle = fg; axFit(c, tx, w - 3, '600 '); c.textBaseline = 'middle'; c.fillText(tx, x + (WIN ? 2 : 4), y + 0.5); c.letterSpacing = '0px';
+    const tx = CMP() ? text.replace(/\s/g, '') : text;
+    c.fillStyle = fg; axFit(c, tx, w - 3, '600 '); c.textBaseline = 'middle'; c.fillText(tx, x + (CMP() ? 2 : 4), y + 0.5); c.letterSpacing = '0px';
   }
   function drawPriceAxis(c, ctx) {
     const x = V.plot.w, H = V.plot.h;
     c.fillStyle = C.axis; c.fillRect(x, 0, V.axisW, H);
     c.fillStyle = C.grid; c.fillRect(x, 0, 1, H);
     const span = V.p1 - V.p0, step = niceStep(span, H, 46, [0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 250, 500]);
-    c.font = AXF + 'px ' + FONT; c.fillStyle = C.text2; c.textBaseline = 'middle';
-    for (let p = Math.ceil(V.p0 / step) * step; p <= V.p1; p += step) { const y = V.Y(p); if (y > 8 && y < H - 8) { axFit(c, pxA(p), V.axisW - 4, ''); c.fillText(pxA(p), x + (WIN ? 3 : 5), y); c.letterSpacing = '0px'; } }
+    c.font = AXF() + 'px ' + FONT; c.fillStyle = C.text2; c.textBaseline = 'middle';
+    for (let p = Math.ceil(V.p0 / step) * step; p <= V.p1; p += step) { const y = V.Y(p); if (y > 8 && y < H - 8) { axFit(c, pxA(p), V.axisW - 4, ''); c.fillText(pxA(p), x + (CMP() ? 3 : 5), y); c.letterSpacing = '0px'; } }
     // operator 2026-10-06: today's DR / IDR prices on the scale as narrow tags (price only); their names stand at the end
     // of their lines inside the chart (drawTags)
     const s = ctx.s, tags = [];
@@ -2962,8 +3144,8 @@
           const m = etMinute(), left = Math.max(0, Math.round((5 - (m % 5)) * 60)), cd = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
           const xx = V.plot.w + 1, w = V.axisW - 2;
           c.fillStyle = bg; roundRect(c, xx, y - 8, w, 29, 3); c.fill();
-          c.fillStyle = '#fff'; c.textBaseline = 'middle'; axFit(c, pxA(lastP), V.axisW - 5, '600 '); c.fillText(pxA(lastP), xx + (WIN ? 2 : 4), y + 0.5); c.letterSpacing = '0px';
-          c.font = '500 ' + (WIN ? 8.5 : 10) + 'px ' + FONT; c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText(cd, xx + (WIN ? 2 : 4), y + 13.5);
+          c.fillStyle = '#fff'; c.textBaseline = 'middle'; axFit(c, pxA(lastP), V.axisW - 5, '600 '); c.fillText(pxA(lastP), xx + (CMP() ? 2 : 4), y + 0.5); c.letterSpacing = '0px';
+          c.font = '500 ' + (CMP() ? 8.5 : 10) + 'px ' + FONT; c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText(cd, xx + (CMP() ? 2 : 4), y + 13.5);
         } else axisTag(c, y, px(lastP), bg, '#fff');
       }
     }
@@ -3135,7 +3317,7 @@
         c.lineWidth = 1; c.beginPath(); c.moveTo(x - 4, y0); c.lineTo(x, y0); c.lineTo(x, y1); c.lineTo(x - 4, y1); c.stroke();
       } else { c.fillStyle = rgba(cfg[o.ev], o.hot ? 1 : 0.7); c.fillRect(x, y0, 2, y1 - y0); }
     });
-    if (F._tp) { if (antOn()) antMarks(c, F, A_, top0, bot0); else tpReachMarks(c, F, A_, top0, bot0); }   // TP-2.0 Ч12 (ant235.js: «Слой от Anthropic»)
+    if (F._tp) { if (antOn()) antMarks(c, F, A_, top0, bot0); else tpReachMarks(c, F, A_, top0, bot0, ctx); }   // TP-2.0 Ч12 (ant235.js: «Слой от Anthropic»)
     if (rDepth) tpDrawRDepth(c, ctx, A_, top0, bot0);
     // the heads (R on the left, X on the right, as their percentages) and the shares beyond the frame
     c.textBaseline = 'top'; c.font = '700 10.5px ' + FONT;
@@ -3269,6 +3451,7 @@
     if (x > V.plot.w) return y < V.plot.h ? { k: 'paxis' } : null;
     if (y > V.taxisY) return { k: 'taxis' };
     if (!F) return y > V.plot.h ? null : lvlHit(ctx, y) || vibHit(ctx, x, y) || prevHit(ctx, y) || pstdHit(ctx, x, y);
+    { const cap = topCapAt(x, y); if (cap) return cap; }          // operator 03.12: the window capsules at the top (short)
     if (y > V.plot.h - (V.stripOn ? V.bandOv || 0 : 0) && x <= V.plot.w) {
       // the time band (with its raised part over the free bottom of the chart): a zone's hill (its label first), else a 15-minute column (both events), «?» at the right
       if (!V.stripOn) return { k: 'taxis' };
@@ -4001,8 +4184,14 @@
   }
   // the place the mouse is in, whatever lighter thing (an STD line, a star, a line of the clock) the hit gives there: hit's
   // order of places; on the band, the window capsule
+  // a window capsule standing at the top of the chart (after a short confirmation, tpBand)
+  function topCapAt(x, y) {
+    const c = (V.tpCaps || []).find(q => q.box[1] < V.plot.h / 2 && x >= q.box[0] && x <= q.box[0] + q.box[2] && y >= q.box[1] - 4 && y <= q.box[1] + q.box[3] + 4);
+    return c ? { k: 'tpwin', id: c.id, src: 'strip' } : null;
+  }
   function placeAt(x, y) {
     const inB = b => x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
+    { const cap = topCapAt(x, y); if (cap) return cap; }
     if (y > V.plot.h - (V.stripOn ? V.bandOv || 0 : 0)) {           // on the band: the capsule of a window, its row a little wider
       const c = (V.tpCaps || []).find(q => x >= q.box[0] && x <= q.box[0] + q.box[2] && y >= q.box[1] - 8 && y <= q.box[1] + q.box[3] + 8);
       return c ? { k: 'tpwin', id: c.id, src: 'strip' } : null;
@@ -4051,7 +4240,8 @@
       }
       else if (d.zone === 'plot') {
         // operator 2026-10-06: the right edge never leaves the session end; a horizontal drag only adds or removes history
-        anchorRight(d.v0 - dx * (d.v1 - d.v0) / V.plot.w);
+        if (st.free) panFree(d.v0 - dx * (d.v1 - d.v0) / V.plot.w, d.v1 - d.v0);
+        else anchorRight(d.v0 - dx * (d.v1 - d.v0) / V.plot.w);
         if (Math.abs(y - d.y) > 2 || !st.auto) { const ps = d.p1 - d.p0; st.auto = false; st.p0 = d.p0 + dy * ps / V.plot.h; st.p1 = d.p1 + dy * ps / V.plot.h; }
       } else if (d.zone === 'paxis') {
         const f = Math.exp(dy * 0.006), m = (d.p0 + d.p1) / 2, half = (d.p1 - d.p0) / 2 * f;
@@ -4071,6 +4261,7 @@
     cv.style.cursor = st.tool ? 'crosshair' : !h ? 'crosshair' : h.k === 'paxis' ? 'ns-resize' : h.k === 'taxis' ? 'ew-resize' : ['pcell', 'tcell', 'pt', 'area', 'col', 'fcell', 'unk', 'pbpt', 'pbzone', 'pbpcell', 'pbtcell', 'pbarea', 'tpwin', 'tpzone'].includes(h.k) ? 'pointer' : 'crosshair';
     if (alPlusAt(x, y)) cv.style.cursor = 'pointer';
     else { const al = alNear(x, y); if (al) cv.style.cursor = Math.abs(x - al.x) <= 8 ? 'pointer' : 'ns-resize'; }
+    { const ac = annotationHover235(x, y); if (ac) cv.style.cursor = ac; }   // drawings: handles and body (TradingView)
     showTip(st.hover);
     if (key(st.hover) !== was) { animStrip(); redraw(true); } else redraw();
   });
@@ -4079,6 +4270,7 @@
   cv.addEventListener('contextmenu', e => {
     const [x, y] = local(e);
     if (annotationContext235(e,x,y)) return;
+    if (alPlusAt(x, y)) { e.preventDefault(); plusMenu(e.clientX, e.clientY, V.P(y)); return; }
     const al = alNear(x, y);
     if (!al) return;
     e.preventDefault(); ALERTS[A.inst] = alList().filter(q => q.id !== al.id); alSave(); redraw(true);
@@ -4100,7 +4292,7 @@
     const d = st.drag;
     if (!d) return;
     st.drag = null; cv.style.cursor = 'crosshair';
-    if (d.zone === 'alAdd') { alAdd(V.P(d.y)); return; }
+    if (d.zone === 'alAdd') { plusMenu(e.clientX, e.clientY, V.P(d.y)); return; }
     if (d.zone === 'alDel') { ALERTS[A.inst] = alList().filter(q => q.id !== d.al); alSave(); redraw(true); return; }
     if (d.zone === 'alDrag') { const a = alList().find(q => q.id === d.al); if (a && d.moved) { a.fired = null; alBase(a); alSave(); } redraw(true); return; }
     if (d.moved && d.area) { st.area = d.area; st.hover = null; render(true); return; }
@@ -4144,16 +4336,34 @@
   function pin(h) { st.pin = pinKey(st.pin) === pinKey(h) ? null : h; st.hover = null; tip.hidden = true; render(true); }
   cv.addEventListener('dblclick', e => {
     const [x, y] = local(e);
-    if (annotationDouble235(x,y)) return;
+    if (annotationDouble235(x,y,e)) return;
     if (x > V.plot.w && x < V.plot.w + V.axisW && y < V.plot.h) { st.auto = true; redraw(); }
     else if (y > V.taxisY && y < V.taxisY + V.timeH) { fitSession(st.session); redraw(); }
+    // operator 03.12: a double click on an empty place of the chart (no line, zone, capsule or drawing under the mouse)
+    // goes between the windows and one chart, as ⤢ / ⤡ does: in 2–3 windows this window opens on the whole page, opened —
+    // back to all windows; on the single screen — the three windows YM · ES · NQ
+    else if (x >= 0 && x < V.plot.w && y >= 0 && y < V.plot.h - (V.stripOn ? V.bandOv || 0 : 0) && !st.tool && !hit(x, y)) {
+      if (WIN && WN > 1) winTell({ drlab235: 'focus', win: WIN });
+      else if (!WIN) { fsAuto(true); Promise.race([fsSet(true), new Promise(r => setTimeout(r, 400))]).then(() => { const L = layoutGet(); L.n = 3; layoutSet(L); location.reload(); }); }
+    }
   });
+  // Ctrl held is also remembered from the keyboard, in case a wheel event comes without its ctrlKey
+  let ctrlDown = false;
+  addEventListener('keydown', e => { if (e.key === 'Control') ctrlDown = true; }, true);
+  addEventListener('keyup', e => { if (e.key === 'Control') ctrlDown = false; }, true);
+  addEventListener('blur', () => { ctrlDown = false; });
   cv.addEventListener('wheel', e => {
     const [x] = local(e);
     e.preventDefault();
     if (x > V.plot.w) {
       const f = Math.exp(e.deltaY * 0.0015), m = (V.p0 + V.p1) / 2, half = (V.p1 - V.p0) / 2 * f;
       st.auto = false; st.p0 = m - half; st.p1 = m + half;
+    } else if (e.ctrlKey || ctrlDown || (st.free && !e.shiftKey && Math.abs(e.deltaY) >= Math.abs(e.deltaX))) {
+      // Ctrl + wheel: close in on the time under the cursor (TradingView); once closer than the session view, the plain
+      // wheel goes on from there the same way until the session view is back
+      zoomAt(V.T(x), Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)));
+    } else if (st.free) {
+      panFree(st.v0 + (e.deltaX || e.deltaY) * (st.v1 - st.v0) / V.plot.w * 0.6, st.v1 - st.v0);
     } else if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
       anchorRight(st.v0 + (e.deltaX || e.deltaY) * (st.v1 - st.v0) / V.plot.w * 0.6);
     } else {
@@ -4229,6 +4439,8 @@
       }
     }
     else if (t.id === 'focb') winTell({ drlab235: 'focus', win: WIN });
+    // operator 02.12: full screen in one click, and out of it with the same click (Esc works too)
+    else if (t.id === 'fsq') { fsAuto(false); fsSet(!fsOn()); }
     else if (t.closest('#fsb')) {
       dom('winmenu').hidden = true; dom('winb').classList.remove('on'); dom('winb').setAttribute('aria-expanded', 'false');
       fsAuto(false); fsSet(!fsOn());
@@ -4328,7 +4540,7 @@
     PREV = x.prev ? { k: 'PREV', name: x.prev.name, start: -870, formed: -810, drH: x.prev.drH, drL: x.prev.drL, idrH: x.prev.idrH, idrL: x.prev.idrL, open: x.prev.open, close: x.prev.close } : null;
     if (A.src === 'live') {
       if (!st.userSession && (first || st.rp == null)) st.session = sessionNow();
-      if (first) { fitSession(st.session); if (st.session === 'RDR' && st.rp == null) { st.v0 = 545; st.v1 = rightEdge(); } }
+      if (first) { fitSession(st.session); if (st.session === 'RDR' && st.rp == null) { st.v0 = 545; st.v1 = rightEdge(); } wideIfWins(); }
     }
   }
   // the scene (family, «Сейчас», candidates) is asked again only when what it is built from changed: another day, or
@@ -4342,7 +4554,8 @@
     if (/WinError|Отказано в доступе|Permission|занят другим/.test(m)) return null;
     // the reader takes a chart of the instrument on M1 or M5 that has finished loading (50 candles at least); a chart on
     // another timeframe or still loading is not ready — never «не открыт» (operator 02.12: «у меня было открыто YM»)
-    if (/Нет готовой панели/.test(m)) return 'TradingView не отдал ' + A.inst + ' (нужен график M1 или M5): свечи прошлого обновления';
+    // operator 03.12: the reader now tries twice and names the cause (a pane loading, a window that did not answer)
+    if (/Нет готовой панели/.test(m)) { const why = (m.match(/TradingView \(([^)]+)\)/) || [])[1]; return 'TradingView не отдал ' + A.inst + (why ? ' (' + why + ')' : ' (нужен график M1 или M5)') + ': свечи прошлого обновления'; }
     if (/не обновил свечи/.test(m)) return 'TradingView не обновил ' + A.inst + ': свечи прошлого обновления';
     if (/CDP|9222|TradingView|время ожидания/.test(m)) return 'TradingView не отвечает: свечи прошлого обновления';
     return m.slice(0, 80);
@@ -4379,6 +4592,7 @@
           if (st.rpWanted != null) { st.rp = st.rpWanted; st.rpWanted = null; } else st.rp = s.conf || null;
           fitSession(st.session);
           if (st.session === 'RDR') { st.v0 = 545; st.v1 = rightEdge(); }
+          wideIfWins();
         }
       }
     } catch (e) { if (seq !== A.daySeq) return; A.error = 'Локальный сервер не ответил'; }
@@ -4406,6 +4620,27 @@
     const D = day(), b = D.bars[D.bars.length - 1];
     a.date = A.day && A.day.date; a.bt = b ? b.t : -1e9; a.bh = b ? b.h : -1e12; a.bl = b ? b.l : 1e12; a.ref = b ? b.c : a.p;
   }
+  // operator 03.12: «+» at the price scale no longer sets an alert at once (he set them by accident while moving over the
+  // screen); as in TradingView a click (or a right click) on «+» opens a menu: an alert at that price, or a horizontal ray
+  // there; nothing happens until an item is chosen; Esc or a click elsewhere closes it
+  const PM = dom('alplus-menu');
+  function plusMenu(cx, cy, p) {
+    const q = Math.round(p / alTick()) * alTick();
+    PM.querySelector('[data-a="alert"]').textContent = 'Оповещение на ' + px(q);
+    PM.querySelector('[data-a="ray"]').textContent = 'Горизонтальный луч на ' + px(q);
+    PM.dataset.p = String(q); PM.hidden = false;
+    PM.style.left = clamp(cx - PM.offsetWidth - 6, 0, innerWidth - PM.offsetWidth - 4) + 'px';
+    PM.style.top = clamp(cy - 10, 0, innerHeight - PM.offsetHeight - 4) + 'px';
+    PM.querySelector('[data-a="alert"]').focus({ preventScroll: true });
+  }
+  PM.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const p = +PM.dataset.p; PM.hidden = true;
+    if (b.dataset.a === 'alert') alAdd(p);
+    else if (b.dataset.a === 'ray' && annotation235.scope) annotationCommit235({ id: crypto.randomUUID(), type: 'ray', a: { t: V.T(0), p }, b: { t: V.T(0), p }, color: '#f4c267' });
+  });
+  addEventListener('pointerdown', e => { if (!PM.hidden && !PM.contains(e.target)) PM.hidden = true; }, true);
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !PM.hidden) { PM.hidden = true; e.stopPropagation(); } }, true);
   function alAdd(p) {
     const a = { id: Date.now().toString(36), p: Math.round(p / alTick()) * alTick(), fired: null };
     alBase(a); alList().push(a); alSave(); audioOn(); notifyAsk(); redraw(true);
@@ -4458,7 +4693,7 @@
   function drawAlerts(c) {
     V.alHit = [];
     for (const a of alList()) {
-      const y = Math.round(V.Y(a.p)) + 0.5;
+      const y = pxY(V.Y(a.p));
       if (y < 0 || y > V.plot.h) continue;
       const col = a.fired ? '#8C929D' : cfg.alC, xx = V.plot.w - 12;
       c.strokeStyle = rgba(col, a.fired ? 0.45 : 0.85); c.lineWidth = 1; c.setLineDash(a.fired ? [2, 4] : [6, 4]);
@@ -4472,7 +4707,7 @@
   }
   const alNear = (x, y) => (V.alHit || []).find(q => Math.abs(q.y - y) <= 6 && x <= V.plot.w);
   const alPlusAt = (x, y) => V.alPlus && x >= V.alPlus[0] && x <= V.alPlus[0] + V.alPlus[2] && y >= V.alPlus[1] && y <= V.alPlus[1] + V.alPlus[3];
-  window.__d24 = { st, A, render, alerts: () => ALERTS, alAdd, alCheck, stdKnots, prevEdges, refLevels, pastStd, sd10Rays, levels, stdState, nowOf, phaseOf, reachOf, zoneLook, zoneClock, visitState, visitPaint, zonePaint, bandPaint, markerPaint, targetMarker, colorBindings: COLOR235, cur, hit: (x, y) => hit(x, y), get V() { return V; }, passports: () => P24.list.slice(), links: () => P24.links.slice(), openHist, openLive, filmOf, levelQuery, areaInfo, areaCount, zonesOf, zoneStatus,
+  window.__d24 = { st, A, render, mxZoneCell, alerts: () => ALERTS, alAdd, alCheck, stdKnots, prevEdges, refLevels, pastStd, sd10Rays, levels, stdState, nowOf, phaseOf, reachOf, zoneLook, zoneClock, visitState, visitPaint, zonePaint, bandPaint, markerPaint, targetMarker, colorBindings: COLOR235, cur, hit: (x, y) => hit(x, y), get V() { return V; }, passports: () => P24.list.slice(), links: () => P24.links.slice(), openHist, openLive, filmOf, levelQuery, areaInfo, areaCount, zonesOf, zoneStatus,
     timeSd:()=>({data:tsData(cur()),trace:TS_TRACE.slice(),profile:'DR-LAB-TIME-SD-1.0'}),emphOf,
     preOf, arriveOf, arriveBundle, candidateSelection, integration: () => ({ enabled: ICFG.enabled, trials: {...TRIAL}, ...IS, packet: scenePacket() }), setTrial,
     continuations:()=>({...CS,packet:continuationPacket(cur())}),pinContinuation,verifyContinuation,
@@ -4508,7 +4743,8 @@
     if (q.get('ev') === 'X') st.ev = 'X';
     // operator 02.12: the map mode switch is gone, «Границы хода» always; #mode=path is ignored
     if (q.get('view') === 'conf') st.view = 'conf';
-    if (q.get('det')) { st.detPin = true; }
+    // a link that asks for the lower window («&det=1») shows it even though it is off by default since 02.12
+    if (q.get('det')) { st.L.det = true; st.detPin = true; }
     // the replay slice is always the close of an M5 (AGENTS.md rule 6, SC-1.1 CUT:LAST-CLOSED-M5-1): «&at=22:31» shows 22:30;
     // a minute between closes made the page and the reference count the clock of the family differently (SWPC-1.1 M03)
     const at = q.get('at') ? (() => { const [hh, mm] = q.get('at').split(':').map(Number); return Math.floor((hh * 60 + mm - (hh >= 18 ? 1440 : 0)) / 5) * 5; })() : null;

@@ -41,9 +41,9 @@
     if (A.pending.has(fk)) return;
     A.pending.add(fk);
     const at = s.live ? Math.floor(NOW / 5) * 5 : s.obs;
-    fetch('/api/d24/family?instrument=' + A.inst + '&session=' + s.k + '&at=' + at + (A.src === 'hist' ? '&date=' + A.date : '') + '&view=conf' + (st.scope === 'all' ? ':all' : '') + tpFlags(w))
+    getJ('/api/d24/family?instrument=' + A.inst + '&session=' + s.k + '&at=' + at + (A.src === 'hist' ? '&date=' + A.date : '') + '&view=conf' + (st.scope === 'all' ? ':all' : '') + tpFlags(w))
       .then(r => r.json()).then(r => { r._fk = fk; r._ctx = 'tp|' + (A.respSeq = (A.respSeq || 0) + 1); A.fams.set(fk, r); if (A.fams.size > 64) A.fams.delete(A.fams.keys().next().value); })
-      .catch(() => A.fams.set(fk, { status: 'error', message: 'Локальный сервер не ответил' }))
+      .catch(() => { const e = { status: 'error', message: 'Локальный сервер не ответил, спрашиваю снова' }; A.fams.set(fk, e); forget(A.fams, fk, e); })
       .finally(() => { A.pending.delete(fk); redraw(true); });
   }
   // the rule of lab/tp11.py, written again on the page: the page counts T's clock from the members it received (the server
@@ -278,11 +278,11 @@
   let TP_LBL = [];   // the places' name boxes of the last frame (app.js render), where the level lines break
   function tpReachChart(c, ctx) {
     const F = ctx.F;
-    if (!F._tp || !F._tp.w) return;
+    if (!F._tp || !F._tp.w || V.projW) return;                    // with the column, tpReachLines draws them (solid → dashed)
     const Rch = reachOf(F, ctx), topK = Rch.cur.X ? Rch.cur.X.k : null;
     for (const L of tpLevels(F)) {
       if (L.p.pct == null || (topK != null && topK >= L.k)) continue;
-      const y = Math.round(V.Y(F.u2p(L.k / 10))) + 0.5;
+      const y = pxY(V.Y(F.u2p(L.k / 10)));
       if (y < 0 || y > V.plot.h) continue;
       // operator 24.11: the line breaks under a place's name (its words stay readable)
       const gaps = TP_LBL.filter(b => b && y > b[1] - 2 && y < b[1] + b[3] + 2).map(b => [b[0] - 4, b[0] + b[2] + 4]).sort((a, b) => a[0] - b[0]);
@@ -306,29 +306,42 @@
     TP_VOICE = { sig: body, t };
     fetch('/api/voice/levels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch(() => { /* no voice, the chart stays */ });
   }
-  function tpReachMarks(c, F, A_, top0, bot0) {
+  function tpReachMarks(c, F, A_, top0, bot0, ctx_) {
     for (const L of tpLevels(F)) {
       const y = Math.round(V.Y(F.u2p(L.k / 10)));                 // 2 px wide: on the pixel edge (operator 25.11: bolder)
       if (y < top0 || y > bot0) continue;
-      c.save(); c.strokeStyle = rgba(cfg.X, 0.9); c.lineWidth = 2; c.setLineDash(L.q === 70 ? [] : [6, 4]);
-      c.beginPath(); c.moveTo(A_.x + 2, y); c.lineTo(A_.x + A_.w - 2, y); c.stroke(); c.restore();
+      const hit = ctx_ && tpLvlHit(F, ctx_, L) != null;                // touched: a little dimmer
+      // operator 03.12 (later): one solid line from the chart through the price scale into this column, no gap, no dash
+      c.save(); c.strokeStyle = rgba(cfg.X, hit ? 0.7 : 0.9); c.lineWidth = 2; c.setLineDash([]);
+      c.beginPath(); c.moveTo(Math.min(V.plot.w, A_.x + 2), y); c.lineTo(A_.x + A_.w - 2, y); c.stroke(); c.restore();
       // operator 24.11: the words UNDER their line, on a dark plate, never over the bars' numbers (drawProjRX keeps
       // their rows free: tpReachRows)
       c.font = '700 9.5px ' + FONT; c.textBaseline = 'top';
       const t = L.q + '% · ' + sd(L.k / 10), tw = c.measureText(t).width, tx = A_.x + A_.w - tw - 6;
       c.fillStyle = 'rgba(11,12,16,.88)'; c.fillRect(tx - 3, y + 1, tw + 6, 12);
-      c.fillStyle = rgba(cfg.X, 0.95); c.fillText(t, tx, y + 2);
+      // operator 03.12 (later): no circle here — circles are only for STD steps of different sessions that meet
+      c.fillStyle = rgba(cfg.X, hit ? 0.6 : 0.95); c.fillText(t, tx, y + 2);
     }
   }
   // the rows the level words take in the price column, so its percentages there step aside
   const tpReachRows = (F, top0, bot0) => tpLevels(F).map(L => Math.round(V.Y(F.u2p(L.k / 10))) + 7).filter(y => y > top0 && y < bot0);
   // the same levels across the whole chart, under the candles (operator 24.11: the lines do not stop at the column)
-  function tpReachLines(c, F) {
+  // operator 03.12: as every other level of 23.5 — solid while the level is still ahead (valid), dashed from the M5 that
+  // traded at it, the same width but a little dimmer; 70 % and 50 % are told apart by brightness and their words in the
+  // price column, no longer by the dash. Born with the window of today's pullback (its start), so a touch before the
+  // window does not count.
+  function tpBorn(F) { const W = F._tp && F._tp.w && F._tp.clock && F._tp.clock.windows[F._tp.w]; return W ? F.f + 15 * W[0] : F.f; }
+  const tpLvlHit = (F, ctx, L) => reachT(ctx, F.u2p(L.k / 10), tpBorn(F));
+  function tpReachLines(c, F, ctx) {
     for (const L of tpLevels(F)) {
       const y = Math.round(V.Y(F.u2p(L.k / 10)));                 // 2 px wide: on the pixel edge (operator 25.11: bolder)
       if (y < 0 || y > V.plot.h) continue;
-      c.save(); c.strokeStyle = rgba(cfg.X, 0.7); c.lineWidth = 2; c.setLineDash(L.q === 70 ? [] : [6, 4]);
-      c.beginPath(); c.moveTo(0, y); c.lineTo(V.plot.w, y); c.stroke(); c.restore();
+      const a = L.q === 70 ? 0.8 : 0.6, lw = LW(2);
+      const col = cfg.X;   // operator 03.12: blue as its 70 % / 50 % even on a STD step («к чему эта линия относится»)
+      // operator 03.12 (later): solid across the whole scene, before and after the touch, no gap where price went
+      c.save(); c.lineWidth = lw; c.strokeStyle = rgba(col, LA(a)); c.setLineDash([]);
+      c.beginPath(); c.moveTo(0, y); c.lineTo(V.plot.w, y); c.stroke();
+      c.restore();
     }
   }
   // ---------- TP-2.0 Ч13: how the DR ended for the family's sessions that by this clock had gone as deep ----------
@@ -489,7 +502,7 @@
     // one lane of capsules on R's side (where the zone capsules stood): the windows
     const LH = 15, lane = { R: 1, X: 0 }, upEv = dir.X < 0 ? 'X' : 'R', dnEv = upEv === 'X' ? 'R' : 'X';
     const top = B.y + 3 + lane[upEv] * (LH + 2) + 2, bot = B.y + B.h - 3 - lane[dnEv] * (LH + 2) - 2;
-    const cy = Math.round((top + bot) / 2) + 0.5, half = (bot - top) / 2 - 2;
+    const cy = pxY((top + bot) / 2), half = (bot - top) / 2 - 2;
     c.save(); c.beginPath(); c.rect(B.x, B.y, B.w, B.h); c.clip();
     c.fillStyle = '#0A0B0F'; c.fillRect(B0.x, B0.y, B0.w, B0.h);
     if (ov > 0) { const gr = c.createLinearGradient(0, B.y, 0, B0.y); gr.addColorStop(0, 'rgba(10,11,15,0)'); gr.addColorStop(1, 'rgba(10,11,15,.72)'); c.fillStyle = gr; c.fillRect(B.x, B.y, B.w, ov); }
@@ -547,7 +560,7 @@
           }
           c.restore();
         }
-        if (closeX && Math.abs(y - cy) > 3) { c.save(); c.strokeStyle = rgba(cfg.X, 0.55); c.lineWidth = 1; c.setLineDash([2, 2]); c.strokeRect(Math.round(x0) + 0.5, Math.round(Math.min(cy + dir.X, y)) + 0.5, Math.max(1, Math.round(x1 - x0) - 1), Math.max(1, Math.round(Math.abs(y - cy) - 1) - 1)); c.restore(); }
+        if (closeX && Math.abs(y - cy) > 3) { c.save(); c.strokeStyle = rgba(cfg.X, 0.55); c.lineWidth = 1; c.setLineDash([2, 2]); c.strokeRect(pxX(x0), pxY(Math.min(cy + dir.X, y)), Math.max(1, Math.round(x1 - x0) - 1), Math.max(1, Math.round(Math.abs(y - cy) - 1) - 1)); c.restore(); }
         if (lit) labels.push({ x: (x0 + x1) / 2, y: dir[ev] < 0 ? y - 7 : y + 8, t: ppTxt(ev === 'R' ? tpShare(F, b, b + 1) : evPass(G, ev, 'time_cell', null, [t0, t0 + 15], n)).replace('%', ''), col: cfg[ev] });
       }
     }
@@ -570,7 +583,7 @@
     // the lines of the clock: the median solid, the 70 % mark dashed, each in its event's half
     const lineMarks = [];
     for (const L of tpLines(F)) {
-      const x = Math.round(V.X(L.cut)) + 0.5;
+      const x = pxX(V.X(L.cut));
       if (x < B.x || x > B.x + B.w) continue;
       const y0 = cy + dir[L.ev], y1 = cy + dir[L.ev] * (half + 1), on = !!(h && h.k === 'tpline' && h.ev === L.ev && h.id === L.id), held = L.p.pct == null;
       c.save(); c.strokeStyle = rgba(cfg[L.ev], held ? 0.25 : on ? 1 : 0.85); c.lineWidth = on ? 2 : 1.3; c.setLineDash(L.id === 'p70' ? [4, 3] : []);
@@ -595,9 +608,13 @@
     // quieter. Each carries its name and its share of T (core §7: «у W % true-сессий откат до вершины был в этом окне»).
     const shares = TP_WINDOWS.filter(w => tp.windows[w]).map(w => ({ w, W: tp.windows[w], p: tpShare(F, tp.windows[w][0], tp.windows[w][1]) }));
     const capMax = Math.max(1e-9, ...shares.map(q => q.p.pct || 0));
+    // operator 03.12: after a short confirmation the window capsules (W1, W2, «позже» …) stand at the TOP of the chart, out
+    // of the way of the price going down; long — they stay at the bottom, as before. The columns of the band stay.
+    const capsTop = F.d0 < 0, later = [];
     for (const { w, W, p } of shares) {
-      const x0 = V.X(F.f + 15 * W[0]) + 1, x1 = V.X(F.f + 15 * W[1]) - 1, wd = x1 - x0, y0 = dir.R < 0 ? B.y + 3 : B.y + B.h - 3 - LH + 2;
+      const x0 = V.X(F.f + 15 * W[0]) + 1, x1 = V.X(F.f + 15 * W[1]) - 1, wd = x1 - x0, y0 = capsTop ? 22 : dir.R < 0 ? B.y + 3 : B.y + B.h - 3 - LH + 2;
       if (x1 < B.x || x0 > B.x + B.w || wd < 4) continue;
+      const draw = () => {
       const on = w === P.w, hov = !!(h && (h.k === 'tpwin' || h.k === 'tpzone') && h.id === w), side = w === 'BEFORE' || w === 'LATE', r = Math.pow((p.pct || 0) / capMax, 0.7);
       const hit = tpWindowVisit(F, ctx, w), cc = tpWindowColor(F, ctx, w, hit);
       c.save(); c.globalAlpha = on || hov ? 1 : 0.8;
@@ -614,18 +631,16 @@
       if (wd >= nw + pw + 20) pctDraw(c, ppTxt(p), x, y0 + LH / 2 + 0.5, '700 ', 10.5 + (on ? 1 : 0), rgba(mixW(cc, 0.45), Math.min(1, (on ? 1 : 0.8) * cfg.capTxt / 100)));
       c.restore();
       V.tpCaps.push({ id: w, box: [x0, y0, wd, LH], color: cc, visitedAt: hit?.t ?? null });
+      };
+      if (capsTop) later.push(draw); else draw();
     }
     // the centre line, the slice, the names of the halves, the unknown mass (R of T, X of the window), as drawBand
     const xF = V.X(F.f), xE = V.X(F.end);
     c.fillStyle = 'rgba(209,212,220,.14)'; c.fillRect(Math.max(B.x, xF), cy, Math.min(B.x + B.w, xE) - Math.max(B.x, xF), 1);
-    const xs = Math.round(V.X(sl)) + 0.5;
+    const xs = pxX(V.X(sl));
     if (xs > B.x && xs < B.x + B.w) { c.strokeStyle = 'rgba(209,212,220,.35)'; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(xs, B.y + 1); c.lineTo(xs, B.y + B.h); c.stroke(); c.setLineDash([]); }
     c.textBaseline = 'middle';
-    if (xF - 60 > B.x) {
-      c.font = '700 10px ' + FONT;
-      c.fillStyle = cfg.X; c.fillText('X ' + F.names.X.toLowerCase() + ' · ' + TP_NAME[P.w || 'W1'], Math.max(B.x + 6, xF - 150), cy + dir.X * 9);
-      c.fillStyle = cfg.R; c.fillText('R ' + F.names.R.toLowerCase() + ' · доля семьи', Math.max(B.x + 6, xF - 150), cy + dir.R * 9);
-    }
+    // operator 03.12: the names of the halves left of the band («R откат · доля семьи», «X продолжение · W1») are gone
     V.stripUnk = null;
     const uX = F.ev.X.unknown + F.ev.X.none, uR = T.ev.R.unknown + T.ev.R.none;
     if (uX + uR) {
@@ -636,6 +651,7 @@
       V.stripUnk = [x0, top, w + 14, bot - top];
     }
     c.restore();
+    for (const f of later) f();          // the capsules at the top of the chart, outside the band's clip
     V.bandCy = cy;
     c.fillStyle = C.axis; c.fillRect(V.plot.w, B0.y, V.W - V.plot.w, B0.h);
     c.fillStyle = C.grid; c.fillRect(V.plot.w, B0.y, V.W - V.plot.w, 1); c.fillRect(V.plot.w, B0.y, 1, B0.h);
@@ -910,13 +926,7 @@
       line(m.k, m.p, m.median === m.k ? '½ · 70-й R' : m.text.startsWith('½') && m.median == null ? '½ R' : '70-й R') +
       '<div class="if">Из сессий выбранного окна, в которых DR устоял и известна глубина отката до вершины.</div>';
   }
-  // the X-side ladder at a place of tops (core 1.4, the author's «targets»): of the window's sessions, those whose top
-  // reached this band's lower edge or went further (EST:B-RX-BAND-X from the edge up; a top of the last 15 minutes
-  // reached its level too, so it counts here though it is never a place)
-  function tpReachLine(F, z) {
-    if (!F._tp || !z) return '';
-    return '<div class="ir" style="color:' + cfg.X + '">дошли до ' + sd(z.price_low / 10) + ' SD у сессий окна ' + TP_NAME[F._tp.w || 'W1'] + '<b>' + ppTxt(tpReachPass(F, z)) + '</b></div>';
-  }
+
   // ---------- the panel: the clock of T, the windows (a row fixes its window), then the places of the window ----------
   function tpPanel(F, ctx) {
     const P = F._tp, T = P.T, tp = P.clock, out = [];

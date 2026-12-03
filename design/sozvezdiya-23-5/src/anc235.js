@@ -135,8 +135,8 @@
     const xA = V.X(a.T), xB = V.X(a.t1);
     // the anchor M5 as the small box: its high and low over the horizon, the line of the anchor
     c.strokeStyle = 'rgba(230,234,240,.45)'; c.setLineDash([2, 3]); c.lineWidth = 1;
-    c.beginPath(); c.moveTo(Math.round(xA) + 0.5, 0); c.lineTo(Math.round(xA) + 0.5, V.plot.h); c.stroke();
-    for (const u of [a.h0 / F.w0t, a.l0 / F.w0t]) { const y = Math.round(V.Y(F.u2p(u))) + 0.5; c.beginPath(); c.moveTo(V.X(a.T - 5), y); c.lineTo(xB, y); c.stroke(); }
+    c.beginPath(); c.moveTo(pxX(xA), 0); c.lineTo(pxX(xA), V.plot.h); c.stroke();
+    for (const u of [a.h0 / F.w0t, a.l0 / F.w0t]) { const y = pxY(V.Y(F.u2p(u))); c.beginPath(); c.moveTo(V.X(a.T - 5), y); c.lineTo(xB, y); c.stroke(); }
     c.setLineDash([]);
     const placedL = [];
     for (const e of ['R', 'X']) {
@@ -153,10 +153,10 @@
         // the faint rectangle at the cell's two SD bounds, from the left edge to the cell
         c.fillStyle = rgba(cfg[e], 0.07); c.fillRect(0, cy0, cx0, ch);
         c.strokeStyle = rgba(cfg[e], 0.22); c.lineWidth = 1;
-        for (const y of [Math.round(cy0) + 0.5, Math.round(cy0 + ch) - 0.5]) { c.beginPath(); c.moveTo(0, y); c.lineTo(cx0, y); c.stroke(); }
+        for (const y of [pxY(cy0), Math.round(cy0 + ch) - 0.5]) { c.beginPath(); c.moveTo(0, y); c.lineTo(cx0, y); c.stroke(); }
         // the cluster itself: translucent fill, a thin edge in the role's colour
         c.fillStyle = rgba(cfg[e], 0.28); c.fillRect(cx0, cy0, cx1 - cx0, ch);
-        c.strokeStyle = rgba(cfg[e], 0.8); c.lineWidth = 1; c.strokeRect(Math.round(cx0) + 0.5, Math.round(cy0) + 0.5, Math.round(cx1 - cx0) - 1, Math.round(ch) - 1);
+        c.strokeStyle = rgba(cfg[e], 0.8); c.lineWidth = 1; c.strokeRect(pxX(cx0), pxY(cy0), Math.round(cx1 - cx0) - 1, Math.round(ch) - 1);
         // its one label at the left edge: the name, the SD, the 5 minutes and its share of M
         const rng = ancSd(T0.k / 10) + '…' + ancSd((T0.k + 1) / 10).replace(/^[+−]/, '');
         const lt = z.name + ' ' + rng + ' · ' + clk(T0.t) + ' · ' + ancPct(T0.n / a.M) + '%';
@@ -175,7 +175,7 @@
     V.bandOv = 0;
     c.save(); c.beginPath(); c.rect(B.x, B.y, B.w, B.h); c.clip();
     c.fillStyle = '#0A0B0F'; c.fillRect(B.x, B.y, B.w, B.h); c.fillStyle = C.grid; c.fillRect(B.x, B.y, B.w, 1);
-    const cy = Math.round(B.y + B.h / 2) + 0.5, half = B.h / 2 - 4;
+    const cy = pxY(B.y + B.h / 2), half = B.h / 2 - 4;
     c.fillStyle = C.grid; c.fillRect(B.x, cy, B.w, 1);
     c.font = '600 10px ' + FONT; c.textBaseline = 'middle'; c.textAlign = 'left';
     for (const e of ['X', 'R']) { c.fillStyle = rgba(cfg[e], 0.9); c.fillText((e === 'X' ? 'X ' : 'R ') + ancWord(F, e) + ' · когда кончилось расширение', B.x + 6, cy + dir[e] * (half - 4)); }
@@ -191,7 +191,7 @@
         });
         for (const u of E.bunches) {
           const x0 = cx(u.c0) + 0.5, x1 = cx(u.c1) - 0.5, yy = dir[e] < 0 ? cy - half + 10 : cy + 2, hh = half - 12;
-          c.strokeStyle = rgba(cfg[e], 0.9); c.lineWidth = 1; c.strokeRect(Math.round(x0) + 0.5, Math.round(yy) + 0.5, Math.round(x1 - x0), Math.round(hh));
+          c.strokeStyle = rgba(cfg[e], 0.9); c.lineWidth = 1; c.strokeRect(pxX(x0), pxY(yy), Math.round(x1 - x0), Math.round(hh));
           c.font = '700 11px ' + FONT; c.textAlign = 'center'; c.fillStyle = mixW(cfg[e], 0.25);
           const lt = ancPct(u.n / a.M) + '%', lw = c.measureText(lt).width, lx = (x0 + x1) / 2, ly = dir[e] < 0 ? yy + 5 : yy + hh - 6;
           if (placedB.some(q => q[2] === e && Math.abs(q[0] - lx) < (q[1] + lw) / 2 + 3)) continue;   // no number over another
@@ -199,7 +199,7 @@
         }
         for (const [q, nm] of [[E.half, '½'], [E.p70, '70%']]) {
           if (!q) continue;
-          const x = Math.round(V.X(q.t + 5)) + 0.5;
+          const x = pxX(V.X(q.t + 5));
           c.strokeStyle = rgba(cfg[e], 0.9); c.setLineDash(nm === '½' ? [] : [4, 3]); c.beginPath(); c.moveTo(x, cy + dir[e]); c.lineTo(x, cy + dir[e] * (half + 2)); c.stroke(); c.setLineDash([]);
           c.font = '700 9.5px ' + FONT; c.textAlign = 'left'; c.fillStyle = rgba(cfg[e], 0.95); c.fillText(nm, x + 3, cy + dir[e] * (nm === '½' ? 8 : 18));
         }
@@ -218,7 +218,7 @@
     if (!a.why && a.M) {
       const x0 = A_.x + 46, blen = A_.w - 46 - 50;
       for (const e of ['X', 'R']) {
-        const E = a.ev[e], mx = Math.max(1, ...E.pc), yE = Math.round(ancY(F, e === 'X' ? a.h0 / F.w0t : a.l0 / F.w0t)) + 0.5;
+        const E = a.ev[e], mx = Math.max(1, ...E.pc), yE = pxY(ancY(F, e === 'X' ? a.h0 / F.w0t : a.l0 / F.w0t));
         c.strokeStyle = 'rgba(230,234,240,.5)'; c.beginPath(); c.moveTo(A_.x, yE); c.lineTo(A_.x + A_.w, yE); c.stroke();
         E.pc.forEach((n, i) => {
           if (!n) return;

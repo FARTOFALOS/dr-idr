@@ -23,7 +23,7 @@ async function shot(name){
 try{
  for(const [width,height] of [[1600,900],[1920,1000]]){
   await B.cdp.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
-  await open('#date=2025-12-17&inst=NQ&session=RDR&at=11:10&tp=0');
+  await open('#date=2025-12-17&inst=NQ&session=RDR&at=11:10&tp=0&det=1');   // det=1: the lower window, off by default since 02.12, is part of ui_check24
   const check=await evaluate(B.cdp,()=>{
    const d=window.__d24, F=d.cur().F, done=[];
    const ck=(ok,name)=>{if(!ok)throw Error(name);done.push(name);};
@@ -75,7 +75,10 @@ try{
    ck(missedPaint.mark==='×'&&!missedPaint.active,'an expired unvisited window never gets a success check');
    ck(d.visitPaint('X',{state:'UNMARKED'},5,true,320).mark==='','a band without one named window has no open-window symbol');
    if(real){
-    const passport=d.passports().find(p=>p.estimand==='EST:B-ZONE-X'&&p.params.zone_id===real.zone_id);
+    // the zone's own passport: since the reset of 27.10 (F._mx) its number is its strongest cell, EST:B-RX-REGION-X of that cell
+    const top=F._mx?d.mxZoneCell(F,'X',real):null;
+    const passport=top?d.passports().find(p=>p.estimand==='EST:B-RX-REGION-X'&&p.params.k0===top.k&&p.params.k1===top.k+1&&p.params.b0===top.b&&p.params.b1===top.b+1)
+     :d.passports().find(p=>p.estimand==='EST:B-ZONE-X'&&p.params.zone_id===real.zone_id);
     const cell=real.cell_mask.find(([,b])=>F.f+15*b+15>F.act0);
     if(!passport||!cell)throw Error('missing discriminating zone witness');
     const [k,b]=cell,T=Math.max(F.act0+5,F.f+15*b+5),price=F.u2p((k+.5)/10);
@@ -90,12 +93,16 @@ try{
    const contrast=(fg,bg,alpha=1)=>{const b=rgb(bg),l=lum(rgb(fg).map((x,i)=>x*alpha+b[i]*(1-alpha))),r=lum(b);return (Math.max(l,r)+.05)/(Math.min(l,r)+.05);};
    const paints=[futurePaint,openPaint,pastPaint,visitedPaint,missedPaint];
    ck(paints.every(p=>contrast(p.text,'#0B0C10')>=4.5&&contrast(p.markColor,'#0B0C10')>=4.5),'all status numbers and symbols meet 4.5:1 on the column background');
-   ck(d.cfg.projA===90&&d.cfg.passedA===30&&new Set(d.V.projBars.filter(p=>p.visible).map(p=>Math.round(p.futureA*1000))).size>1,'screen 24 graded ambient shading replaces the former universal 3:1 ambient-fill rule (operator 22.10)');
-   const labels=d.V.projLabels, col=d.V.proj;
-   ck(d.V.projBars.every(p=>p.earlier+p.later===p.n&&!p.paint.mark),'whole band mass is preserved and no narrower fact is attached to its percentage');
-   ck(d.V.projBars.filter(p=>p.ev==='R').every(r=>{const x=d.V.projBars.find(p=>p.ev==='X'&&p.k===r.k);return !x||x.x0-r.x1>=5.99;}),'R and X have a visible gap and independently owned percentages');
-   ck(labels.length>0&&labels.every(l=>l.fs>=8&&l.box[0]>=col.x&&l.box[0]+l.box[2]<=col.x+col.w),'screen 24 quiet numbers fit the column; exact values remain available on hover');
-   ck(labels.every((l,i)=>labels.slice(i+1).filter(q=>q.ev===l.ev).every(q=>Math.abs((l.box[1]+l.box[3]/2)-(q.box[1]+q.box[3]/2))>=(l.box[3]+q.box[3])/2)),'column numbers do not overlap on either event side');
+   // The right column since the reset of 27.10 (matrix235.js): one row per price band, R then X side by side, each segment
+   // one cell of the table; the time-SD-era fields (visible, futureA, paint) and the R/X gap are gone with that layer
+   // (operator 26.10: the time x SD map stays off). Checked here: what the column draws now.
+   const bars=d.V.projBars, col=d.V.proj;
+   ck(d.cfg.projA===90&&d.cfg.passedA===30,'column shading keeps its settings (ahead 90, passed 30)');
+   ck(bars.length>0&&bars.every(p=>p.earlier+p.later===p.n&&p.earlier>=0&&p.later>=0),'whole band mass is preserved: passed + still ahead = the band');
+   ck(bars.every(p=>p.x0>=col.x-1e-6&&p.x1<=col.x+col.w+1e-6),'every segment stays inside the column');
+   ck(bars.filter(p=>p.ev==='R').every(r=>bars.filter(p=>p.ev==='X'&&p.k===r.k).every(x=>x.x0>=r.x1-1e-6)),'R and X of one band never overlap: X starts where R ends');
+   const lab=d.V.projLbl||[];
+   ck(lab.length>0&&lab.every(l=>l.yes===l.n&&l.N===F.N&&l.est==='EST:B-RX-REGION-'+l.ev&&d.passports().some(p=>p.estimand===l.est&&p.params.k0===l.k&&p.params.b0===l.b&&p.yes_count===l.n&&!p.violation)),'every column number is its own verified cell passport');
    ck(!d.contract().violations.length,'no contract violations');
    return done;
   });

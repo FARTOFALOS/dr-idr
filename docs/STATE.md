@@ -57,3 +57,12 @@ result back as a commit on `main`.
 7. Closed 02.12 evening: a leftover test server on 8742 (worktree `.worktrees/declutter-23-5`, old code, started with
    `--passive-live-refresh` on the shared runtime) also wrote the live candle files; stopped. Only 8735 refreshes them.
    Windows refuses to replace a candle file while another request reads it; `lab/live.py` `_put` / `_load` retry.
+8. Tests of 23.5 (audited 02–03.12): the page tests `tests/*235*_page.mjs`, `tests/tp_focus235.mjs`,
+   `tests/visit_states_page.mjs` run against the live server, default `http://127.0.0.1:8735`; the Python tests
+   `tests/*235*.py` run on their own. `time_sd235_page.mjs` now guards the operator's 26.10 decision (the time × SD map
+   stays off); its detailed checks of the retired page are in git history at 7bb533e. Optional cases that need a
+   particular live day (`tp_focus235 --ym-case/--nq-count`, `visit_states_page --today`) were not run.
+   03.12 added `draw235_page.mjs` (drawing tools as in TradingView) and `dblwin235_page.mjs` (double click: windows ↔ one).
+9. Script «90» in TradingView (BASE, all 4 panes) is v120 since 03.12: ±10 symmetric (v118) and the STD knots of DR Lab
+   23.5 (same sessions, steps, tolerance; meaning/13, entry 03.12 morning). Its source and history live in the local
+   repository `C:\Users\Admin\Claude\tv-sd10` (no remote; `fix-1203/s90-120.pine`, README «03.12»), not in this one.

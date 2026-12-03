@@ -516,8 +516,8 @@
       }
     }
   ],
-  "accepted_estimands": 53,
-  "proposed_estimands": 72,
+  "accepted_estimands": 55,
+  "proposed_estimands": 74,
   "claim_ceiling": "C1; no C2/C3",
   "perceptual_acceptance": "NOT_INFERRED_FROM_TESTS",
   "fact_bindings": [
@@ -609,5 +609,19 @@
     "EST:ZD-NULL-R",
     "EST:ZD-NULL-X",
     "EST:ZM3-STUDY"
+  ],
+  "accepted_tp2": [
+    {
+      "estimand": "EST:TP-MASS-R",
+      "registry": "contract/registry/35-tp-2.yaml",
+      "carrier": "panel «Время отката · доля семьи», window rows, places of R (inspector head)",
+      "note": "TP-2.0: every amber number is a share of the whole family"
+    },
+    {
+      "estimand": "EST:TP-DR-AT-DEPTH",
+      "registry": "contract/registry/35-tp-2.yaml",
+      "carrier": "panel depth row «устоял N%» (tpDepthRow)",
+      "note": "TP-2.0 Ч13: DR outcome of the family's sessions as deep or deeper by this hour"
+    }
   ]
 }

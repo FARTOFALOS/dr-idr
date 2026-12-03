@@ -13,7 +13,9 @@
 import { startChrome, evaluate } from './trace_page.mjs';
 
 const base = (process.argv[2] || 'http://127.0.0.1:8735').replace(/\/$/, '');
-const SCENES = [['NQ', 'RDR', '2025-12-17', '11:40'], ['ES', 'RDR', '2025-12-18', '12:30'], ['NQ', 'ODR', '2025-12-19', '06:00'], ['YM', 'ADR', '2025-12-16', '00:30']];
+// ES 18.12.2025 RDR: its DR broke at 12:25 (the M5 of 12:20 closed 6815.5 under DR low 6820.5), so at 12:30 the
+// screen rightly shows the break family; the held scene is 12:00, the break itself is checked after the loop
+const SCENES = [['NQ', 'RDR', '2025-12-17', '11:40'], ['ES', 'RDR', '2025-12-18', '12:00'], ['NQ', 'ODR', '2025-12-19', '06:00'], ['YM', 'ADR', '2025-12-16', '00:30']];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let bad = 0;
 const ck = (ok, what) => { if (!ok) bad++; console.log((ok ? '  ok   ' : '  FAIL ') + what); };
@@ -25,6 +27,7 @@ async function settle(cdp, want) {
       if (!d || !d.V || !d.V.ctx || !d.A.day || d.A.day.status !== 'ok') return 'page';
       const t = d.tp(), c = d.contract(), s = d.V.ctx.s;
       if (['before', 'forming', 'waiting', 'noconf'].includes(s.status)) return 'noconf';
+      if (s.status === 'broken' && d.V.ctx.F && d.V.ctx.F.brk) { if (!d.passports().length) return 'passports'; d.verify(); return d.contract().unchecked ? 'unchecked' : 'broken'; }
       if (!s.conf) return 'page';
       if (t.on && !t.w) return 'tp';
       if (!d.passports().length) return 'passports';
@@ -74,11 +77,13 @@ try {
     if (xl) {
       await hover(B.cdp, r.cv[0] + xl[0] + xl[2] / 2, r.cv[1] + xl[1] + xl[3] / 2); await sleep(300); await settle(B.cdp);
       const tt = await evaluate(B.cdp, function () { const t = document.getElementById('insp'); return { shown: !!t && window.__d24.st.hover && window.__d24.st.hover.k === 'zone', text: t ? t.innerText : '', c: window.__d24.contract() }; });
-      ck(tt.shown && /дошли до [+−-]?\d,\d SD у сессий окна/.test(tt.text) && !tt.c.all.length && !tt.c.unchecked, 'a place of X under the mouse shows «дошли до» its lower edge, verified (' + (tt.c.all[0] || tt.c.unchecked || '') + ')');
+      // TP-2.0 words: «дошли до +0,2 SD: 52 из 52 сессий с откатом в 10:30–11:00 (DR устоял)»
+      ck(tt.shown && /дошли до [+−-]?\d,\d SD: \d+ из \d+ сессий с откатом в \d\d:\d\d–\d\d:\d\d \(DR устоял\)/.test(tt.text) && !tt.c.all.length && !tt.c.unchecked, 'a place of X under the mouse shows «дошли до» its lower edge, verified (' + (tt.c.all[0] || tt.c.unchecked || '') + ')');
       await hover(B.cdp, 200, 200); await sleep(200);
     }
     ck(r.nT && (r.nW !== false), 'every passport of T counts over |T|, of the window over |T_W|');
-    ck(/Время отката · true-сессии/.test(r.panel) && /Места отката/.test(r.panel), 'the panel shows the clock of T and the places of the window');
+    // TP-2.0 (contract/registry/35-tp-2.yaml EST:TP-MASS-R head): the clock speaks in shares of the whole family
+    ck(/Время отката · доля семьи/.test(r.panel) && /Места отката/.test(r.panel), 'the panel shows the clock of T and the places of the window');
     ck(r.t.lines.includes('R:median'), 'the median line of T is drawn');
     // a window under the mouse switches the view; a click fixes it
     const other = r.caps.find(q => q.id !== r.t.w && q.id !== 'BEFORE');
@@ -121,6 +126,16 @@ try {
       ck(t2.tp.w === gb.w && t2.tp.pin === gb.w && t2.pin && t2.pin.k === 'zone' && t2.pin.i === gb.i && !t2.tp.ghosts.some(q => q.w === gb.w), 'a click puts ' + gb.w + ' on screen with that place pinned');
       ck(!t2.c.all.length && !t2.c.unchecked, 'and it is verified (' + (t2.c.all[0] || t2.c.unchecked || '') + ')');
     }
+  }
+  // after a break of DR the screen shows the break family: no pullback window, every number checked
+  {
+    console.log('ES RDR 2025-12-18 12:30 (DR broken at 12:25)');
+    await B.cdp.send('Page.navigate', { url: `${base}/23-5/#date=2025-12-18&inst=ES&session=RDR&at=12:30` });
+    await sleep(800);
+    const sb = await settle(B.cdp, 'broken');
+    const b = await evaluate(B.cdp, function () { const d = window.__d24, c = d.contract(); return { brk: !!(d.V.ctx.F && d.V.ctx.F.brk), w: d.tp().w, all: c.all, un: c.unchecked, panel: document.getElementById('panel').innerText }; });
+    ck(sb === 'broken' && b.brk && !b.w, 'after the break the screen family is the break family, no pullback window (' + sb + ')');
+    ck(/Семья слома/.test(b.panel) && !b.all.length && !b.un, 'the panel names it «Семья слома», verified (' + (b.all[0] || b.un || '') + ')');
   }
   // the previous meaning stays reachable
   await B.cdp.send('Page.navigate', { url: `${base}/23-5/#date=2025-12-17&inst=NQ&session=RDR&at=11:40&tp=0` });

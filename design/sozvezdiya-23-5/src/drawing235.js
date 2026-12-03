@@ -108,6 +108,39 @@
       annotationSingle235.includes(q.type) ? ['a'] : ['a','b'];
     return keys.map(key => [key,q[key]]);
   }
+  // operator 03.12: «полностью как в TradingView». The handles a drawing offers, in screen pixels, with the cursor each
+  // shows: a rectangle has eight (four corners, four middles of the sides — a middle moves one side only); a circle has its
+  // centre (drags the whole circle) and the point on its edge (drags the radius, the centre stays); a line its two ends;
+  // a ray its point. k = what the handle moves: an anchor name, a path index, or {x, y} = which point's time / price.
+  function annotationHandles235(q) {
+    if (q.type === 'box' || q.type === 'oval') {
+      const [xa,ya] = annotationPixel235(q.a), [xb,yb] = annotationPixel235(q.b), xm = (xa+xb)/2, ym = (ya+yb)/2;
+      const diag = (x,y) => (x-xm)*(y-ym) > 0 ? 'nwse-resize' : 'nesw-resize';
+      return [
+        {k:{x:'a',y:'a'},x:xa,y:ya,cur:diag(xa,ya)}, {k:{x:'b',y:'b'},x:xb,y:yb,cur:diag(xb,yb)},
+        {k:{x:'a',y:'b'},x:xa,y:yb,cur:diag(xa,yb)}, {k:{x:'b',y:'a'},x:xb,y:ya,cur:diag(xb,ya)},
+        {k:{x:null,y:'a'},x:xm,y:ya,cur:'ns-resize'}, {k:{x:null,y:'b'},x:xm,y:yb,cur:'ns-resize'},
+        {k:{x:'a',y:null},x:xa,y:ym,cur:'ew-resize'}, {k:{x:'b',y:null},x:xb,y:ym,cur:'ew-resize'}];
+    }
+    return annotationAnchors235(q).map(([k,point]) => {
+      const [x,y] = annotationPixel235(point);
+      return {k,x,y,cur: q.type === 'circle' && k === 'a' ? 'move' : 'pointer'};
+    });
+  }
+  const annotationHandleAt235 = (q,x,y) => q ? annotationHandles235(q).find(h => Math.hypot(h.x-x,h.y-y) <= 8) : null;
+  // what the mouse is over (TradingView: the handles show on hover, the cursor tells what a press will do)
+  function annotationHover235(x,y) {
+    const a = annotation235;
+    if (a.drag) return null;
+    if (!a.scope || !annotationInside235(x,y)) { if (a.hover) { a.hover = null; redraw(); } return null; }
+    if (a.tool !== 'select') return 'crosshair';
+    const sel = annotationList235().find(d => d.id === a.selected);
+    let h = annotationHandleAt235(sel,x,y), q = h ? sel : null;
+    if (!q) { q = annotationAt235(x,y) || null; h = annotationHandleAt235(q,x,y); }
+    const id = q ? q.id : null;
+    if (id !== a.hover) { a.hover = id; redraw(); }
+    return h ? h.cur : q ? 'pointer' : null;
+  }
   function drawAnnotations235(c, ctx) {
     const a = annotation235, scope = annotationDay235(ctx);
     if (a.scope !== scope) {
@@ -119,7 +152,8 @@
     for (const q of [...annotationList235(), ...(a.drag?.draft ? [a.drag.draft] : [])]) {
       const active = a.selected === q.id, p = annotationPixel235(q.a), b = annotationPixel235(q.b);
       const [x,y] = p, [u,v] = b;
-      c.strokeStyle = c.fillStyle = q.color; c.lineWidth = active ? 2 : 1.35;
+      // as in TradingView the selected drawing keeps its width; it shows its handles instead
+      c.strokeStyle = c.fillStyle = q.color; c.lineWidth = 1.5;
       c.setLineDash([]); c.textAlign = 'left'; c.textBaseline = 'bottom'; c.font = '600 12px ' + FONT;
       if (q.id === a.edit?.q.id) continue;
       if (q.type === 'text') {
@@ -150,9 +184,10 @@
           }
         }
       }
-      if (active) for (const [,point] of annotationAnchors235(q)) {
-        const [cx,cy] = annotationPixel235(point);
-        c.fillStyle = C.bg; c.fillRect(cx-3,cy-3,6,6); c.strokeStyle = q.color; c.lineWidth = 1; c.strokeRect(cx-3,cy-3,6,6);
+      // round handles, as TradingView's: full on the selected drawing, fainter on the one under the mouse
+      if ((active || a.hover === q.id) && q.id !== a.drag?.draft?.id) for (const h of annotationHandles235(q)) {
+        c.beginPath(); c.arc(h.x,h.y,4.5,0,2*Math.PI); c.fillStyle = C.bg; c.fill();
+        c.lineWidth = 1.5; c.strokeStyle = rgba(q.color, active ? 1 : 0.6); c.stroke();
       }
     }
     c.restore();
@@ -199,11 +234,12 @@
     annotationFinishText235(true);
     const p = annotationPoint235(x,y);
     if (a.tool === 'select') {
+      // a handle of the selected drawing first, then a handle or the body of the drawing under the mouse (TradingView:
+      // a handle shown on hover can be dragged at once, without selecting first)
       const prior = annotationList235().find(d => d.id === a.selected);
-      const anchor = prior && annotationAnchors235(prior).find(([,point]) => {
-        const [px,py] = annotationPixel235(point); return Math.hypot(px-x,py-y) <= 8;
-      })?.[0];
-      const q = anchor != null ? prior : annotationAt235(x,y);
+      let hnd = annotationHandleAt235(prior,x,y), q = hnd ? prior : null;
+      if (!q) { const under = annotationAt235(x,y) || annotationList235().find(d => d.id === a.hover && annotationHandleAt235(d,x,y)); hnd = annotationHandleAt235(under,x,y); q = under || null; }
+      const anchor = hnd ? hnd.k : undefined;
       if (!q && !a.selected) return false;
       a.selected = q?.id || null;
       if (q) a.drag = { q, x, y, start:p, anchor, original:structuredClone(q) };
@@ -231,7 +267,15 @@
       if (!d.moved && Math.hypot(x-d.x,y-d.y)<2) return true;
       d.moved = true;
       const shift = a => ({t:a.t+p.t-d.start.t,p:a.p+p.p-d.start.p});
+      cv.style.cursor = d.anchor == null ? 'move' : (annotationHandles235(d.q).find(h => JSON.stringify(h.k) === JSON.stringify(d.anchor))?.cur || 'move');
       if (typeof d.anchor === 'number') d.q.points[d.anchor] = p;
+      // a side or corner of a rectangle: only the time and / or price that handle owns
+      else if (d.anchor && typeof d.anchor === 'object') {
+        if (d.anchor.x) d.q[d.anchor.x] = { ...d.q[d.anchor.x], t: p.t };
+        if (d.anchor.y) d.q[d.anchor.y] = { ...d.q[d.anchor.y], p: p.p };
+      }
+      // the centre of a circle carries the whole circle (TradingView), its edge point the radius
+      else if (d.anchor === 'a' && d.q.type === 'circle') { d.q.a = shift(d.original.a); d.q.b = shift(d.original.b); }
       else if (d.anchor && annotationPosition235(d.q)) {
         const q = d.q;
         if (d.anchor === 'b') {
@@ -281,7 +325,7 @@
       if (d?.q) Object.assign(d.q,d.original);
       annotationTool235('select'); e.preventDefault(); return true;
     }
-    if (e.key === 'Delete' && annotation235.selected) {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && annotation235.selected && !annotation235.edit) {
       annotationDelete235(annotation235.selected); e.preventDefault(); return true;
     }
     return false;
@@ -318,8 +362,10 @@
     const q = annotationList235().find(d => d.id === annotation235.selected);
     if (q?.type === 'text') annotationEditText235(q);
   };
-  function annotationDouble235(x,y) {
+  // a double click: a text is edited in place; any other drawing opens its menu (TradingView opens its settings there)
+  function annotationDouble235(x,y,e) {
     const q = annotationAt235(x,y);
-    if (q?.type !== 'text') return false;
-    annotationEditText235(q); return true;
+    if (!q) return false;
+    if (q.type === 'text') { annotationEditText235(q); return true; }
+    return e ? annotationContext235(e,x,y) : false;
   }

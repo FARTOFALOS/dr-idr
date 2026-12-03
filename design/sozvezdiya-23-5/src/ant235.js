@@ -112,7 +112,7 @@
       c.fillText(b, A_.x + A_.w - c.measureText(b).width - 6, y + 1);
     };
     for (const L of tpLevels(F)) {
-      const y = Math.round(V.Y(F.u2p(L.k / 10))) + 0.5;
+      const y = pxY(V.Y(F.u2p(L.k / 10)));
       if (y < top0 || y > bot0) continue;
       const passed = s.xt != null && 10 * s.xt >= L.k * s.wt;
       c.save(); c.strokeStyle = rgba(ANT_Y, passed ? 0.35 : 0.65); c.lineWidth = 1; c.setLineDash(L.q === 70 ? [] : [3, 3]);   // yellow under the layer (operator 24.11)
@@ -122,7 +122,7 @@
     }
     for (const L of s.lines || []) {
       if (L.p.pct == null) continue;                                     // a withheld number draws no line
-      const y = Math.round(V.Y(F.u2p(L.k / 10))) + 0.5;
+      const y = pxY(V.Y(F.u2p(L.k / 10)));
       if (y < top0 || y > bot0) continue;
       c.save(); c.strokeStyle = rgba(ANT_C, 0.9); c.lineWidth = 1.3; c.setLineDash(L.q === 70 ? [] : [4, 3]);
       c.beginPath(); c.moveTo(A_.x + 2, y); c.lineTo(A_.x + A_.w - 2, y); c.stroke(); c.restore();
@@ -137,7 +137,7 @@
     if (x1 <= x0) return;
     for (const L of s.lines) {
       if (L.p.pct == null) continue;
-      const y = Math.round(V.Y(F.u2p(L.k / 10))) + 0.5;
+      const y = pxY(V.Y(F.u2p(L.k / 10)));
       if (y < 0 || y > V.plot.h) continue;
       c.save(); c.strokeStyle = rgba(ANT_C, 0.55); c.lineWidth = 1; c.setLineDash(L.q === 70 ? [6, 4] : [2, 4]);
       c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke(); c.restore();
@@ -147,7 +147,9 @@
   }
   // the panel: first under the DR outcome while the layer is on (panel.js)
   function antPanel(F, ctx) {
-    const s = antNow(F), out = [], E = 'EST:ANT-REACH-AHEAD', CW = 'EST:ANT-COND-WINDOW', cut = s.cut != null ? clk(s.cut) : clk(sliceOf(ctx));
+    // the screen family after a break of DR has no windows: the layer says so in its registered words instead of
+    // vanishing from the panel (EST:ANT-REACH-AHEAD «broken»)
+    const s = F._tp ? antNow(F) : { why: 'broken' }, out = [], E = 'EST:ANT-REACH-AHEAD', CW = 'EST:ANT-COND-WINDOW', cut = s.cut != null ? clk(s.cut) : clk(sliceOf(ctx));
     out.push('<div class="p21-h second"><span title="' + esc(lbl(E, 'head_title', { cut })) + '" style="color:' + ANT_C + '">' + lbl(E, 'head', { cut }) + '</span><span>' + lbl(E, 'head_r') + '</span></div>');
     if (s.why) return out.join('') + '<div class="p21-note">' + lbl(E, s.why === 'none' ? 'wait' : s.why) + '</div>';
     if (!s.n) return out.join('') + '<div class="p21-note">' + lbl(E, 'none', { cut }) + '</div>';
@@ -175,7 +177,7 @@
   // tests/ant235_page.mjs
   function antState(F) {
     const s = F && F._tp && antOn() ? antNow(F) : null;          // nothing is counted while the layer is off
-    return { avail: antAvail(), on: antOn(), why: s ? s.why : antOn() ? 'no-tp' : 'off', cut: s && s.cut, n: s && s.n, need: s && s.need, w: s && s.w, kt: s && s.kt,
+    return { avail: antAvail(), on: antOn(), why: s ? s.why : antOn() ? (F && F.brk ? 'broken' : 'no-tp') : 'off', cut: s && s.cut, n: s && s.n, need: s && s.need, w: s && s.w, kt: s && s.kt,
       L70: s && s.L70, L50: s && s.L50, lines: s && s.lines ? s.lines.map(L => ({ q: L.q, k: L.k, yes: L.p.yes_count, unknown: L.p.unknown_count, no: L.p.no_event_count, held: L.p.pct == null })) : [],
       ladder: s && s.ladder ? s.ladder.map(r => ({ k: r.k, yes: r.p.yes_count, unknown: r.p.unknown_count, no: r.p.no_event_count })) : [],
       cond: s && s.cond ? { yes: s.cond.yes_count, unknown: s.cond.unknown_count, no: s.cond.no_event_count } : null };

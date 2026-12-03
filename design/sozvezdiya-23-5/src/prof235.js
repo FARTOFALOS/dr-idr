@@ -173,7 +173,7 @@
     // the lines: across the chart from their own box, each named in words at the left of the screen
     const tags = [];
     for (const l of L) {
-      const y = Math.round(V.Y(l.p)) + 0.5;
+      const y = pxY(V.Y(l.p));
       if (y < 4 || y > V.plot.h - 4) continue;
       const col = colOf(l.state), x0 = Math.max(0, l.from != null ? V.X(l.from) : 0);
       c.strokeStyle = rgba(col, 0.75); c.lineWidth = 1.2; c.setLineDash(l.state === 'wait' ? [6, 4] : []); c.beginPath(); c.moveTo(x0, y); c.lineTo(V.plot.w, y); c.stroke(); c.setLineDash([]);
@@ -196,7 +196,7 @@
     // the clock the profile formed: a quiet vertical line with its name at the top
     const m = p ? profMin(p.at) : null;
     if (m != null) {
-      const x = Math.round(V.X(m)) + 0.5;
+      const x = pxX(V.X(m));
       if (x > 0 && x < V.plot.w) {
         c.strokeStyle = rgba(base, 0.45); c.lineWidth = 1; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(x, 18); c.lineTo(x, V.plot.h); c.stroke(); c.setLineDash([]);
         const t = (p.name.split(' · ')[0]) + (p.status === 'broken' ? ' · сломан ' : p.status === 'forming' ? ' · ожидается, ' : ' · сформировался ') + p.at;
