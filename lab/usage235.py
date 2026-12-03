@@ -362,7 +362,18 @@ def export(t0=None, t1=None, path=None, instrument=None, session=None):
         summary=dict(live=summary([e for e in ev if _mode(e) == 'live']),
                      review=summary([e for e in ev if _mode(e) in ('history', 'replay')]),
                      all=summary(ev)),
-        regions=REGIONS, builds=_builds(ev), server_gaps=server_gaps, events=ev)
+        regions=REGIONS, builds=_builds(ev), server_gaps=server_gaps, events=ev,
+        # operator 03.12: the profile «Отработка уровней» (lab/knots235.py) — the market's side, kept in its own file
+        # (this journal stays free of prices); the same days as the range asked
+        levels=_levels(t0, t1))
+
+
+def _levels(t0, t1):
+    try:
+        import knots235
+        return knots235.export(days=max(1, (t1 - t0).days + 1))
+    except Exception as exc:
+        return dict(error=str(exc))
 
 
 def _mode(e):

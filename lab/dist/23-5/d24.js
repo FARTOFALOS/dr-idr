@@ -4656,8 +4656,9 @@
         if (K) {                       // operator 03.12: each member of a knot circled in green, so the match is found at once
           const rh = fs + 6, rw = Math.max(rh, tw + 10), rx = x0 - 4 - tw / 2 - rw / 2;
           c.fillStyle = C.bg; roundRect(c, rx, y - rh / 2, rw, rh, rh / 2); c.fill();
-          c.strokeStyle = rgba(knotCol(K), 1); c.lineWidth = 1.5; c.stroke();
-          c.fillStyle = rgba(knotCol(K), 1); c.fillText(t, x0 - 4, y + 0.5);
+          const ka = K.hit != null ? 0.6 : 1;
+          c.strokeStyle = rgba(knotCol(K), ka); c.lineWidth = K.hit != null ? 1.1 : 1.5; c.stroke();
+          c.fillStyle = rgba(knotCol(K), ka); c.fillText(t, x0 - 4, y + 0.5);
           continue;
         }
         c.fillStyle = rgba(C.bg, 0.85); c.fillRect(x0 - 4 - tw - 2, y - fs / 2 - 1.5, tw + 4, fs + 3);
@@ -4718,7 +4719,10 @@
   // seventh round (operator 02.12: «если есть совпадение … рисуй зелёным; ещё больше — те, которые 3 раза»): two
   // sessions — green; three or more — a brighter green, thicker; a mint green apart from the candles' teal
   const KNOT_G2 = '#4CBF86', KNOT_G3 = '#7DF0AE';
-  const knotCol = K => K.n >= 3 ? KNOT_G3 : KNOT_G2;
+  // operator 03.12: a knot the price has reached is spent — grey and quieter, line, rings and tag alike («не зелёные, а
+  // перекрашиваются в серый … и не такой яркий»)
+  const KNOT_DONE = '#737A86';
+  const knotCol = K => K.hit != null ? KNOT_DONE : K.n >= 3 ? KNOT_G3 : KNOT_G2;
   const KNOT_NAME_C = { RDR: '#FFFFFF', ODR: '#F2D24B', ADR: '#B8F07A' };
   function knotMap(ctx) {
     const m = new Map();
@@ -4733,7 +4737,7 @@
     // («дотягивай ту линию, которая с 3,5 RDR прошлой сессии … по экрану»), quieter until the knot formed (the later
     // box's end), so the picture does not say the knot was there before
     for (const K of stdKnots(ctx)) {
-      const col = knotCol(K), w = K.n >= 3 ? 2.2 : 1.5, a = K.n >= 3 ? 1 : 0.9;
+      const col = knotCol(K), w = K.hit != null ? 1.1 : K.n >= 3 ? 2.2 : 1.5, a = K.hit != null ? 0.55 : K.n >= 3 ? 1 : 0.9;
       const xs = Math.max(0, V.X(K.t0)), xf = Math.min(V.plot.w, V.X(K.from)), y = pxY(V.Y(K.p));
       if (xf > xs && y >= 0 && y <= V.plot.h) {
         c.strokeStyle = rgba(col, LA(a * 0.4)); c.lineWidth = LW(1); c.setLineDash([]);
@@ -10381,7 +10385,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = 'd7b25d65ec57';
+  const BUILD235 = '8009c160e50c';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -11248,7 +11252,7 @@
       const noFam = !F && ['before', 'forming', 'waiting', 'noconf'].includes(s.status) && A.day && A.day.status === 'ok';
       panel.innerHTML = scNotice(ctx) + '<div class="p21-empty">' + esc(F && !F.N ? 'В семье нет сессий: процентов нет' : statusMsg(ctx)) + '</div>' +
         (F && !F.N ? '<div class="p21-note">' + esc(F.cond) + '</div>' : '') + (s.failed && s.conf ? viewSwitch(s) : '') +
-        (noFam ? '<button class="p24-btn" data-hist="1">' + (A.src === 'live' ? 'Открыть ' + st.session + ' на истории' : 'Ближайший день с подтверждением ' + st.session) + '</button>' : '') + candidatePanel(ctx);
+        (noFam ? '<button class="p24-btn" data-hist="1">' + (A.src === 'live' ? 'Открыть ' + st.session + ' на истории' : 'Ближайший день с подтверждением ' + st.session) + '</button>' : '') + ntPanel();   // operator 03.12: the notifications also while a box forms
       return;
     }
     const out = [], sl = sliceOf(ctx), F0 = F._tp ? F._tp.A : F, step = 100 / F0.N, src = F0.r.source || {};   // TP-1.1: the head and the DR outcome of the whole family

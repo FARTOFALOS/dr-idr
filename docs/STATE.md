@@ -70,3 +70,6 @@ result back as a commit on `main`.
    `FARTOFALOS/TRADING` (`90.pine` = v120, all 120 TradingView versions in `history/tradingview/`, CHANGELOG v82–v120).
    Work files of the Nov–Dec changes: local `C:\Users\Admin\Claude\tv-sd10` (README). The local folders
    `C:\Users\Admin\Claude\TRADING` and `C:\Users\Admin\Claude\Projects\90` are old copies (June) — clone afresh.
+10. Level tracker (03.12): `lab/knots235.py` records the STD knots of 23.5 and their touches each minute into the
+    private `lab/.runtime/levels-23-5.sqlite3`; the usage export carries it under `levels`. Backtest of the knots:
+    `lab/knots_backtest.py`, results `studies/uzly_std_2026_12_03/`.

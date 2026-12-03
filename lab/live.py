@@ -51,6 +51,11 @@ def start_minute_refresh():
                 dr_voice.observe(inst, data)
             except Exception as exc:
                 status['voice_error'] = str(exc)
+            try:   # operator 03.12: the profile «Отработка уровней» of the tracker — the STD knots and their touches
+                import knots235, scene21
+                knots235.observe(inst, scene21.day_view(inst))
+            except Exception as exc:
+                status['levels_error'] = str(exc)
             return status
         except Exception as exc:
             return dict(ok=False, error=str(exc), checked_at=pd.Timestamp.now(tz='UTC').isoformat())

@@ -1613,8 +1613,9 @@
         if (K) {                       // operator 03.12: each member of a knot circled in green, so the match is found at once
           const rh = fs + 6, rw = Math.max(rh, tw + 10), rx = x0 - 4 - tw / 2 - rw / 2;
           c.fillStyle = C.bg; roundRect(c, rx, y - rh / 2, rw, rh, rh / 2); c.fill();
-          c.strokeStyle = rgba(knotCol(K), 1); c.lineWidth = 1.5; c.stroke();
-          c.fillStyle = rgba(knotCol(K), 1); c.fillText(t, x0 - 4, y + 0.5);
+          const ka = K.hit != null ? 0.6 : 1;
+          c.strokeStyle = rgba(knotCol(K), ka); c.lineWidth = K.hit != null ? 1.1 : 1.5; c.stroke();
+          c.fillStyle = rgba(knotCol(K), ka); c.fillText(t, x0 - 4, y + 0.5);
           continue;
         }
         c.fillStyle = rgba(C.bg, 0.85); c.fillRect(x0 - 4 - tw - 2, y - fs / 2 - 1.5, tw + 4, fs + 3);
@@ -1675,7 +1676,10 @@
   // seventh round (operator 02.12: «если есть совпадение … рисуй зелёным; ещё больше — те, которые 3 раза»): two
   // sessions — green; three or more — a brighter green, thicker; a mint green apart from the candles' teal
   const KNOT_G2 = '#4CBF86', KNOT_G3 = '#7DF0AE';
-  const knotCol = K => K.n >= 3 ? KNOT_G3 : KNOT_G2;
+  // operator 03.12: a knot the price has reached is spent — grey and quieter, line, rings and tag alike («не зелёные, а
+  // перекрашиваются в серый … и не такой яркий»)
+  const KNOT_DONE = '#737A86';
+  const knotCol = K => K.hit != null ? KNOT_DONE : K.n >= 3 ? KNOT_G3 : KNOT_G2;
   const KNOT_NAME_C = { RDR: '#FFFFFF', ODR: '#F2D24B', ADR: '#B8F07A' };
   function knotMap(ctx) {
     const m = new Map();
@@ -1690,7 +1694,7 @@
     // («дотягивай ту линию, которая с 3,5 RDR прошлой сессии … по экрану»), quieter until the knot formed (the later
     // box's end), so the picture does not say the knot was there before
     for (const K of stdKnots(ctx)) {
-      const col = knotCol(K), w = K.n >= 3 ? 2.2 : 1.5, a = K.n >= 3 ? 1 : 0.9;
+      const col = knotCol(K), w = K.hit != null ? 1.1 : K.n >= 3 ? 2.2 : 1.5, a = K.hit != null ? 0.55 : K.n >= 3 ? 1 : 0.9;
       const xs = Math.max(0, V.X(K.t0)), xf = Math.min(V.plot.w, V.X(K.from)), y = pxY(V.Y(K.p));
       if (xf > xs && y >= 0 && y <= V.plot.h) {
         c.strokeStyle = rgba(col, LA(a * 0.4)); c.lineWidth = LW(1); c.setLineDash([]);
