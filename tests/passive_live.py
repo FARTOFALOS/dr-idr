@@ -13,9 +13,9 @@ import pandas as pd
 m1=[[t,1,2,0,1] for t in range(0,600,60)]
 assert len(live.aggregate_m1(m1,600))==2
 assert [b[0] for b in live.aggregate_m1(m1[1:],600)]==[300]
-assert [b[0] for b in live.aggregate_m1([b for b in m1 if b[0]!=120],600)]==[300]
+assert [b[0] for b in live.aggregate_m1([b for b in m1 if b[0]!=120],600)]==[0,300]  # a minute without trades (YM at night) keeps its M5 (operator 04.12)
 assert len(live.aggregate_m1(m1[:7],370))==2  # forming M5 is kept only from its true start
-print('PASS: M1 fallback never labels partial/gapped groups as completed M5')
+print('PASS: M1 fallback: a group cut by the read window is not published, a minute without trades keeps its M5')
 
 with tempfile.TemporaryDirectory() as folder:
     dest=Path(folder)

@@ -4,9 +4,13 @@
 # this working copy's lab/.runtime) with the candidate trials (--integration). The history files are copied once from
 # the main working copy's lab/.runtime (git-ignored, never published). The 23.5 shortcut may restart TradingView
 # Desktop once if the candle channel is missing (operator 2026-11-10). -HistoryOnly never touches it. Idempotent.
-param([switch]$NoBrowser, [switch]$HistoryOnly, [string]$Page = '23-5/', [ValidateRange(1024,65535)][int]$Port = 8735)
+# -Autostart (operator 04.12: «как только я запуском компьютера всегда включался 23.5 автоматически … в фоне»): the logon task
+# «DR Lab 23.5 - autostart» runs this launcher hidden: TradingView with the candle channel, the server with live polling and
+# voice, the daily NinjaTrader archive; no browser window and no prompt. Register it with autostart-dr-lab-23-5.ps1.
+param([switch]$NoBrowser, [switch]$HistoryOnly, [switch]$Autostart, [string]$Page = '23-5/', [ValidateRange(1024,65535)][int]$Port = 8735)
 
 $ErrorActionPreference = 'Stop'
+if ($Autostart) { $NoBrowser = [switch]$true }
 $root = $PSScriptRoot
 $lab = Join-Path $root 'lab'
 $runtime = Join-Path $lab '.runtime'
@@ -177,7 +181,7 @@ if ($health) {
 }
 Write-Host "  [ok] $base/$Page"
 if (-not $NoBrowser) { Start-Process ($base + '/' + $Page) }
-if (-not $NoBrowser -and -not $HistoryOnly -and $Page -match '^23-5/?(?:[?#]|$)') {
+if ((-not $NoBrowser -or $Autostart) -and -not $HistoryOnly -and $Page -match '^23-5/?(?:[?#]|$)') {
     try {
         $archivePython = Join-Path (Split-Path $python) 'pythonw.exe'
         if (-not (Test-Path -LiteralPath $archivePython)) { $archivePython = $python }

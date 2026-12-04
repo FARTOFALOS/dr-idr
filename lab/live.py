@@ -113,16 +113,19 @@ def fetch(inst):
 
 
 def aggregate_m1(bars, now):
-    """Never publish a partial/gapped M1 group as a complete historical M5."""
+    """M1 → clock M5. A minute missing inside the read window is a minute without trades (YM at night has many; operator
+    04.12: «YM вообще не подгружает ADR» — the old rule dropped every such M5 and with it the whole evening box), so the
+    M5 is built from the minutes it has, as TradingView builds it. Only a group the read window starts inside (its first
+    minutes before the first bar read) is not published, since those minutes are unknown, not empty."""
+    if not bars: return []
+    first = min(b[0] for b in bars)
     groups = {}
     for bar in bars:
         groups.setdefault(bar[0] - bar[0] % 300, {})[bar[0]] = bar
     out = []
     for start, members in sorted(groups.items()):
-        last = start + 240 if start + 300 <= now else max(members)
-        expected = list(range(start, last + 1, 60))
-        if not all(t in members for t in expected): continue
-        rows = [members[t] for t in expected]
+        if start < first: continue
+        rows = [members[t] for t in sorted(members)]
         out.append([start, rows[0][1], max(b[2] for b in rows), min(b[3] for b in rows), rows[-1][4]])
     return out
 
