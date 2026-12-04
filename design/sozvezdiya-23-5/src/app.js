@@ -1233,7 +1233,9 @@
   // the price range: the day's candles in view and the box; with a family also the middle 90 % of R and of X (both, so the
   // switch R / X does not jump); everything outside stays in the distribution and is named at the column's edge
   // a view farther than the session's ↺ view (its left edge before the box start − 25 min), anchored at the right
-  function farView() { return !st.free && st.v0 < SESS[st.session].start - 30; }
+  // operator 04.12 (later): only in two or three windows side by side — the single window is where the details are read,
+  // its band stays whole however far it is zoomed out
+  function farView() { return CMP() && !st.free && st.v0 < SESS[st.session].start - 30; }
   function autoRange(ctx) {
     let lo = Infinity, hi = -Infinity;
     const inV = t => t + 5 >= st.v0 && t <= st.v1;
@@ -4223,11 +4225,18 @@
   }
   function placeNav() {
     if (!V) return;
-    // operator 04.12: − + ↺ stood in the middle of the chart's bottom, over the band's columns, and showed only with the
-    // mouse in the lower half. Now they stay in the top-left corner under the chart's name, always there, faint
-    // until the mouse is on them
-    nav.style.left = '6px';
-    nav.style.top = '24px';
+    // operator 04.12: − + ↺ stood in the middle of the chart's bottom over the band's columns and showed only with the
+    // mouse in the lower half; then the top-left corner — too far: «курсором не вожу в левом верхнем углу … трачу
+    // эти секунды». His pointer (usage journal 23.11–04.12) lives right of the middle, in the lower half, by the live
+    // candle. So the plate stands just right of the live candle (history: of the last one), right above the band, always
+    // there, faint until the mouse is on it; it does not move while the mouse is on it
+    if (st.navHover) return;
+    const nw = nav.offsetWidth || 80, nh = nav.offsetHeight || 26, ctx = V.ctx;
+    const right = (V.projW ? V.proj.x : V.plot.w) - nw - 64;                  // the level names at the right edge stay free
+    const t = ctx && ctx.D && ctx.D.bars && ctx.D.bars.length ? Math.min(ctx.live ? NOW : ctx.obs, ctx.D.bars[ctx.D.bars.length - 1].t + 5) : null;
+    const x = t != null && isFinite(V.X(t)) ? V.X(t) + 14 : V.plot.w * 0.7;
+    nav.style.left = Math.round(clamp(x, 8, Math.max(8, right))) + 'px';
+    nav.style.top = Math.round(clamp(V.plot.h - (V.bandOv || 0) - nh - 8, 24, V.plot.h - nh - 4)) + 'px';
     nav.classList.add('show');
   }
   // the inspector (operator 2026-10-01): what is under the cursor is read in one fixed place at the bottom right, never
