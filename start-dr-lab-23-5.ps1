@@ -179,6 +179,12 @@ if ($health) {
     if (-not $health -or -not $health.integration) { Fail "Сервер 23.5 не запустился; журнал $runtime\server$port.err.log" }
     Write-Host '  [ok] Сервер 23.5 запущен'
 }
+# «Кластеры DR» solo (operator 04.12): a background watcher of TradingView's port 9222 — the eye of «Кластеры DR» on hides the
+# other indicators of its pane, off brings them back (lab/tv_solo.mjs; one instance, it holds 127.0.0.1:8749)
+if (-not $HistoryOnly) {
+    try { Start-Process -FilePath 'node' -ArgumentList @('tv_solo.mjs') -WorkingDirectory $lab -WindowStyle Hidden }
+    catch { Write-Host "  [!] Наблюдатель кластеров не запущен: $($_.Exception.Message)" -ForegroundColor Yellow }
+}
 Write-Host "  [ok] $base/$Page"
 if (-not $NoBrowser) { Start-Process ($base + '/' + $Page) }
 if ((-not $NoBrowser -or $Autostart) -and -not $HistoryOnly -and $Page -match '^23-5/?(?:[?#]|$)') {
