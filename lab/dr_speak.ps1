@@ -3,6 +3,7 @@
     [ValidateSet('0.5','0.7','1')][string]$StandardDeviation,
     [ValidateSet('70','50')][string]$Percent,
     [ValidateSet('activation','pre','prebreak','broken')][string]$Kind = 'activation',
+    [string]$Say,
     [ValidateSet('contraction','upside','upside_strong','upside_exp','downside','downside_strong','downside_exp','rexp','trumpet','upside_broken','downside_broken')][string]$Profile,
     [switch]$TestAudio
 )
@@ -33,7 +34,10 @@ try {
         'upside_broken'   = 'upside model broken.'
         'downside_broken' = 'downside model broken.'
     }
-    $phrase = if ($Profile) {
+    # the voice additions of 04.12 (lab/dr_voice.py::more_events) bring their own words after the instrument
+    $phrase = if ($Say) {
+        "$drLetters, $Say"
+    } elseif ($Profile) {
         "$drLetters, " + $profilePhrase[$Profile]
     } elseif ($StandardDeviation) {
         $level = switch ($StandardDeviation) { '0.5' { 'zero point five' } '0.7' { 'zero point seven' } default { 'one' } }

@@ -37,7 +37,7 @@
       case 'tp': return 'уровень ' + q.q + ' %';
       case 'profile': return 'профиль дня · ' + String(q.name || q.profile || '').split(' · ')[0];
     }
-    return String(q.kind || '');
+    return String(q.text || q.kind || '');                         // the voice additions of 04.12 carry their line
   }
   function ntPanel() {
     const L = NT.list.slice().reverse(), unseen = L.filter(q => !NT_SEEN[q.id]).length;

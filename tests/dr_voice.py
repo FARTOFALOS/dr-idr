@@ -76,4 +76,32 @@ with tempfile.TemporaryDirectory() as folder:
          patch.object(voice.time,'time',return_value=reaches[-1]['closed_at']+181):
         voice.observe('YM',sample)
         assert level_queue.empty()  # old observations cannot turn into fresh announcements
+# The voice additions of 04.12 (dr_voice.more_events). Box 09:30-10:30: open 92, close 108 (green), IDR 92-108, DR 90-110.
+def more(sample, levels=None):
+    return {e['id'].split(':', 2)[2]: e for e in voice.more_events('NQ', sample, levels)}
+soon = more(raw(626))
+assert list(soon) == ['RDR:boxsoon'] and soon['RDR:boxsoon']['closed_at'] == ts(625)
+box = more(raw(631))
+assert box['RDR:box']['box'] == 'green' and box['RDR:box']['closed_at'] == ts(630) and 'RDR:boxsoon' not in box
+# 10:30 M5 closes 110: beyond the IDR high, inside the DR -> early indication long at 10:35, said once
+early = more(raw(660))
+assert early['RDR:early']['side'] == 1 and early['RDR:early']['closed_at'] == ts(635)
+# after the confirmation (10:45): DR edge 110, IDR edge 108, -0.7 = 108 - 0.7*16 = 96.8
+back = more(raw(665, extra=[[645,111,112,109,110],[650,110,111,107,109],[655,109,110,96,100],[660,100,101,99,100]]))
+assert [(k, back[k]['closed_at']) for k in ('RDR:back:dr', 'RDR:back:idr', 'RDR:retire')] == [
+    ('RDR:back:dr', ts(650)), ('RDR:back:idr', ts(655)), ('RDR:retire', ts(660))]
+assert 'RDR:back:dr' not in more(raw(650))          # the confirming M5's own low is not a pullback
+# a break first: nothing after it
+broke = more(raw(660, extra=[[645,111,112,85,86],[650,86,111,85,100]]))
+assert not any(k.startswith('RDR:back') or k == 'RDR:retire' for k in broke)
+# W1 of the page's clock: begins 10:45, ends 11:30
+reg = {('NQ', 'RDR'): dict(side=1, edge=108, width=16, levels=[], w1=(645.0, 690.0))}
+w = more(raw(660, extra=[[645,111,115,111,114],[650,114,116,113,115],[655,115,116,113,115]]), reg)
+assert [k for k in w if k.startswith('RDR:w1')] == ['RDR:w1:start:645'] and w['RDR:w1:start:645']['closed_at'] == ts(645)
+# yesterday's RDR (DR 113-125, IDR 115-118): price comes to it from below on today's 10:30 M5 (high 120), to 125 at 10:35
+yday = [[m - 1440, 115, 125, 113, 118] for m in range(570, 630, 5)]
+lv = {k.split(':')[1]: e for k, e in more(raw(650, extra=yday)).items() if k.startswith('lvl')}
+assert {k: e['closed_at'] for k, e in lv.items()} == {'rdr_dl': ts(635), 'rdr_il': ts(635), 'rdr_ih': ts(635), 'rdr_dh': ts(640)}
+assert all(e['side'] == 1 for e in lv.values())
+print('PASS: voice additions 04.12: box soon / colour, early indication, pullback DR / IDR, retirement -0.7, W1, levels')
 print('PASS: closed-M5 activation and SD reaches, long/short, all instruments, gaps, break, startup, dedup')

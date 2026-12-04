@@ -9078,7 +9078,9 @@
     // lab/voice_page.mjs) hands over the same levels
     if (F._tp.hover || F._tp.why === 'pin') return;
     const levels = tpLevels(F).filter(L => L.p.pct != null).map(L => ({ q: L.q, price: F.u2p(L.k / 10) }));
-    const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels }), t = Date.now();
+    // operator 04.12: the voice also says when the family's pullback window W1 begins and ends (day minutes, as the server's)
+    const W1 = F._tp.clock && F._tp.clock.windows.W1, w1 = W1 ? [F.f + 15 * W1[0], F.f + 15 * W1[1]] : null;
+    const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels, w1 }), t = Date.now();
     if (body === TP_VOICE.sig && t - TP_VOICE.t < 60000) return;
     TP_VOICE = { sig: body, t };
     fetch('/api/voice/levels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch(() => { /* no voice, the chart stays */ });
@@ -9316,6 +9318,9 @@
         // a withheld share (its passport «—», SWPC-1.1 M14) draws no column; its place stays empty
         if (ppHeld(G, 'EST:B-RX-WINDOW-' + ev, { b0: b, b1: b + 1 })) { if (lit) labels.push({ x: (x0 + x1) / 2, y: cy + dir[ev] * 9, t: '—', col: cfg[ev] }); continue; }
         const inW = ev === 'R' ? !!(Wsel && b >= Wsel[0] && b < Wsel[1]) : true, bu = ev === 'R' ? bunchOf(b) : xBunchOf(b), closeX = ev === 'X' && xc && b === xc.bHi;
+        // operator 04.12: in the far view (three windows) only the columns of a bunch — the times where the family's
+        // sessions crowd — are drawn; a lone column carries little, it comes back with ↺ or under the mouse
+        if (V.far && !bu && !lit) continue;
         let a = 0.12 + 0.26 * Math.pow(share / mxE[ev], 0.7);
         if (past) a *= 0.5;
         if (!inW) a *= 0.6;                                   // outside the selected window: quieter, never hidden
@@ -9340,7 +9345,7 @@
           c.restore();
         }
         if (closeX && Math.abs(y - cy) > 3) { c.save(); c.strokeStyle = rgba(cfg.X, 0.55); c.lineWidth = 1; c.setLineDash([2, 2]); c.strokeRect(pxX(x0), pxY(Math.min(cy + dir.X, y)), Math.max(1, Math.round(x1 - x0) - 1), Math.max(1, Math.round(Math.abs(y - cy) - 1) - 1)); c.restore(); }
-        if (lit) labels.push({ x: (x0 + x1) / 2, y: dir[ev] < 0 ? y - 7 : y + 8, t: ppTxt(ev === 'R' ? tpShare(F, b, b + 1) : evPass(G, ev, 'time_cell', null, [t0, t0 + 15], n)).replace('%', ''), col: cfg[ev] });
+        if (lit) labels.push({ lit: true, x: (x0 + x1) / 2, y: dir[ev] < 0 ? y - 9 : y + 10, t: ppTxt(ev === 'R' ? tpShare(F, b, b + 1) : evPass(G, ev, 'time_cell', null, [t0, t0 + 15], n)).replace('%', ''), col: cfg[ev] });
       }
     }
     // each bunch's share of T at its apex column, always (core §4.2: every bunch with its share)
@@ -9371,9 +9376,11 @@
       c.beginPath(); c.moveTo(x, y0); c.lineTo(x, y1); c.stroke(); c.restore();
       // a short mark at the outer end, the median one row further out than the 70 % mark, so close lines stay readable
       // operator 24.11: the mark on a dark plate right of its line; the column numbers nearby step aside (below)
-      if (V.far && !on) { V.tpLines.push({ ev: L.ev, id: L.id, x, y0: Math.min(y0, y1), y1: Math.max(y0, y1), ly: (y0 + y1) / 2 }); continue; }   // far view: the line without its word (04.12)
+      // operator 04.12: the word of a line covered the columns — at rest the line alone (solid = half of the sessions,
+      // dashed = 70 %), its word «50%» / «70%» (was «½», read as «1.2») only under the mouse
+      if (!on) { V.tpLines.push({ ev: L.ev, id: L.id, x, y0: Math.min(y0, y1), y1: Math.max(y0, y1), ly: (y0 + y1) / 2 }); continue; }
       c.font = '700 9.5px ' + FONT; c.textBaseline = 'middle';
-      const mt = L.id === 'median' ? '½' : '70%', mw = c.measureText(mt).width, my = cy + dir[L.ev] * (half - (L.id === 'median' ? 4 : 15));
+      const mt = L.id === 'median' ? '50%' : '70%', mw = c.measureText(mt).width, my = cy + dir[L.ev] * (half - (L.id === 'median' ? 4 : 15));
       c.fillStyle = 'rgba(10,11,15,.85)'; c.fillRect(x + 1, my - 6, mw + 4, 12); lineMarks.push([x + 1, my - 6, x + mw + 5, my + 6]);
       c.fillStyle = rgba(cfg[L.ev], held ? 0.4 : 0.95); c.fillText(mt, x + 3, my);
       V.tpLines.push({ ev: L.ev, id: L.id, x, y0: Math.min(y0, y1), y1: Math.max(y0, y1), ly: cy + dir[L.ev] * (half - (L.id === 'median' ? 4 : 15)) });
@@ -9384,6 +9391,9 @@
       const hit = q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1];
       if (!L.big && (lineMarks.some(hit) || placedL.some(hit))) continue;   // operator 24.11: no number over another or over ½ / 70 %
       placedL.push(r);
+      if (L.lit) c.font = '700 11.5px ' + FONT;
+      const pw = c.measureText(L.t).width + 8;
+      c.fillStyle = 'rgba(10,11,15,.86)'; c.fillRect(L.x - pw / 2, ly - 7.5, pw, 15);   // a plate: the number never sits on a column (04.12)
       c.fillStyle = L.col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(L.t, L.x, ly); c.textAlign = 'left';
     }
     // the windows in the place of the zone capsules: the selected one outlined, the others a soft fill; «до окна» and «позже»
@@ -10449,7 +10459,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '0e6c1b9a48be';
+  const BUILD235 = 'da389c0995e0';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -11230,7 +11240,7 @@
       case 'tp': return 'уровень ' + q.q + ' %';
       case 'profile': return 'профиль дня · ' + String(q.name || q.profile || '').split(' · ')[0];
     }
-    return String(q.kind || '');
+    return String(q.text || q.kind || '');                         // the voice additions of 04.12 carry their line
   }
   function ntPanel() {
     const L = NT.list.slice().reverse(), unseen = L.filter(q => !NT_SEEN[q.id]).length;
@@ -11876,9 +11886,12 @@
   }
   function placeNav() {
     if (!V) return;
-    nav.style.left = (V.plot.w / 2 - 50) + 'px';
-    nav.style.top = (V.plot.h - 44) + 'px';
-    nav.classList.toggle('show', st.navHover || (st.mx >= 0 && st.mx < V.plot.w && st.my < V.plot.h && st.my > V.plot.h * 0.5));
+    // operator 04.12: − + ↺ stood in the middle of the chart's bottom, over the band's columns, and showed only with the
+    // mouse in the lower half. Now they stay in the top-left corner under the chart's name, always there, faint
+    // until the mouse is on them
+    nav.style.left = '6px';
+    nav.style.top = '24px';
+    nav.classList.add('show');
   }
   // the inspector (operator 2026-10-01): what is under the cursor is read in one fixed place at the bottom right, never
   // over the candles; with nothing under the cursor it shows the pinned object, else the family's snapshot in one line

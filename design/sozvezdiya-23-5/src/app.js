@@ -4223,9 +4223,12 @@
   }
   function placeNav() {
     if (!V) return;
-    nav.style.left = (V.plot.w / 2 - 50) + 'px';
-    nav.style.top = (V.plot.h - 44) + 'px';
-    nav.classList.toggle('show', st.navHover || (st.mx >= 0 && st.mx < V.plot.w && st.my < V.plot.h && st.my > V.plot.h * 0.5));
+    // operator 04.12: − + ↺ stood in the middle of the chart's bottom, over the band's columns, and showed only with the
+    // mouse in the lower half. Now they stay in the top-left corner under the chart's name, always there, faint
+    // until the mouse is on them
+    nav.style.left = '6px';
+    nav.style.top = '24px';
+    nav.classList.add('show');
   }
   // the inspector (operator 2026-10-01): what is under the cursor is read in one fixed place at the bottom right, never
   // over the candles; with nothing under the cursor it shows the pinned object, else the family's snapshot in one line

@@ -8,6 +8,17 @@ Reaches are by the extreme, not the close: 0.5 and 1 SD from the IDR edge (0.7 S
 blue 70 % line, not a 0.7 SD step),
 and the levels 70 % / 50 % of the window's sessions that the page 23.5 shows (tp235.js::tpLevels, handed over by
 POST /api/voice/levels). Each event is said once (lab/.runtime/live/dr_voice_seen.sqlite3).
+
+Operator 04.12 (voice additions, all agreed but the cluster break: «кластер мы только сегодня сделали, мне нужно его
+опробовать»), docs/STRATEGY.md §1.3-1.6, 1.8 — `more_events`, each said once, in English like the rest:
+  boxsoon   five minutes before the box closes (10:25 / 03:55 / 20:25);
+  box       the box colour on its close: green = close > open, red = below, grey = equal;
+  early     early indication: the first M5 close beyond the IDR inside the DR, before the confirmation;
+  back      after the confirmation, the first touch back of the DR edge, then of the IDR edge (0), before a break;
+  retire    the retirement setup zone: the first touch of −0.7 after the confirmation, before a break;
+  level     price comes to ADR mid (IDR mid of today's ADR) or yesterday's RDR DR / IDR high / low — once per part of
+            the day (to 03:00, 03:00–09:30, from 09:30), and only when it comes to it (the M5 before did not trade there);
+  window    the pullback window W1 of the family begins / ends (the page's clock, handed over with the 70 / 50 levels).
 """
 import json
 import queue
@@ -57,11 +68,14 @@ def set_levels(req):
         keep = {} if old is None or (old['side'], old['edge'], old['width']) != (side, edge, width) else {
             (q, p): t for q, p, t in old['levels']}
         levels = []
+        # the family's pullback window W1 in day minutes [start, end) (operator 04.12: «W1 начинается / закончилось»)
+        w1 = req.get('w1')
+        w1 = (float(w1[0]), float(w1[1])) if isinstance(w1, (list, tuple)) and len(w1) == 2 and float(w1[0]) < float(w1[1]) else None
         for x in (req.get('levels') or [])[:4]:
             q, p = int(x['q']), float(x['price'])
             if q not in (70, 50): raise ValueError('level q')
             levels.append((q, p, keep.get((q, p), now)))
-        _levels[(inst, session)] = dict(side=side, edge=edge, width=width, levels=levels)
+        _levels[(inst, session)] = dict(side=side, edge=edge, width=width, levels=levels, w1=w1)
     try:   # prototype 02.12.2026: the same levels to TradingView «Dark» (lab/tv_bridge.py; off unless configured)
         import tv_bridge
         tv_bridge.on_levels(inst, session, side, edge, width, levels)
@@ -152,6 +166,124 @@ def session_events(inst, raw, levels=None):
     return events
 
 
+SAY_SESSION = {'ADR': 'A D R', 'ODR': 'O D R', 'RDR': 'R D R'}
+LEVEL_NAME = {'adr_mid': ('A D R mid', 'ADR mid'), 'rdr_dh': ('yesterday R D R high', 'вчерашняя RDR · DR high'),
+              'rdr_dl': ('yesterday R D R low', 'вчерашняя RDR · DR low'),
+              'rdr_ih': ('yesterday R D R, I D R high', 'вчерашняя RDR · IDR high'),
+              'rdr_il': ('yesterday R D R, I D R low', 'вчерашняя RDR · IDR low')}
+DAY_PARTS = ((-360, 180), (180, 570), (570, 1020))     # to 03:00, 03:00-09:30, from 09:30 (day minutes)
+
+
+def more_events(inst, raw, levels=None):
+    """The voice additions of 04.12 (see the module text). Every event carries `say` (the spoken words after the
+    instrument) and `text` (its Russian line in the notifications)."""
+    import scene21
+    import day_profile
+    import pandas as pd
+    stamp, day, now, closed_rows, forming = day_profile._frame(raw)
+    seen_at = stamp.timestamp()
+    at = lambda minute: (day + pd.Timedelta(minutes=minute)).timestamp()
+    bars = closed_rows + ([forming] if forming is not None else [])
+    closed = {b[0]: b for b in closed_rows}
+    minutes = {}
+    for row in raw.get('minute_bars') or []:
+        t = int(round((row[0] - day.timestamp())/60))
+        if row[0] <= seen_at: minutes[t] = ([t, *row[1:5]], row[0]+60)
+    events = []
+    dkey = f'{inst}:{day.date()}'
+
+    def first_touch(rows, side, price):
+        """rows: (bar, when, live); side: the direction price moves to reach the level."""
+        for bar, when, live in rows:
+            hit = touch_time(bar, when, live, minutes, side, price, seen_at)
+            if hit is not None: return hit
+        return None
+
+    def rows_from(m0, m1):
+        rows = []
+        for minute in range(int(m0), int(m1), 5):
+            if minute in closed: rows.append((closed[minute], at(minute + 5), False))
+            elif forming is not None and forming[0] == minute: rows.append((forming, seen_at, True)); break
+            else: break
+        return rows
+
+    for session, (start, formed, end) in scene21.SESS.items():
+        if not start - 10 <= now <= end + 3: continue
+        key = f'{dkey}:{session}'
+        S = SAY_SESSION[session]
+        base = dict(instrument=inst, session=session)
+        if formed - 5 <= now < formed:
+            events.append(dict(base, id=f'{key}:boxsoon', kind='boxsoon', closed_at=at(formed - 5), live=False,
+                               say=f'{S}, five minutes to the box close.', text='5 минут до закрытия коробки'))
+        if now < formed: continue
+        state = scene21._state(bars, session, int(now), now, True)
+        if not state.get('complete'): continue
+        color = {'up': 'green', 'down': 'red'}.get(state['box'], 'grey')
+        events.append(dict(base, id=f'{key}:box', kind='box', closed_at=at(formed), live=False, box=color,
+                           say=f'{S} box {color}.', text='коробка ' + {'green': 'зелёная', 'red': 'красная', 'grey': 'серая'}[color]))
+        close = state.get('conf')
+        # early indication: the first M5 close beyond the IDR, still inside the DR, before the confirmation
+        for minute in range(formed, int(close) - 5 if close is not None else end, 5):
+            x = closed.get(minute)
+            if x is None: break
+            if x[4] > state['idrH'] or x[4] < state['idrL']:
+                if state['drL'] <= x[4] <= state['drH']:
+                    side = 1 if x[4] > state['idrH'] else -1
+                    events.append(dict(base, id=f'{key}:early', kind='early', closed_at=at(minute + 5), live=False, side=side,
+                                       price=state['idrH'] if side == 1 else state['idrL'],
+                                       say=f'{S}, early indication {"long" if side == 1 else "short"}.',
+                                       text='раннее указание · ' + ('лонг' if side == 1 else 'шорт')))
+                break
+        if close is not None:
+            side, w, failed = state['side'], state['width'], state['failed']
+            edge = state['idrH'] if side == 1 else state['idrL']
+            dr = state['drH'] if side == 1 else state['drL']
+            # the bars after the confirming M5, up to the break (the confirming M5 itself is not a pullback)
+            rows = [r for r in rows_from(close, end) if failed is None or r[0][0] + 5 < failed]
+            for tag, price, say, text in (('back:dr', dr, 'pullback into D R.', 'откат в DR'),
+                                          ('back:idr', edge, 'pullback into I D R.', 'откат в IDR'),
+                                          ('retire', edge - side * 0.7 * w, 'retirement zone, minus zero point seven.',
+                                           'зона retirement · −0,7')):
+                hit = first_touch(rows, -side, price)
+                if hit is not None:
+                    when, live, period = hit
+                    events.append(dict(base, id=f'{key}:{tag}', kind=tag.split(':')[0], closed_at=when, live=live, period=period,
+                                       side=side, price=price, say=f'{S}, {say}', text=text))
+            reg = (levels or {}).get((inst, session))
+            if failed is None and reg and reg.get('w1') and (reg['side'], reg['edge'], reg['width']) == (side, edge, w):
+                for tag, m, say, text in (('w1:start', reg['w1'][0], 'pullback window W 1 begins.', 'окно отката W1 началось'),
+                                          ('w1:end', reg['w1'][1], 'window W 1 is over.', 'окно W1 закончилось')):
+                    if m <= now:
+                        events.append(dict(base, id=f'{key}:{tag}:{int(m)}', kind='window', closed_at=at(m), live=False,
+                                           say=f'{S}, {say}', text=text))
+    # the cycle's levels: ADR mid, yesterday's RDR
+    lv = {}
+    A = day_profile._box(closed_rows, None, -270)
+    if A and A['complete']: lv['adr_mid'] = (A['mid'], -210)
+    for k in range(1, 5):
+        Pb = day_profile._box(closed_rows, None, 570 - 1440 * k)
+        if Pb and Pb['complete']:
+            lv.update(rdr_dh=(Pb['dh'], -360), rdr_dl=(Pb['dl'], -360), rdr_ih=(Pb['ih'], -360), rdr_il=(Pb['il'], -360))
+            break
+    part = next(((a, b) for a, b in DAY_PARTS if a <= now < b), None)
+    if part:
+        for name, (price, known) in lv.items():
+            m0 = max(part[0], known)
+            prev = next((b for b in reversed(closed_rows) if b[0] < m0), None)
+            inside = lambda b: b[3] <= price <= b[2]
+            for bar, when, live in rows_from(m0, part[1]):
+                # an arrival: this M5 trades at the level, the one before did not (price sitting there is not news)
+                if inside(bar) and (prev is None or not inside(prev)):
+                    side = 1 if prev is None or prev[2] < price else -1
+                    hit = touch_time(bar, when, live, minutes, side, price, seen_at) or (when, live, 300)
+                    say, text = LEVEL_NAME[name]
+                    events.append(dict(instrument=inst, session=None, id=f'{dkey}:lvl:{name}:{part[0]}', kind='level', name=name,
+                                       closed_at=hit[0], live=hit[1], period=hit[2], side=side, price=price, say=say + '.', text=text))
+                    break
+                prev = bar
+    return events
+
+
 def _seen(event_id):
     RUNTIME.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(RUNTIME/'dr_voice_seen.sqlite3', timeout=5)) as db:
@@ -172,7 +304,8 @@ def _was_seen(event_id):
 def _journal(event, raw, said):
     import pandas as pd
     day = (pd.Timestamp(raw['fetched_at']).tz_convert('America/New_York') + pd.Timedelta(hours=6)).normalize()
-    rec = {k: event[k] for k in ('id', 'instrument', 'session', 'kind', 'sd', 'q', 'profile', 'name', 'side', 'price', 'live')
+    rec = {k: event[k] for k in ('id', 'instrument', 'session', 'kind', 'sd', 'q', 'profile', 'name', 'side', 'price', 'live',
+                                  'box', 'text')
            if event.get(k) is not None}
     rec.update(at=event['closed_at'], minute=round((event['closed_at'] - day.timestamp())/60, 2), day=str(day.date()), said=bool(said))
     RUNTIME.mkdir(parents=True, exist_ok=True)
@@ -213,6 +346,11 @@ def observe(inst, raw):
         levels = {k: dict(v, levels=list(v['levels'])) for k, v in _levels.items() if k[0] == inst}
     events = session_events(inst, raw, levels)
     try:
+        events += more_events(inst, raw, levels)
+    except Exception as exc:
+        RUNTIME.mkdir(parents=True, exist_ok=True)
+        (RUNTIME/'dr_voice_more_error.txt').write_text(str(exc), encoding='utf-8')
+    try:
         import day_profile                                   # the author's day profile (operator 25.11)
         events += day_profile.state(inst, raw)[1]
     except Exception as exc:
@@ -245,7 +383,9 @@ def _speak():
         try:
             args = ['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
                     '-File', str(ROOT/'dr_speak.ps1'), '-Instrument', event['instrument']]
-            if event['kind'] == 'sd':
+            if event.get('say'):
+                args.extend(['-Say', event['say']])
+            elif event['kind'] == 'sd':
                 args.extend(['-StandardDeviation', str(event['sd'])])
             elif event['kind'] == 'profile':
                 args.extend(['-Profile', event['profile']])
