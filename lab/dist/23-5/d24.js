@@ -8941,9 +8941,10 @@
     if (!G) return null;
     if (TP.last !== w) { TP.last = w; if (st.pin && ['pt', 'zone', 'mcell'].includes(st.pin.k)) st.pin = null; }
     const why = has(TP.pin) && w === TP.pin ? 'pin' : today && w === today.w ? 'today' : 'none';
-    const key = G.r.snapshot_id + '|' + T.r.snapshot_id + '|' + F0.r.snapshot_id + '|' + why + '|' + (today ? today.T + ':' + today.lo : '');
+    const hover = w !== rest;          // a window under the mouse: shown, never handed to the voice (operator 04.12)
+    const key = G.r.snapshot_id + '|' + T.r.snapshot_id + '|' + F0.r.snapshot_id + '|' + why + '|' + hover + '|' + (today ? today.T + ':' + today.lo : '');
     if (G._tpv && G._tpv._tpKey === key) return G._tpv;
-    return (G._tpv = Object.assign({}, G, { _tp: { T, A: F0, clock: tp, w, x: w ? G.tpx : null, xc: w ? G.tpxc : null, today, why }, _tpKey: key }));
+    return (G._tpv = Object.assign({}, G, { _tp: { T, A: F0, clock: tp, w, x: w ? G.tpx : null, xc: w ? G.tpxc : null, today, why, hover }, _tpKey: key }));
   }
   // today's deepest point against the activation so far, from today's closed M5 after it (TP-2.0 §2.6, point D): its
   // level u, the open of the first M5 that reached it and the window of T's clock it falls in; none while the prefix is
@@ -9072,6 +9073,10 @@
   function tpVoice(ctx) {
     const F = ctx.F;
     if (!F || !F._tp || !F._tp.w || F.brk || A.src !== 'live' || st.rp != null || !ctx.s) return;
+    // operator 04.12: the voice says the 70 % / 50 % of the window at rest (today's window, else W1) whoever looks: a hovered
+    // or pinned window is the operator's look, not the voice's, so every page (his and the hidden voice page,
+    // lab/voice_page.mjs) hands over the same levels
+    if (F._tp.hover || F._tp.why === 'pin') return;
     const levels = tpLevels(F).filter(L => L.p.pct != null).map(L => ({ q: L.q, price: F.u2p(L.k / 10) }));
     const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels }), t = Date.now();
     if (body === TP_VOICE.sig && t - TP_VOICE.t < 60000) return;
@@ -10444,7 +10449,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = 'b15210f08f03';
+  const BUILD235 = '0e6c1b9a48be';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }

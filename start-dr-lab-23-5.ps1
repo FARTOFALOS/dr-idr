@@ -184,6 +184,10 @@ if ($health) {
 if (-not $HistoryOnly) {
     try { Start-Process -FilePath 'node' -ArgumentList @('tv_solo.mjs') -WorkingDirectory $lab -WindowStyle Hidden }
     catch { Write-Host "  [!] Наблюдатель кластеров не запущен: $($_.Exception.Message)" -ForegroundColor Yellow }
+    # the hidden voice page (operator 04.12: the blue 70 % / 50 % are said even with no 23.5 open; lab/voice_page.mjs,
+    # one headless Edge on its own profile, one instance on 127.0.0.1:8748)
+    try { Start-Process -FilePath 'node' -ArgumentList @('voice_page.mjs') -WorkingDirectory $lab -WindowStyle Hidden }
+    catch { Write-Host "  [!] Скрытая страница голоса не запущена: $($_.Exception.Message)" -ForegroundColor Yellow }
 }
 Write-Host "  [ok] $base/$Page"
 if (-not $NoBrowser) { Start-Process ($base + '/' + $Page) }
