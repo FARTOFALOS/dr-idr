@@ -4254,9 +4254,11 @@
     const projW = !continuationMode() && st.L.proj && ctx.F && ctx.F.N ? (ancOn() ? (bounds ? 116 : 96) : bounds ? 58 : 48) : 0;
     // the time band under the chart (variant «Окна времени»): capsules, hills, columns; operator 2026-10-06: the candles
     // take the height, the band about an eighth of it (84-118 px)
-    const bandH = bounds && st.L.strip ? Math.round(clamp((H - handleH - timeH) * cfg.bandH / 100, 60, (H - handleH - timeH) * 0.4)) : 0;
+    // operator 04.12: in a view farther than the session (− down to yesterday's RDR, the opening view of 2–3 windows) the
+    // band is half as tall, «как при ↺, только в 2 раза меньше»: the chart gets the height, the columns read by their shape
+    const far = farView(), bandH = bounds && st.L.strip ? Math.round(clamp((H - handleH - timeH) * cfg.bandH / 100 * (far ? 0.5 : 1), far ? 30 : 60, (H - handleH - timeH) * 0.4)) : 0;
     const plot = { x: 0, y: 0, w: W - axisW - projW, h: H - handleH - timeH - bandH };
-    const G = { W, H, handleH, axisW, timeH, plot, projW, ctx, bandH, taxisY: plot.h + bandH };
+    const G = { W, H, handleH, axisW, timeH, plot, projW, ctx, bandH, far, taxisY: plot.h + bandH };
     G.proj = { x: plot.w + axisW, y: 0, w: projW, h: plot.h };
     G.X = t => plot.x + (t - st.v0) / (st.v1 - st.v0) * plot.w;
     G.T = x => st.v0 + (x - plot.x) / plot.w * (st.v1 - st.v0);
@@ -4273,6 +4275,8 @@
   }
   // the price range: the day's candles in view and the box; with a family also the middle 90 % of R and of X (both, so the
   // switch R / X does not jump); everything outside stays in the distribution and is named at the column's edge
+  // a view farther than the session's ↺ view (its left edge before the box start − 25 min), anchored at the right
+  function farView() { return !st.free && st.v0 < SESS[st.session].start - 30; }
   function autoRange(ctx) {
     let lo = Infinity, hi = -Infinity;
     const inV = t => t + 5 >= st.v0 && t <= st.v1;
@@ -4320,6 +4324,10 @@
     }
     // operator 02.12: a profile chosen in «Профиль дня» brings its lines into the frame, both sides of it (Range
     // expansion: +1 SD and −1 SD of the RDR)
+    // operator 04.12: the blue 70 % and 50 % of the window's tops are always in the frame, however far they are
+    // («обязательно, чтобы в экране всегда … 70 % … синяя линия … в масштабе учитывалась»)
+    if (isFinite(lo) && ctx.F && ctx.F._tp && st.mode === 'bounds' && !continuationMode() && !ancOn())
+      for (const L of tpLevels(ctx.F)) { const p = ctx.F.u2p(L.k / 10); if (isFinite(p)) { lo = Math.min(lo, p); hi = Math.max(hi, p); } }
     if (isFinite(lo) && typeof PROF !== 'undefined' && PROF.sel && PROF.sel.inst === A.inst && A.src === 'live' && ctx.live)
     { const L = profKeys(ctx, PROF.sel.key).L;
       for (const l of L) { lo = Math.min(lo, l.p); hi = Math.max(hi, l.p); }
@@ -4331,7 +4339,7 @@
     // the frame's margins 1.5 % above the top content and 2 % below the bottom (were 7 % and 5 %); zone names that do
     // not fit above their constellation move to its side (drawZones)
     const rng = hi - lo;
-    if (ctx.F && st.mode === 'bounds' && st.L.strip) lo -= rng * cfg.bandRoom / 100;
+    if (ctx.F && st.mode === 'bounds' && st.L.strip) lo -= rng * cfg.bandRoom / 100 * (farView() ? 0.5 : 1);   // half in the far view (04.12)
     return [lo - rng * cfg.padBot / 100, hi + rng * cfg.padTop / 100];
   }
   const bodyW = S => { if (S >= 2.5 && S <= 4) return 3; const c = 1 - 0.12 * Math.atan(Math.max(4, S) - 4) / (Math.PI * 0.5); let w = Math.max(1, Math.min(Math.floor(S * c), Math.floor(S))); if (w >= 2 && w % 2 === 0) w -= 1; return w; };
@@ -5928,7 +5936,7 @@
     // operator 03.12: dragging the price down frees room under the candles, and the band's columns rose into all of it
     // (≈ 2–3 times their usual height, covering the chart). The rise is capped at 1.45 band heights: with the usual
     // rise of ≈ 0.9 band heights the band grows at most ≈ 1.3 times when the price is dragged.
-    return Math.round(clamp(V.plot.h - yLow - 10, 0, Math.min(V.plot.h * cfg.bandRise / 100, 1.45 * (V.band ? V.band.h : 0))));
+    return Math.round(clamp(V.plot.h - yLow - 10, 0, Math.min(V.plot.h * cfg.bandRise / 100 * (V.far ? 0.5 : 1), 1.45 * (V.band ? V.band.h : 0))));
   }
   function drawBand(c, ctx) {
     if (ctx.F && ancOn()) return ancBand(c, ctx);                 // «От этой свечи» (anc235.js): 5-minute columns
@@ -9331,7 +9339,9 @@
       }
     }
     // each bunch's share of T at its apex column, always (core §4.2: every bunch with its share)
-    for (const u of tp.bunches) {
+    // operator 04.12: in the far view the band has no numbers, the columns are read by their height; the shares come back
+    // with ↺ (and on hover, as agreed)
+    for (const u of V.far ? [] : tp.bunches) {
       const p = tpShare(F, u.b0, u.b1);
       if (p.pct == null) continue;
       // beyond the apex column's end, or inside it when the column fills its half (the window lane stays clear)
@@ -9340,7 +9350,7 @@
       labels.push({ x, y: y + dir.R * (inside ? -8 : 9), t: ppTxt(p), col: active ? cfg.visitC : inside ? '#F4F1EC' : mixW(cfg.R, 0.25), big: true });
     }
     // the same for the window's tops X (their share of T_W)
-    if (xc) for (const u of xc.bunches) {
+    if (xc && !V.far) for (const u of xc.bunches) {
       const p = tpXShare(F, u.b0, u.b1);
       if (p.pct == null) continue;
       const n = nX.get(u.peak) || 0, x = (V.X(F.f + 15 * u.peak) + V.X(F.f + 15 * u.peak + 15)) / 2, y = yOf('X', n / NX), inside = Math.abs(y - cy) > half - 10;
@@ -9356,6 +9366,7 @@
       c.beginPath(); c.moveTo(x, y0); c.lineTo(x, y1); c.stroke(); c.restore();
       // a short mark at the outer end, the median one row further out than the 70 % mark, so close lines stay readable
       // operator 24.11: the mark on a dark plate right of its line; the column numbers nearby step aside (below)
+      if (V.far && !on) { V.tpLines.push({ ev: L.ev, id: L.id, x, y0: Math.min(y0, y1), y1: Math.max(y0, y1), ly: (y0 + y1) / 2 }); continue; }   // far view: the line without its word (04.12)
       c.font = '700 9.5px ' + FONT; c.textBaseline = 'middle';
       const mt = L.id === 'median' ? '½' : '70%', mw = c.measureText(mt).width, my = cy + dir[L.ev] * (half - (L.id === 'median' ? 4 : 15));
       c.fillStyle = 'rgba(10,11,15,.85)'; c.fillRect(x + 1, my - 6, mw + 4, 12); lineMarks.push([x + 1, my - 6, x + mw + 5, my + 6]);
@@ -10433,7 +10444,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '063130026342';
+  const BUILD235 = 'b15210f08f03';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }

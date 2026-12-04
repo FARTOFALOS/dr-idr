@@ -1211,9 +1211,11 @@
     const projW = !continuationMode() && st.L.proj && ctx.F && ctx.F.N ? (ancOn() ? (bounds ? 116 : 96) : bounds ? 58 : 48) : 0;
     // the time band under the chart (variant «Окна времени»): capsules, hills, columns; operator 2026-10-06: the candles
     // take the height, the band about an eighth of it (84-118 px)
-    const bandH = bounds && st.L.strip ? Math.round(clamp((H - handleH - timeH) * cfg.bandH / 100, 60, (H - handleH - timeH) * 0.4)) : 0;
+    // operator 04.12: in a view farther than the session (− down to yesterday's RDR, the opening view of 2–3 windows) the
+    // band is half as tall, «как при ↺, только в 2 раза меньше»: the chart gets the height, the columns read by their shape
+    const far = farView(), bandH = bounds && st.L.strip ? Math.round(clamp((H - handleH - timeH) * cfg.bandH / 100 * (far ? 0.5 : 1), far ? 30 : 60, (H - handleH - timeH) * 0.4)) : 0;
     const plot = { x: 0, y: 0, w: W - axisW - projW, h: H - handleH - timeH - bandH };
-    const G = { W, H, handleH, axisW, timeH, plot, projW, ctx, bandH, taxisY: plot.h + bandH };
+    const G = { W, H, handleH, axisW, timeH, plot, projW, ctx, bandH, far, taxisY: plot.h + bandH };
     G.proj = { x: plot.w + axisW, y: 0, w: projW, h: plot.h };
     G.X = t => plot.x + (t - st.v0) / (st.v1 - st.v0) * plot.w;
     G.T = x => st.v0 + (x - plot.x) / plot.w * (st.v1 - st.v0);
@@ -1230,6 +1232,8 @@
   }
   // the price range: the day's candles in view and the box; with a family also the middle 90 % of R and of X (both, so the
   // switch R / X does not jump); everything outside stays in the distribution and is named at the column's edge
+  // a view farther than the session's ↺ view (its left edge before the box start − 25 min), anchored at the right
+  function farView() { return !st.free && st.v0 < SESS[st.session].start - 30; }
   function autoRange(ctx) {
     let lo = Infinity, hi = -Infinity;
     const inV = t => t + 5 >= st.v0 && t <= st.v1;
@@ -1277,6 +1281,10 @@
     }
     // operator 02.12: a profile chosen in «Профиль дня» brings its lines into the frame, both sides of it (Range
     // expansion: +1 SD and −1 SD of the RDR)
+    // operator 04.12: the blue 70 % and 50 % of the window's tops are always in the frame, however far they are
+    // («обязательно, чтобы в экране всегда … 70 % … синяя линия … в масштабе учитывалась»)
+    if (isFinite(lo) && ctx.F && ctx.F._tp && st.mode === 'bounds' && !continuationMode() && !ancOn())
+      for (const L of tpLevels(ctx.F)) { const p = ctx.F.u2p(L.k / 10); if (isFinite(p)) { lo = Math.min(lo, p); hi = Math.max(hi, p); } }
     if (isFinite(lo) && typeof PROF !== 'undefined' && PROF.sel && PROF.sel.inst === A.inst && A.src === 'live' && ctx.live)
     { const L = profKeys(ctx, PROF.sel.key).L;
       for (const l of L) { lo = Math.min(lo, l.p); hi = Math.max(hi, l.p); }
@@ -1288,7 +1296,7 @@
     // the frame's margins 1.5 % above the top content and 2 % below the bottom (were 7 % and 5 %); zone names that do
     // not fit above their constellation move to its side (drawZones)
     const rng = hi - lo;
-    if (ctx.F && st.mode === 'bounds' && st.L.strip) lo -= rng * cfg.bandRoom / 100;
+    if (ctx.F && st.mode === 'bounds' && st.L.strip) lo -= rng * cfg.bandRoom / 100 * (farView() ? 0.5 : 1);   // half in the far view (04.12)
     return [lo - rng * cfg.padBot / 100, hi + rng * cfg.padTop / 100];
   }
   const bodyW = S => { if (S >= 2.5 && S <= 4) return 3; const c = 1 - 0.12 * Math.atan(Math.max(4, S) - 4) / (Math.PI * 0.5); let w = Math.max(1, Math.min(Math.floor(S * c), Math.floor(S))); if (w >= 2 && w % 2 === 0) w -= 1; return w; };
@@ -2885,7 +2893,7 @@
     // operator 03.12: dragging the price down frees room under the candles, and the band's columns rose into all of it
     // (≈ 2–3 times their usual height, covering the chart). The rise is capped at 1.45 band heights: with the usual
     // rise of ≈ 0.9 band heights the band grows at most ≈ 1.3 times when the price is dragged.
-    return Math.round(clamp(V.plot.h - yLow - 10, 0, Math.min(V.plot.h * cfg.bandRise / 100, 1.45 * (V.band ? V.band.h : 0))));
+    return Math.round(clamp(V.plot.h - yLow - 10, 0, Math.min(V.plot.h * cfg.bandRise / 100 * (V.far ? 0.5 : 1), 1.45 * (V.band ? V.band.h : 0))));
   }
   function drawBand(c, ctx) {
     if (ctx.F && ancOn()) return ancBand(c, ctx);                 // «От этой свечи» (anc235.js): 5-minute columns

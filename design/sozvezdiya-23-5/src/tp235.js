@@ -567,7 +567,9 @@
       }
     }
     // each bunch's share of T at its apex column, always (core §4.2: every bunch with its share)
-    for (const u of tp.bunches) {
+    // operator 04.12: in the far view the band has no numbers, the columns are read by their height; the shares come back
+    // with ↺ (and on hover, as agreed)
+    for (const u of V.far ? [] : tp.bunches) {
       const p = tpShare(F, u.b0, u.b1);
       if (p.pct == null) continue;
       // beyond the apex column's end, or inside it when the column fills its half (the window lane stays clear)
@@ -576,7 +578,7 @@
       labels.push({ x, y: y + dir.R * (inside ? -8 : 9), t: ppTxt(p), col: active ? cfg.visitC : inside ? '#F4F1EC' : mixW(cfg.R, 0.25), big: true });
     }
     // the same for the window's tops X (their share of T_W)
-    if (xc) for (const u of xc.bunches) {
+    if (xc && !V.far) for (const u of xc.bunches) {
       const p = tpXShare(F, u.b0, u.b1);
       if (p.pct == null) continue;
       const n = nX.get(u.peak) || 0, x = (V.X(F.f + 15 * u.peak) + V.X(F.f + 15 * u.peak + 15)) / 2, y = yOf('X', n / NX), inside = Math.abs(y - cy) > half - 10;
@@ -592,6 +594,7 @@
       c.beginPath(); c.moveTo(x, y0); c.lineTo(x, y1); c.stroke(); c.restore();
       // a short mark at the outer end, the median one row further out than the 70 % mark, so close lines stay readable
       // operator 24.11: the mark on a dark plate right of its line; the column numbers nearby step aside (below)
+      if (V.far && !on) { V.tpLines.push({ ev: L.ev, id: L.id, x, y0: Math.min(y0, y1), y1: Math.max(y0, y1), ly: (y0 + y1) / 2 }); continue; }   // far view: the line without its word (04.12)
       c.font = '700 9.5px ' + FONT; c.textBaseline = 'middle';
       const mt = L.id === 'median' ? '½' : '70%', mw = c.measureText(mt).width, my = cy + dir[L.ev] * (half - (L.id === 'median' ? 4 : 15));
       c.fillStyle = 'rgba(10,11,15,.85)'; c.fillRect(x + 1, my - 6, mw + 4, 12); lineMarks.push([x + 1, my - 6, x + mw + 5, my + 6]);
