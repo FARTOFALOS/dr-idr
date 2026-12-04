@@ -111,7 +111,8 @@ today («История»). **Legacy surfaces** still served but outside the con
 ## Read in this order
 
 0. `meaning/README.md` — the semantic layer (Russian, no code).
-1. This file.
+1. This file, then `docs/STACK-23-5.md` — the whole working stack of 23.5 taken apart (launch, server, page, voice,
+   TradingView, rules, what was decided 02–04.12, what not to lose).
 2. `meaning/25-tp-2-0-specifikaciya.md` — the current base of 23.5, with the engineer's map (§13–§14).
 3. `contract/README.md` — the machine contract: what it enforces, how to change it without breaking the pages.
 4. `docs/ARCHITECTURE.md` — the stack, processes, data flow, API, the contract gate.
@@ -254,13 +255,10 @@ python -B tests/contract_sc11.py         # the contract: expect ALL GOOD
   screenshot of a day must name the instrument (on 2026-10-07 two compared states turned out to be ES and YM).
 - **Drawing errors used to look like server errors.** Read the browser console before blaming the server.
 - **TradingView must be started with the debugging port 9222.** A TradingView opened from its normal icon has no
-  port; the launcher restarts it through `tradingview-mcp` (`node <TV_MCP_DIR>/src/cli/index.js launch`).
-- **Readiness of a switched chart.** After `setSymbol`, `chart.symbol()` changes before the bars do; old bars of the
-  previous symbol can be read as the new one. `tv_fetch.mjs` waits for the series' own `symbolInfo()` to match,
-  `isLoading()` false and a stable bar count. Keep that logic.
-- **Prefer reading an existing pane.** If the operator's layout has a pane of the future on 5 (or 1) minutes, bars
-  are read from it without switching anything, and the live data refresh every minute. Otherwise the active chart
-  is switched for 2–4 s and restored, and the cadence drops to 5 minutes. He currently has NQ 5m and NQ 1m panes.
+  port; the 23.5 launcher asks it to quit by its own `--exit` and starts it again with the port (never kills it).
+- **Live candles are read passively (since 03.12).** `tv_fetch.mjs` → `tv_passive.mjs` never switches or activates a
+  chart: it reads every pane of the symbol on 5 / 1 min in every TradingView window; with no such pane it opens private
+  ChartApi sessions (one series per session) and deletes them. Polled every 5 s. Details: `docs/STACK-23-5.md` §3.3.
 - **PowerShell 5.1 and Cyrillic.** `.ps1` files with Russian text must be saved as UTF-8 **with BOM** and CRLF.
 - **Python.** The operator's Python with numpy/pandas is `%LOCALAPPDATA%\Python\bin\python.exe` (3.14);
   `C:\Python313` has no numpy. The launcher probes candidates. LinkML lives only in `.venv-linkml`

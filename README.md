@@ -13,6 +13,8 @@ a machine-readable semantic contract (DR-LAB-SC-1.1). The semantic layer is in R
 ## Что сейчас (11.11.2026, обновлено 02.12.2026)
 
 Где что лежит и запущено прямо сейчас (рабочая копия, ветки, открытые PR, известные пробелы) — [`docs/STATE.md`](docs/STATE.md).
+Весь рабочий стек 23.5 по косточкам (запуск, сервер, страница, голос, TradingView, правила, решения 02–04.12) —
+[`docs/STACK-23-5.md`](docs/STACK-23-5.md).
 `main` = то, что работает у оператора: 02.12 его рабочая копия 23.5 стала `main`, PR #30–#35 влиты, остальные ветки
 сохранены тегами `archive/*`.
 
@@ -29,7 +31,7 @@ a machine-readable semantic contract (DR-LAB-SC-1.1). The semantic layer is in R
 
 | Кто вы | Куда идти |
 |---|---|
-| Агент-исполнитель: код, данные, экран | [`AGENTS.md`](AGENTS.md), затем [`contract/README.md`](contract/README.md) |
+| Агент-исполнитель: код, данные, экран | [`AGENTS.md`](AGENTS.md), [`docs/STACK-23-5.md`](docs/STACK-23-5.md), затем [`contract/README.md`](contract/README.md) |
 | Смысловой агент: понять и обсуждать смысл без кода | [`meaning/README.md`](meaning/README.md) |
 | Метод автора целиком | [`docs/STRATEGY.md`](docs/STRATEGY.md) |
 | Как мы сюда пришли | [`meaning/07-cepochka-reshenij.md`](meaning/07-cepochka-reshenij.md), [`docs/DECISIONS.md`](docs/DECISIONS.md) |

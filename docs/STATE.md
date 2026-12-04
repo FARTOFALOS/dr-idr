@@ -1,4 +1,4 @@
-# State of the repository · 02.12.2026
+# State of the repository · 02.12.2026 (updated 04.12.2026)
 
 The short answer to «what is where, right now». Update this file whenever branches, the live checkout or the
 running screens change. Meaning and decisions stay in [`meaning/07`](../meaning/07-cepochka-reshenij.md) and
@@ -11,6 +11,9 @@ running screens change. Meaning and decisions stay in [`meaning/07`](../meaning/
 
 ## What runs, from where
 
+The full working stack of 23.5 (processes, ports, voice, TradingView, rules) is taken apart in
+[`STACK-23-5.md`](STACK-23-5.md); the table below is the short form.
+
 | What | From | Port / entry |
 |---|---|---|
 | Screen 23.5 (the working screen; ▥ = 1/2/3 instrument windows YM · ES · NQ, ⤢ = one window on the whole page) | the main checkout `C:\Users\Admin\Claude\dr-idr`, branch `main` | `127.0.0.1:8735/23-5/`, shortcut «DR Lab 23.5» → `start-dr-lab-23-5.cmd` |
@@ -18,7 +21,10 @@ running screens change. Meaning and decisions stay in [`meaning/07`](../meaning/
 | Screen 24 classic / integration | the main checkout | `start-dr-lab.cmd` (8767), shortcut «DR Lab — интеграция» |
 | 23.5 → TradingView bridge (70 % / 50 % levels into the «Dark» layout only) | `lab/tv_bridge.py` inside the 23.5 server; receiver `push-levels` in the local repo `tv-palette` | never touches the layout BASE |
 | Trade journal | `lab/trades.py` every 15 min (Windows task `lab/trades_task.ps1`) | private output in `lab/.runtime/trades/` |
-| NinjaTrader M1 archive | `lab/nt_market_archive.py` (+ `lab/nt_market_archive_task.ps1`) | private output in `lab/.runtime/` |
+| NinjaTrader M1 archive | `lab/nt_market_archive.py --launch-daily`, started by the 23.5 launcher | private output in `lab/.runtime/nt-market/` |
+| Autostart (04.12) | Windows task «DR Lab 23.5 - autostart» (`autostart-dr-lab-23-5.ps1`): the 23.5 launcher 45 s after logon | log `lab/.runtime/autostart.log` |
+| Clusters' eye (04.12) | `lab/tv_solo.mjs`, started by the 23.5 launcher | guard 127.0.0.1:8749, log `lab/.runtime/tv_solo.log` |
+| Hidden voice page (04.12) | `lab/voice_page.mjs` → headless Edge with 23.5 in 3 windows, started by the 23.5 launcher | guard 8748, Edge CDP 9334 |
 
 The main checkout is a live tool. Never switch its branch, reset or clean it while 23.5 runs: the server reads
 its files. Build and test in a separate worktree (`git worktree add .worktrees/<name> main`) and bring the
@@ -65,7 +71,7 @@ result back as a commit on `main`.
    03.12 added `draw235_page.mjs` (drawing tools as in TradingView) and `dblwin235_page.mjs` (double click: windows ↔ one).
    Later on 03.12: `notify235_page.mjs` (the notifications of the day in «Сводка»: the voice journal `GET /api/voice/events`,
    lab/dr_voice.py; «Сводка» of 23.5 holds only the DR outcome and the notifications).
-9. Script «90» in TradingView (BASE, all 4 panes) is v120 since 03.12: ±10 symmetric (v118) and the STD knots of DR Lab
+9. Script «90» in TradingView (BASE, all 4 panes) is v121 since 03.12 RDR (v120 + reached knots grey); v120: ±10 symmetric (v118) and the STD knots of DR Lab
    23.5 (same sessions, steps, tolerance; meaning/13, entry 03.12 morning). Its own repository is the private
    `FARTOFALOS/TRADING` (`90.pine` = v120, all 120 TradingView versions in `history/tradingview/`, CHANGELOG v82–v120).
    Work files of the Nov–Dec changes: local `C:\Users\Admin\Claude\tv-sd10` (README). The local folders
