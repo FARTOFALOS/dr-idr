@@ -9087,23 +9087,28 @@
     TP_VOICE = { sig: body, t };
     fetch('/api/voice/levels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch(() => { /* no voice, the chart stays */ });
   }
+  // operator 04.12: «яркость сделай синего цвета больше … более визуально привлекателен, насыщенный» — the 70 % / 50 % lines
+  // and their words in a saturated, brighter blue of their own (the band's X columns keep cfg.X)
+  const TP_BLUE = '#2F8CFF';
   function tpReachMarks(c, F, A_, top0, bot0, ctx_) {
     for (const L of tpLevels(F)) {
       const y = Math.round(V.Y(F.u2p(L.k / 10)));                 // 2 px wide: on the pixel edge (operator 25.11: bolder)
       if (y < top0 || y > bot0) continue;
       const hit = ctx_ && tpLvlHit(F, ctx_, L) != null;                // touched: a little dimmer
       // operator 03.12 (later): one solid line from the chart through the price scale into this column, no gap, no dash
-      c.save(); c.strokeStyle = rgba(cfg.X, hit ? 0.7 : 0.9); c.lineWidth = 2; c.setLineDash([]);
+      // operator 04.12: dashed here too once touched, so the line reads the same from the chart into the column
+      c.save(); c.strokeStyle = rgba(TP_BLUE, hit ? 0.75 : 1); c.lineWidth = 2; c.setLineDash(hit ? [6, 4] : []);
       c.beginPath(); c.moveTo(Math.min(V.plot.w, A_.x + 2), y); c.lineTo(A_.x + A_.w - 2, y); c.stroke(); c.restore();
       // operator 24.11: the words UNDER their line, on a dark plate, never over the bars' numbers (drawProjRX keeps
       // their rows free: tpReachRows)
       // operator 03.12 (evening): in the narrow column the words fit inside it, from its left edge
+      // operator 04.12: the words bigger (were 8.5 / 9.5 px)
       const nar = A_.w < 80;
-      c.font = (nar ? '700 8.5px ' : '700 9.5px ') + FONT; c.textBaseline = 'top';
+      c.font = (nar ? '700 10px ' : '700 11.5px ') + FONT; c.textBaseline = 'top';
       const t = L.q + '% · ' + sd(L.k / 10), tw = c.measureText(t).width, tx = nar ? A_.x + 3 : A_.x + A_.w - tw - 6;
-      c.fillStyle = 'rgba(11,12,16,.88)'; c.fillRect(tx - 3, y + 1, tw + 6, 12);
+      c.fillStyle = 'rgba(11,12,16,.88)'; c.fillRect(tx - 3, y + 1, tw + 6, nar ? 13 : 15);
       // operator 03.12 (later): no circle here — circles are only for STD steps of different sessions that meet
-      c.fillStyle = rgba(cfg.X, hit ? 0.6 : 0.95); c.fillText(t, tx, y + 2);
+      c.fillStyle = rgba(TP_BLUE, hit ? 0.7 : 1); c.fillText(t, tx, y + 2);
     }
   }
   // the rows the level words take in the price column, so its percentages there step aside
@@ -9119,11 +9124,15 @@
     for (const L of tpLevels(F)) {
       const y = Math.round(V.Y(F.u2p(L.k / 10)));                 // 2 px wide: on the pixel edge (operator 25.11: bolder)
       if (y < 0 || y > V.plot.h) continue;
-      const a = L.q === 70 ? 0.8 : 0.6, lw = LW(2);
-      const col = cfg.X;   // operator 03.12: blue as its 70 % / 50 % even on a STD step («к чему эта линия относится»)
-      // operator 03.12 (later): solid across the whole scene, before and after the touch, no gap where price went
+      const a = L.q === 70 ? 1 : 0.8, lw = LW(2);
+      const col = TP_BLUE;   // operator 03.12: blue as its 70 % / 50 % even on a STD step («к чему эта линия относится»)
+      // operator 03.12 (later): across the whole scene, no gap; operator 04.12: «когда их инструмент пересекает, они
+      // становятся пунктиром … а не сплошными, когда были до этого» — the 03.12 rule is back: solid up to the M5 that traded
+      // at the level, dashed from it on (same width, a little dimmer); never touched — solid to the edge
+      const hitT = tpLvlHit(F, ctx, L), xh = hitT == null ? V.plot.w : clamp(V.X(hitT + 2.5), 0, V.plot.w);
       c.save(); c.lineWidth = lw; c.strokeStyle = rgba(col, LA(a)); c.setLineDash([]);
-      c.beginPath(); c.moveTo(0, y); c.lineTo(V.plot.w, y); c.stroke();
+      if (xh > 0) { c.beginPath(); c.moveTo(0, y); c.lineTo(xh, y); c.stroke(); }
+      if (xh < V.plot.w) { c.strokeStyle = rgba(col, LA(a * 0.75)); c.setLineDash([6, 4]); c.beginPath(); c.moveTo(xh, y); c.lineTo(V.plot.w, y); c.stroke(); }
       c.restore();
     }
   }
@@ -10461,7 +10470,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '229f1d809cb1';
+  const BUILD235 = '6581f6309b24';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
