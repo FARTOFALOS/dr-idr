@@ -4,7 +4,8 @@ The minute poll (live.py) brings the closed M5 and the forming one. What the met
 close: the activation (the first M5 close beyond the DR) and the break (an M5 close beyond the opposite DR) are said
 when that M5 has closed, i.e. on the first poll after its close. Before that the forming M5 may already trade beyond
 the level; the minute then says so as «not confirmed, wait for the close» — never as an activation or a break.
-Reaches are by the extreme, not the close: 0.5, 0.7 and 1 SD from the IDR edge,
+Reaches are by the extreme, not the close: 0.5 and 1 SD from the IDR edge (0.7 SD removed 04.12: the operator meant the
+blue 70 % line, not a 0.7 SD step),
 and the levels 70 % / 50 % of the window's sessions that the page 23.5 shows (tp235.js::tpLevels, handed over by
 POST /api/voice/levels). Each event is said once (lab/.runtime/live/dr_voice_seen.sqlite3).
 """
@@ -26,7 +27,9 @@ _primed = set()          # instruments polled since start: the first poll's minu
 _last_poll = {}          # instrument -> the previous poll's time (a page level counts only once a poll saw it unreached)
 _levels = {}             # (instrument, session) -> the page's 70 / 50 levels with the DR they were measured on
 _levels_lock = threading.Lock()
-SD_LEVELS = (0.5, 0.7, 1)
+# operator 04.12: «голосовое включено на 0,7 standard deviation … я имел в виду не 0,7, а 70 % и 50 %, где синие линии»: the
+# 0.7 SD step is not said; the blue 70 % / 50 % are said through the page's levels (kind 'tp' below)
+SD_LEVELS = (0.5, 1)
 
 
 def touch_time(bar, when, is_live, minutes, side, price, seen_at):
