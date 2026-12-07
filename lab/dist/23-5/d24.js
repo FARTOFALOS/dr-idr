@@ -9367,7 +9367,10 @@
     const levels = tpLevels(F).filter(L => L.p.pct != null).map(L => ({ q: L.q, price: F.u2p(L.k / 10), hit: tpLvlHit(F, ctx, L) != null }));
     // operator 04.12: the voice also says when the family's pullback window W1 begins and ends (day minutes, as the server's)
     const W1 = F._tp.clock && F._tp.clock.windows.W1, w1 = W1 ? [F.f + 15 * W1[0], F.f + 15 * W1[1]] : null;
-    const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels, w1 }), t = Date.now();
+    // operator 07.12 (night): the earlier windows' levels price already reached (tpPrior) go to TradingView too, dim and
+    // named by their window; never said by the voice (they are reached already)
+    const prior = tpPrior(F, ctx).map(L => ({ w: L.w, q: L.q, price: L.G.u2p(L.k / 10) }));
+    const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels, w1, prior }), t = Date.now();
     if (body === TP_VOICE.sig && t - TP_VOICE.t < 60000) return;
     TP_VOICE = { sig: body, t };
     fetch('/api/voice/levels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch(() => { /* no voice, the chart stays */ });
@@ -10889,7 +10892,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '768b0667178a';
+  const BUILD235 = '890593b55878';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }

@@ -620,7 +620,13 @@ Unnamed. Look = 23.5 (`tpReachLines`): rays from the session start, width 2, sol
 and at 0.75 alpha once touched. The touch is the page's own `tpLvlHit` (the same as the screen's dash), sent as `hit`;
 the bridge keeps a touch for the rest of the session (`_touched`), so a page built before the flag cannot turn a line
 solid again. Removes only its own rays (recorded ids per layout and the label «70% · +1.1»; the « · 23.5» suffix dropped 07.12 night, operator: «лишние данные»). Off unless `enabled` or
-`DR_TV_BRIDGE=1` (enabled on this machine); errors only to `live/tv_bridge.log`. After a change of `tv_bridge.py` or
+`DR_TV_BRIDGE=1` (enabled on this machine); errors only to `live/tv_bridge.log`.
+Since 07.12 night the page also hands over `prior` — the earlier windows' levels price already reached (`tpPrior`):
+`dr_voice` never says them (not in the voice targets), `tv_bridge` sends them with `w` and the receiver draws them dim
+(`rgba(…,0.5)`, width 1, dashed, label «W1 · 70% · +0.6»). A page without the field (built before) keeps the session's
+last known `prior` (`_prior`), so an old and a new tab never take turns removing them. Two panes of one symbol in one
+window (BASE: NQ 5m and NQ 1m) share drawings: the receiver draws in the first and skips a pane where its new rays
+appear within 6 s — before that fix every bridge line on BASE NQ lay twice. After a change of `tv_bridge.py` or
 `dr_voice.py` the server must be restarted (the launcher does it when the code changed); the open pages and the hidden
 voice page need a reload to send the new fields.
 

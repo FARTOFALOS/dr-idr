@@ -35,6 +35,7 @@ _session = {}    # instrument -> session key last delivered
 _no_target = {}  # instrument -> time of the last 'no-target'
 _timers = {}     # instrument -> session-end timer
 _touched = set() # (instrument, session, q, price): a touch is never undone within the session, whatever page says less
+_prior = {}      # instrument -> (session, earlier windows' reached levels last told by a page that knows them)
 _queue = queue.Queue()
 _worker = None
 
@@ -78,9 +79,20 @@ def _sd(price, side, edge, width):
     return '0' if abs(v) < 1e-9 else ('+' if v > 0 else '−') + (f'{abs(v):.1f}' if abs(v * 10 - round(v * 10)) < 1e-6 else f'{abs(v):.2f}')
 
 
-def on_levels(inst, session, side, edge, width, levels, hits=None):
-    """levels: [(q, price, since)] as dr_voice keeps them; hits: {(q, price): touched}. Never raises."""
+def on_levels(inst, session, side, edge, width, levels, hits=None, prior=None):
+    """levels: [(q, price, since)] as dr_voice keeps them; hits: {(q, price): touched}; prior: [(window, q, price)] — the
+    levels of an earlier pullback window price already reached (operator 07.12 night: «пускай тускло, но … светятся»),
+    drawn dim and named by the window. Never raises."""
     hits = hits or {}
+    # prior None: a page built before 07.12 night (no field) — keep the session's last known ones, so an old open tab and a
+    # new one never take turns removing and drawing them
+    with _lock:
+        if prior is None:
+            last = _prior.get(inst)
+            prior = list(last[1]) if last and last[0] == session else []
+        else:
+            prior = [(str(w), int(q), round(float(p), 2)) for w, q, p in prior]
+            _prior[inst] = (session, tuple(prior))
     with _lock:
         for q, p, _ in levels:
             if hits.get((q, p)):
@@ -92,7 +104,7 @@ def on_levels(inst, session, side, edge, width, levels, hits=None):
             return
         start, end = _session_bounds(session)
         if time.time() >= end:
-            levels = []     # operator 02.12: after the session's end its lines go, even if the page still shows them
+            levels, prior = [], []     # operator 02.12: after the session's end its lines go, even if the page still shows them
         elif not levels:
             # operator 07.12 (later): «50-70 не удаляется, даже если DR сломан … остаются до конца временного окна» — within
             # the session an empty list never takes lines down (a page built before that day still sends one after the
@@ -102,7 +114,7 @@ def on_levels(inst, session, side, edge, width, levels, hits=None):
             if prev and prev[0] == session and prev[1]:
                 _log(f'{inst} {session}: empty list within the session, lines stay to its end')
                 return
-        sig = (session, tuple(sorted((int(q), round(float(p), 2), hit(q, p)) for q, p, _ in levels)))
+        sig = (session, tuple(sorted((int(q), round(float(p), 2), hit(q, p)) for q, p, _ in levels)), tuple(sorted(prior)))
         with _lock:
             if _sent.get(inst) == sig:
                 if not (inst in _no_target and time.time() - _no_target[inst] > NO_TARGET_RETRY):
@@ -111,7 +123,8 @@ def on_levels(inst, session, side, edge, width, levels, hits=None):
             _sent[inst] = sig
         payload = dict(layout_ids=c['layout_ids'], instrument=inst, session=session, start=start, color=c['color'],
                        levels=[dict(q=int(q), price=round(float(p), 2), sd=_sd(float(p), side, edge, width),
-                                    hit=hit(q, p)) for q, p, _ in levels])
+                                    hit=hit(q, p)) for q, p, _ in levels]
+                       + [dict(q=q, price=p, sd=_sd(p, side, edge, width), hit=True, w=w) for w, q, p in prior])
         _enqueue(inst, payload, c)
         _arm_end_timer(inst, session, end)
     except Exception as e:

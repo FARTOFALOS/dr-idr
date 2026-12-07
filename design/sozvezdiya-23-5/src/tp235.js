@@ -328,7 +328,10 @@
     const levels = tpLevels(F).filter(L => L.p.pct != null).map(L => ({ q: L.q, price: F.u2p(L.k / 10), hit: tpLvlHit(F, ctx, L) != null }));
     // operator 04.12: the voice also says when the family's pullback window W1 begins and ends (day minutes, as the server's)
     const W1 = F._tp.clock && F._tp.clock.windows.W1, w1 = W1 ? [F.f + 15 * W1[0], F.f + 15 * W1[1]] : null;
-    const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels, w1 }), t = Date.now();
+    // operator 07.12 (night): the earlier windows' levels price already reached (tpPrior) go to TradingView too, dim and
+    // named by their window; never said by the voice (they are reached already)
+    const prior = tpPrior(F, ctx).map(L => ({ w: L.w, q: L.q, price: L.G.u2p(L.k / 10) }));
+    const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels, w1, prior }), t = Date.now();
     if (body === TP_VOICE.sig && t - TP_VOICE.t < 60000) return;
     TP_VOICE = { sig: body, t };
     fetch('/api/voice/levels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch(() => { /* no voice, the chart stays */ });

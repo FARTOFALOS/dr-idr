@@ -78,9 +78,17 @@ def set_levels(req):
             levels.append((q, p, keep.get((q, p), now)))
             hits[(q, p)] = x.get('hit')     # None: a page built before 07.12 does not say
         _levels[(inst, session)] = dict(side=side, edge=edge, width=width, levels=levels, w1=w1)
+        # operator 07.12 (night): the 70 % / 50 % of an EARLIER pullback window that price already reached (tp235.js::tpPrior)
+        # — only for TradingView (dim, named by the window); the voice never says them: they are reached already
+        # a page built before that (no field) says nothing about them: None keeps what TradingView has
+        prior = None if 'prior' not in req else []
+        for x in (req.get('prior') or [])[:6]:
+            w, q, p = x.get('w'), int(x['q']), float(x['price'])
+            if w not in ('BEFORE', 'W1', 'W2') or q not in (70, 50): raise ValueError('prior level')
+            prior.append((w, q, p))
     try:   # prototype 02.12.2026: the same levels to TradingView «Dark» (lab/tv_bridge.py; off unless configured)
         import tv_bridge
-        tv_bridge.on_levels(inst, session, side, edge, width, levels, hits)
+        tv_bridge.on_levels(inst, session, side, edge, width, levels, hits, prior)
     except Exception:
         pass
     return dict(ok=True, levels=len(levels))
