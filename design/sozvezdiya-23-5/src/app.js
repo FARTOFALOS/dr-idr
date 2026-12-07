@@ -191,7 +191,7 @@
     dr: '#EEF1F5', drA: 92, drW: 1.6, idr: '#AEBACB', idrA: 85, idrW: 1.2, idrDash: 'dash',
     mid: '#8B95A5', midA: 80, midDash: 'dots', std: '#A7B2C3', stdA: 75, stdOffA: 40,
     boxFill: 'grad', boxA: 45, prevA: 46,
-    bandH: 12, bandRise: 40, bandA: 65, bandRoom: 14, padTop: 1.5, padBot: 2, rightPad: 12, capA: 100, capTxt: 100, colSize: 100, passedA: 30, zoneLbl: 100, zoneLblPos: 'auto', zoneNumA: 45, zoneNameA: 60, zoneSpentA: 55, calloutA: 80, capPct: 0, hillA: 35, doneC: '#5FA886', alC: '#F5B841', alSound: 1, alVol: 70, lineLbl: 11, prevLbl: 9,
+    bandH: 12, bandRise: 40, bandA: 65, bandRoom: 14, padTop: 1.5, padBot: 2, rightPad: 12, capA: 100, capTxt: 100, colSize: 100, passedA: 30, zoneLbl: 100, zoneLblPos: 'auto', zoneNumA: 30, zoneNameA: 42, zoneSpentA: 55, calloutA: 80, capPct: 0, hillA: 35, doneC: '#5FA886', alC: '#F5B841', alSound: 1, alVol: 70, lineLbl: 11, prevLbl: 9,
     fracLbl: 8.5, fracLine: 16, prevDayA: 45, midnightA: 55, pathA: 100, profH: 110, profVeil: 0, profA: 30, sideA: 70, domK: 200, domLine: 100, spentA: 100, viC: '#F29A38', vibA: 20, vibNQ: 0, vibES: 0, vibYM: 0, upC: '#089981', dnC: '#F23645', bg: '#08090C'
   };
   const BOXFILL = { grad: 'Градиент', solid: 'Сплошная', none: 'Без цвета' };
@@ -224,6 +224,11 @@
     try { localStorage.setItem(CFG_KEY + '.before-constellation-restore', JSON.stringify(cfg)); } catch (e) { /* optional backup */ }
     for (const key of ['R','X','doneC','zoneNumA','zoneNameA','zoneSpentA','calloutA','capTxt']) cfg[key] = DEF[key];
     cfg.constellationRestore235 = 1;
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* optional storage */ }
+  }
+  // Operator 07.12 (night): the places' names and shares quieter («шрифт жирный, большой … сильно залит») — once
+  if (!cfg.quietNames0712) {
+    cfg.zoneNumA = DEF.zoneNumA; cfg.zoneNameA = DEF.zoneNameA; cfg.quietNames0712 = 1;
     try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* optional storage */ }
   }
   // Operator 2026-10-20: keep the familiar green CLOCK segment, distinct from the visit check by its filled shape.
@@ -1202,7 +1207,23 @@
   // bar settle later), so geom() sets it again with the real width until the operator moves the view (st.wide)
   function wideIfWins() { if (CMP()) { anchorRight(leftMost()); anchorRight(leftMost()); st.wide = true; st.wideV0 = st.v0; } }
   function panFree(v0, span) { const lim = rightEdge(); st.v0 = clamp(v0, leftMost(), lim - span); st.v1 = st.v0 + span; }
-  function fitSession(k) { const S = SESS[k]; st.v0 = S.start - 25; st.v1 = S.end + cfg.rightPad; st.v1 = rightEdge(); st.auto = true; st.p0 = st.p1 = null; st.free = false; }
+  function fitSession(k) { const S = SESS[k]; st.v0 = S.start - 25; st.v1 = S.end + cfg.rightPad; st.v1 = rightEdge(); st.auto = true; st.p0 = st.p1 = null; st.free = false; halfAhead(k); }
+  // operator 07.12 (night): once the box has formed, the empty time up to the session end took most of the chart; «пустота
+  // мне не так информативна, как … предыдущие там ночной лоу … делай его хотя бы в половину, а остальное дай под масштаб
+  // предыдущим». The right edge stays at the session end; the default view reaches back so that the time still ahead is
+  // at most half of the chart, and the candles brought in widen the price frame (autoRange). One chart only.
+  function halfAhead(k) {
+    const S = SESS[k || st.session], ref = st.rp != null ? st.rp : A.src === 'live' ? NOW : null;
+    if (CMP() || ref == null || ref < S.start + 60 || ref >= S.end) return;
+    // the field for the line names right of the session end grows with the span (rightEdge): a few passes settle it
+    for (let i = 0; i < 4; i++) {
+      st.v1 = rightEdge();
+      const ahead = st.v1 - ref;
+      if (ahead <= ref - st.v0) break;
+      st.v0 = Math.max(leftMost(), ref - ahead);
+    }
+    st.v1 = rightEdge();
+  }
   function selSession(k) {
     st.session = k; st.pin = null; st.hover = null; st.area = null; st.col = null; st.view = 'auto';
     if (A.src === 'hist') { const s = sess(day(), k, NOW, false); st.rp = s.conf || null; }
@@ -2291,7 +2312,7 @@
   // operator 03.12 (evening): «эти звёзды мне не нужны в таком большом количестве … только … где прям вообще кучка точка в
   // точку попадает цена … и то не так ярко»: a star is drawn only in the core of a constellation — at least two other
   // stars of the same event on the same M5 within 3 % of today's IDR width; a lone or scattered star is not drawn
-  const STAR_CORE = { tol: 0.03, n: 2, a: 0.5 };
+  const STAR_CORE = { tol: 0.03, n: 2, a: 0.5 }, STAR_HOVER_A = 0.16;
   function starCore(pts, ctx, keep) {
     const s = ctx.s, w = s && s.idrH > s.idrL ? s.idrH - s.idrL : 0, out = new Set(), by = new Map();
     if (!w) return out;
@@ -2316,7 +2337,9 @@
         V.stars.push({ev,zi,x,y,q});
         const past = q.t + 5 <= sl, e = e0;
         let a = (past ? cfg.pastA : cfg.ptA) / 100 * 1.1, r = R0;
-        if (e === true) { a = Math.min(1, Math.max(a, 0.55) + 0.3); r = R0 * 1.3; } else if (e === false) a *= 0.28;
+        // operator 07.12 (night): «звёзды … очень яркие, они затмевают вообще график … делай их еле-еле прозрачными» — the
+        // stars a hover brings out stay barely visible, their own size
+        if (e === true) { a = STAR_HOVER_A; r = R0; } else if (e === false) a *= 0.28;
         a = Math.min(1, e === true ? a : a * pk * STAR_CORE.a);
         if (!F.brk && q.m.outcome === 'broken') { c.strokeStyle = rgba(col, a); c.lineWidth = 1; c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.stroke(); }
         else { c.fillStyle = rgba(col, a); c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fill(); }
@@ -2392,6 +2415,39 @@
     }
     return segs;
   }
+  // operator 07.12 (night): «когда … ведешь скроллингом мыши, это все очень медленно» — on a large screen the canvas
+  // blur of the haze was redone by the GPU for every constellation on every frame (YM 15 frames a second at 1920×1080 ×2;
+  // 45–54 without the blur). The haze of a constellation (its two blurred fills) is now painted once into its own small
+  // bitmap per geometry and colour and only copied afterwards; during a gesture the bitmap of the last exact geometry is
+  // carried by the same affine map as the lines (cloudsMoved). The picture at rest is the same blur as before.
+  const HAZE_M = 42, HAZE_OUT = 80;
+  function hazeDraw(c, g, f1, f2) {
+    const src = g._src || g, key = f1 + '|' + f2 + '|' + PX.x + '|' + PX.y;
+    const M = src._hz || (src._hz = new Map());       // a few looks per constellation (hovered, quieter, plain)
+    let H = M.get(key);
+    if (!H) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const L of src.g1) for (const q of L) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; }
+      x0 = Math.max(x0, -HAZE_OUT) - HAZE_M; y0 = Math.max(y0, -HAZE_OUT) - HAZE_M;
+      x1 = Math.min(x1, V.plot.w + HAZE_OUT) + HAZE_M; y1 = Math.min(y1, V.plot.h + HAZE_OUT) + HAZE_M;
+      if (M.size >= 4) M.delete(M.keys().next().value);
+      if (!(x1 > x0 && y1 > y0)) { M.set(key, { cv: null }); return; }
+      const cv = document.createElement('canvas'), w = x1 - x0, h = y1 - y0;
+      cv.width = Math.max(1, Math.ceil(w * PX.x)); cv.height = Math.max(1, Math.ceil(h * PX.y));
+      const x = cv.getContext('2d');
+      x.setTransform(PX.x, 0, 0, PX.y, -x0 * PX.x, -y0 * PX.y);
+      x.filter = 'blur(14px)'; x.fillStyle = f1; loopsPath(x, src.g1); x.fill();
+      x.filter = 'blur(7px)'; x.fillStyle = f2; loopsPath(x, src.g2); x.fill();
+      M.set(key, H = { cv, x0, y0, w, h });
+    }
+    if (!H.cv) return;
+    const T = g._src ? g._T : null;
+    if (!T) { c.drawImage(H.cv, H.x0, H.y0, H.w, H.h); return; }
+    let dx = T.kx * H.x0 + T.bx, dy = T.ky * H.y0 + T.by, dw = T.kx * H.w, dh = T.ky * H.h;
+    if (dw < 0) { dx += dw; dw = -dw; }
+    if (dh < 0) { dy += dh; dh = -dh; }
+    c.drawImage(H.cv, dx, dy, dw, dh);
+  }
   const loopsPath = (c, loops) => { c.beginPath(); for (const L of loops) { c.moveTo(L[0][0], L[0][1]); for (let i = 1; i < L.length; i++) c.lineTo(L[i][0], L[i][1]); c.closePath(); } };
   function inLoops(loops, x, y) {
     let inside = false;
@@ -2414,10 +2470,10 @@
     const a = E.ax, ax = V.X(a.t) , ay = V.Y(a.p), sx = V.X(a.t + 1) - ax, sy = V.Y(a.p + 1) - ay;
     const kx = sx / a.sx, ky = sy / a.sy, mx = x => ax + (x - a.X0) * kx, my = y => ay + (y - a.Y0) * ky;
     const pt = q => [mx(q[0]), my(q[1])], loops = L => L.map(lp => lp.map(pt));
-    const out = { key, moved: true, ax: a, R: [], X: [] };
-    for (const ev of ['R', 'X']) out[ev] = E[ev].map(g => g && Object.assign({}, g, {
+    const out = { key, moved: true, ax: a, R: [], X: [] }, T = { kx, ky, bx: ax - a.X0 * kx, by: ay - a.Y0 * ky };
+    for (const ev of ['R', 'X']) out[ev] = E[ev].map(g => g && Object.assign({}, g, { _src: g._src || g, _T: T,
       pts: g.pts.map(q => [mx(q[0]), my(q[1]), q[2]]), kd: Object.assign({}, g.kd, { spot: { x: mx(g.kd.spot.x), y: my(g.kd.spot.y) } }),
-      g1: loops(g.g1), g2: loops(g.g2), hit: loops(g.hit), ln: loops(g.ln), mst: g.mst.map(q => [mx(q[0]), my(q[1]), mx(q[2]), my(q[3])]),
+      hit: loops(g.hit),                // g1 / g2 stay the source's: the haze is its bitmap, carried (hazeDraw) ln: loops(g.ln), mst: g.mst.map(q => [mx(q[0]), my(q[1]), mx(q[2]), my(q[3])]),
       bb: [Math.min(mx(g.bb[0]), mx(g.bb[2])), Math.min(my(g.bb[1]), my(g.bb[3])), Math.max(mx(g.bb[0]), mx(g.bb[2])), Math.max(my(g.bb[1]), my(g.bb[3]))] }));
     return out;
   }
@@ -2462,9 +2518,7 @@
         // a spent constellation stays readable as history (operator 2026-10-06: «чуть-чуть ярче»), setting «spentA»
         const k = cloudK(F, ev, i, h, g.z), dim = expiredLook(S[i]) ? 0.6 * cfg.spentA / 100 : S[i] === 'QUIET' ? 0.7 : S[i] === 'HOLDS' ? 1.15 : 1;
         c.save();
-        c.filter = 'blur(14px)'; c.fillStyle = rgba(col, 0.5 * Math.min(0.5, 0.17 * k * dim * fa)); loopsPath(c, g.g1); c.fill();
-        c.filter = 'blur(7px)'; c.fillStyle = rgba(col, 0.5 * Math.min(0.45, 0.13 * k * dim * fa)); loopsPath(c, g.g2); c.fill();
-        c.filter = 'none';
+        hazeDraw(c, g, rgba(col, 0.5 * Math.min(0.5, 0.17 * k * dim * fa)), rgba(col, 0.5 * Math.min(0.45, 0.13 * k * dim * fa)));
         c.strokeStyle = rgba(col, Math.min(0.35, 0.13 * k * dim * ta)); c.lineWidth = 0.5;
         c.beginPath(); for (const s of g.mst) { c.moveTo(s[0], s[1]); c.lineTo(s[2], s[3]); } c.stroke();
         c.restore();
@@ -2567,12 +2621,13 @@
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     for (const w of q.windows) {
       const left = V.X(w.start), right = V.X(w.t1), x = (left + right) / 2;
-      c.fillStyle = rgba(col, 0.14); c.fillRect(left, ya, right - left, yb - ya);
-      c.strokeStyle = rgba(col, 0.65); c.lineWidth = 1; c.strokeRect(left + 0.5, ya + 0.5, Math.max(1, right - left - 1), Math.max(1, yb - ya - 1));
-      c.strokeStyle = C.bg; c.lineWidth = 3;
-      c.font = '700 15px ' + FONT; c.strokeText('★', x, y); c.fillStyle = col; c.fillText('★', x, y);
+      // operator 07.12 (night): «звезды … когда я навожу … очень яркие, они затмевают вообще график … делай их вообще еле-еле
+      // прозрачными» — the same stars and windows, barely there: no dark halo, thin, translucent
+      c.fillStyle = rgba(col, 0.05); c.fillRect(left, ya, right - left, yb - ya);
+      c.strokeStyle = rgba(col, 0.2); c.lineWidth = 1; c.strokeRect(left + 0.5, ya + 0.5, Math.max(1, right - left - 1), Math.max(1, yb - ya - 1));
+      c.font = '400 13px ' + FONT; c.fillStyle = rgba(col, 0.3); c.fillText('★', x, y);
       const text = w.n + '/' + w.N, labelY = yb + 7 < V.plot.h ? yb + 7 : ya - 7;
-      c.font = '600 10px ' + FONT; c.strokeText(text, x, labelY); c.fillStyle = '#F1F4F8'; c.fillText(text, x, labelY);
+      c.font = '400 10px ' + FONT; c.fillStyle = 'rgba(241,244,248,.38)'; c.fillText(text, x, labelY);
     }
     c.restore();
   }
@@ -2675,14 +2730,16 @@
       // still open: the passed part of its window grey, the part ahead in the role colour inside the green edge
       const tl = lk.tl || targetLook(F, ctx, { t1, look: lk.hold ? 'HOLDS' : lk.spent ? 'IMPOSSIBLE' : 'POSSIBLE' }), W = xb - xa, H = yb - ya;
       if (tl.state === 'VALID') {
-        if (xs > xa) { c.fillStyle = rgba(cfg.projDoneC, 0.16); c.fillRect(xa, ya, xs - xa, H); }
-        if (xb > xs) { const g = c.createLinearGradient(xs, 0, xb, 0); g.addColorStop(0, rgba(cfg[lk.ev], 0.26)); g.addColorStop(1, rgba(cfg[lk.ev], 0.1)); c.fillStyle = g; c.fillRect(xs, ya, xb - xs, H); }
-      } else { c.fillStyle = rgba(tl.state === 'HOLDS' ? cfg[lk.ev] : tl.col, tl.state === 'HOLDS' ? 0.28 : tl.state === 'IMPOSSIBLE' ? 0.1 : 0.16); c.fillRect(xa, ya, W, H); }
-      c.lineWidth = 1; c.setLineDash([3, 3]); c.strokeStyle = rgba(cfg[lk.ev], 0.6);
+        // operator 07.12 (night): «бокс, который появляется синий, тоже сделай его менее явным … вместе со своими белыми
+        // контурами, они перебивают весь график» — the same states, about 40 % of the old strength
+        if (xs > xa) { c.fillStyle = rgba(cfg.projDoneC, 0.07); c.fillRect(xa, ya, xs - xa, H); }
+        if (xb > xs) { const g = c.createLinearGradient(xs, 0, xb, 0); g.addColorStop(0, rgba(cfg[lk.ev], 0.1)); g.addColorStop(1, rgba(cfg[lk.ev], 0.04)); c.fillStyle = g; c.fillRect(xs, ya, xb - xs, H); }
+      } else { c.fillStyle = rgba(tl.state === 'HOLDS' ? cfg[lk.ev] : tl.col, tl.state === 'HOLDS' ? 0.11 : tl.state === 'IMPOSSIBLE' ? 0.05 : 0.07); c.fillRect(xa, ya, W, H); }
+      c.lineWidth = 1; c.setLineDash([3, 3]); c.strokeStyle = rgba(cfg[lk.ev], 0.25);
       c.strokeRect(pxX(xa), pxY(ya), Math.max(2, Math.round(W) - 1), Math.max(2, Math.round(H) - 1));
       c.setLineDash(tl.state === 'IMPOSSIBLE' || tl.state === 'UNKNOWN' ? [3, 3] : []);
       const xo = tl.state === 'VALID' ? xs : xa;
-      if (xb > xo + 1) { c.strokeStyle = tl.state === 'HOLDS' ? 'rgba(255,255,255,.8)' : rgba(tl.col, 0.85); c.strokeRect(Math.round(xo) + 1.5, Math.round(ya) + 1.5, Math.max(2, Math.round(xb - xo) - 3), Math.max(2, Math.round(H) - 3)); }
+      if (xb > xo + 1) { c.strokeStyle = tl.state === 'HOLDS' ? 'rgba(255,255,255,.3)' : rgba(tl.col, 0.4); c.strokeRect(Math.round(xo) + 1.5, Math.round(ya) + 1.5, Math.max(2, Math.round(xb - xo) - 3), Math.max(2, Math.round(H) - 3)); }
       c.setLineDash([]);
       const mk = tl.state === 'WORKED' ? '✓' : tl.state === 'MISSED' ? '×' : '';
       if (mk && !REVIEW) { c.font = '700 13px ' + FONT; c.textBaseline = 'bottom'; c.textAlign = 'right'; c.fillStyle = tl.col; c.fillText(mk, xb - 3, ya - 2); c.textAlign = 'left'; }
@@ -2822,7 +2879,7 @@
         const col = stateCol(col0, S[i]);
         const z = g.z, s = S[i], imp = expiredLook(s), on = !!(h && h.k === 'zone' && h.ev === ev && h.i === i);
         if (phase === 'under') { if (inside) zoneMark(c, ctx, F, ev, i, g, z, s, col, h, env); return; }
-        if ((on || imp) && !zoneHeld(F, ev, i)) { c.save(); c.strokeStyle = rgba(col, on ? 0.6 : 0.3); c.lineWidth = 1; c.setLineDash(imp ? [4, 3] : []); loopsPath(c, g.ln); c.stroke(); c.restore(); }
+        if ((on || imp) && !zoneHeld(F, ev, i)) { c.save(); c.strokeStyle = rgba(col, on ? 0.22 : 0.3); c.lineWidth = 1; c.setLineDash(imp ? [4, 3] : []); loopsPath(c, g.ln); c.stroke(); c.restore(); }
         if (on && false) {
           // the zone's exact cells are no longer outlined on hover (operator 2026-10-06: «прямоугольники с точками — не
           // нужно»); membership is still its cells (cell_mask), the time × price cluster is drawn by drawLink
@@ -2892,7 +2949,8 @@
     const ps = F.ev[ev].pts.filter(q => F._ts ? tsMember(z,q) : F.zcell[ev].get(q.k + '|' + q.b) === i);
     let cx = (g.bb[0] + g.bb[2]) / 2, cy = (g.bb[1] + g.bb[3]) / 2;
     if (ps.length) { cx = ps.reduce((a, q) => a + V.X(q.t + 2.5), 0) / ps.length; cy = ps.reduce((a, q) => a + V.Y(q.p), 0) / ps.length; }
-    const fs = Math.round(clamp(12 + 0.45 * share, 15, 21) * cfg.zoneLbl / 100 * (imp ? 0.8 : 1) * (o.size || 1)), nfs = Math.round(fs * 0.6), lw = imp ? '500 ' : '700 ';
+    // operator 07.12 (night): «дошли 95 % … сам шрифт жирный, большой, и сильно он залит» — regular weight, smaller
+    const fs = Math.round(clamp(10 + 0.35 * share, 12, 16) * cfg.zoneLbl / 100 * (imp ? 0.8 : 1) * (o.size || 1)), nfs = Math.round(fs * 0.62), lw = imp ? '400 ' : '500 ';
     c.font = lw + nfs + 'px ' + FONT;
     const wN = c.measureText(name).width, wS = pctW(c, zt, lw, fs), wT = wN + 4 + wS, hT = fs;
     let lx = clamp(cx - wT / 2, 4, V.plot.w - 64 - wT), ly = clamp(cy - fs / 2, 30, V.plot.h - hT - 4), out = false;
@@ -2944,7 +3002,7 @@
     c.textBaseline = 'alphabetic';
     const yb = ly + fs * 0.86;
     c.font = lw + nfs + 'px ' + FONT; c.fillStyle = rgba(col, aName); c.fillText(name, lx, yb);
-    pctDraw(c, zt, lx + wN + 4, yb, lw, fs, rgba(mixW(col, 0.35), aNum));
+    pctDraw(c, zt, lx + wN + 4, yb, lw, fs, rgba(mixW(col, 0.15), aNum));
     c.restore();
     if (o.hit) o.hit([lx - 2, ly - 2, wT + 4, hT + 6]);
     else V.zoneHit.push({ box: [lx - 2, ly - 2, wT + 4, hT + 6], ev, i, loops: g.hit });
@@ -4681,7 +4739,7 @@
     const b = e.target.closest('button');
     if (!b) return;
     const z = +b.dataset.z;
-    if (z === 0) { fitSession(st.session); if (st.session === 'RDR') { st.v0 = 545; st.v1 = rightEdge(); } }
+    if (z === 0) { fitSession(st.session); if (st.session === 'RDR') { st.v0 = 545; st.v1 = rightEdge(); halfAhead(); } }
     else anchorRight(rightEdge() - (st.v1 - st.v0) * (z > 0 ? 1.35 : 1 / 1.35));
     redraw();
   });
@@ -4694,7 +4752,7 @@
     if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     if (annotationKey235(e)) return;
     if (e.key === 'Escape') { if (st.nt) st.nt = null; else if (st.drag) st.drag = null; else if (st.pin) st.pin = null; else if (st.area) st.area = null; else if (st.tool) st.tool = false; else if (st.stripPin) st.stripPin = false; else if (st.rp != null && A.src === 'live') backLive(); animStrip(); render(true); }
-    else if (e.altKey && (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К')) { e.preventDefault(); fitSession(st.session); if (st.session === 'RDR') { st.v0 = 545; st.v1 = rightEdge(); } redraw(); }
+    else if (e.altKey && (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К')) { e.preventDefault(); fitSession(st.session); if (st.session === 'RDR') { st.v0 = 545; st.v1 = rightEdge(); halfAhead(); } redraw(); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); stepReplay(e.key === 'ArrowLeft' ? -5 : 5); }
   });
   root.addEventListener('click', e => {
@@ -4842,7 +4900,7 @@
     PREV = x.prev ? { k: 'PREV', name: x.prev.name, start: -870, formed: -810, drH: x.prev.drH, drL: x.prev.drL, idrH: x.prev.idrH, idrL: x.prev.idrL, open: x.prev.open, close: x.prev.close } : null;
     if (A.src === 'live') {
       if (!st.userSession && (first || st.rp == null)) st.session = sessionNow();
-      if (first) { fitSession(st.session); if (st.session === 'RDR' && st.rp == null) { st.v0 = 545; st.v1 = rightEdge(); } wideIfWins(); }
+      if (first) { fitSession(st.session); if (st.session === 'RDR' && st.rp == null) { st.v0 = 545; st.v1 = rightEdge(); halfAhead(); } wideIfWins(); }
     }
   }
   // the scene (family, «Сейчас», candidates) is asked again only when what it is built from changed: another day, or
@@ -4893,7 +4951,7 @@
           const s = sess(day(), st.session, 1020, false);
           if (st.rpWanted != null) { st.rp = st.rpWanted; st.rpWanted = null; } else st.rp = s.conf || null;
           fitSession(st.session);
-          if (st.session === 'RDR') { st.v0 = 545; st.v1 = rightEdge(); }
+          if (st.session === 'RDR') { st.v0 = 545; st.v1 = rightEdge(); halfAhead(); }
           wideIfWins();
         }
       }

@@ -837,9 +837,7 @@
         if (phase === 'under') {
           const fa = cfg.cloudA / 100 * TPG.haze, ta = cfg.threadA / 100 * TPG.thread;
           c.save();
-          c.filter = 'blur(14px)'; c.fillStyle = rgba(col, 0.5 * Math.min(0.5, 0.17 * k * dim * fa)); loopsPath(c, g.g1); c.fill();
-          c.filter = 'blur(7px)'; c.fillStyle = rgba(col, 0.5 * Math.min(0.45, 0.13 * k * dim * fa)); loopsPath(c, g.g2); c.fill();
-          c.filter = 'none';
+          hazeDraw(c, g, rgba(col, 0.5 * Math.min(0.5, 0.17 * k * dim * fa)), rgba(col, 0.5 * Math.min(0.45, 0.13 * k * dim * fa)));   // app.js (07.12 night)
           c.strokeStyle = rgba(col, Math.min(0.35, 0.13 * k * dim * ta)); c.lineWidth = 0.5;
           c.beginPath(); for (const s of g.mst) { c.moveTo(s[0], s[1]); c.lineTo(s[2], s[3]); } c.stroke();
           c.restore();
@@ -856,10 +854,10 @@
           if (pointZone(G, q) !== i || core && !core.has(q)) continue;
           const x = V.X(q.t + 2.5), y = V.Y(q.p);
           if (x < -4 || x > V.plot.w + 4 || y < -4 || y > V.plot.h + 4) continue;
-          const a = ((q.t + 5 <= sl ? cfg.pastA : cfg.ptA) / 100) * 1.1 * TPG.starA * (on ? 1.6 : (k < 1 ? 0.6 : 1) * STAR_CORE.a) * dim;
+          const a = ((q.t + 5 <= sl ? cfg.pastA : cfg.ptA) / 100) * 1.1 * TPG.starA * (on ? 0.25 : (k < 1 ? 0.6 : 1) * STAR_CORE.a) * dim;
           c.fillStyle = rgba(col, Math.min(1, a)); c.beginPath(); c.arc(x, y, R0 * TPG.star, 0, 6.2832); c.fill();
         }
-        if (on) { c.strokeStyle = rgba(col, 0.55); c.lineWidth = 1; loopsPath(c, g.ln); c.stroke(); }
+        if (on) { c.strokeStyle = rgba(col, 0.22); c.lineWidth = 1; loopsPath(c, g.ln); c.stroke(); }
         c.restore();
       });
     }

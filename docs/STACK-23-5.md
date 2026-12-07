@@ -350,7 +350,7 @@ not built.
   (07.12 evening). Speed (07.12 evening, CPU profile): `num` keeps one Intl.NumberFormat per digits and a string cache;
   `placeNav` reads the plate size once; knots once per frame (`allKnots`); while a wheel / drag gesture runs
   (`gestureStep`, 0.2 s) `cloudsOf` carries the last exact constellation geometry by the axes' affine map
-  (`cloudsMoved`) and remakes it exactly after the gesture. YM wheel frame ~190 → ~15 ms. The selected area («Выбранная область») can no longer be made by any gesture (operator 07.12 evening:
+  (`cloudsMoved`) and remakes it exactly after the gesture. YM wheel frame ~190 → ~15 ms. The haze of a constellation is a cached bitmap (`hazeDraw`, 07.12 night): the canvas blur on every frame held a large screen at 15 fps on YM; now 51. The default view keeps the time ahead to at most half of the chart (`halfAhead`). The selected area («Выбранная область») can no longer be made by any gesture (operator 07.12 evening:
   «оно мне не нужно»; Shift-drag, column drag / click, band drag / click removed; `st.area` only from the address).
 - ↺ / Alt+R (also к/К) = `fitSession` (RDR from 09:05). − / + = span ×1.35^±1 with the right edge fixed.
 - **`placeNav`** (`app.js:4226`, 04.12): the «− + ↺» plate stands right of the live candle (history: the last bar) +
