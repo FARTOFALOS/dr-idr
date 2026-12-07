@@ -4739,7 +4739,9 @@
   // steps 0,5 … 4 and 10 of its IDR from its IDR edge, as the STD grid of the screen. A knot the price has reached
   // after it formed ends there.
   // operator 03.12: a knot is named in a fixed order — RDR, yesterday's RDR, ODR, ADR — one entry per session
-  const KNOT_ORD = { RDR: 0, PREV: 1, ODR: 2, ADR: 3 };
+  // operator 07.12 (evening): «слева направо … предыдущий регуляр день … с самого левого края» — the names in the order of
+  // time: yesterday's RDR, ADR, ODR, today's RDR (was RDR · RDR вчера · ODR · ADR since 03.12)
+  const KNOT_ORD = { PREV: 0, ADR: 1, ODR: 2, RDR: 3 };
   const knotOrder = g => [...new Map(g.map(q => [q.k, q])).values()].sort((a, b) => (KNOT_ORD[a.k] ?? 9) - (KNOT_ORD[b.k] ?? 9));
   function stdLv(ctx) {
     const lv = [];
@@ -4808,7 +4810,7 @@
       const from = Math.max(e.from, ...g.map(q => q.from)), lo = Math.min(e.p, ...g.map(q => q.p)), hi = Math.max(e.p, ...g.map(q => q.p));
       const hit = bars.find(b => b.t >= from && b.l <= hi && b.h >= lo);
       out.push({ p: e.p, lo, hi, from, t0: Math.min(e.start, ...g.map(q => q.start)), n: 2, dr: 1, mem: g.map(q => q.k + '|' + q.side + '|' + q.j), hit: hit ? hit.t : null,
-        segs: knotOrder(g).map(q => ({ k: q.k, step: stepName(q.j, q.side > 0) })).concat([{ k: e.k, step: e.nm }]) });
+        segs: knotOrder(g).map(q => ({ k: q.k, step: stepName(q.j, q.side > 0) })).concat([{ k: e.k, step: e.nm }]).sort((a, b) => KNOT_ORD[a.k] - KNOT_ORD[b.k]) });
     }
     return out;
   }
@@ -10720,7 +10722,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = 'cf41e11cc7e5';
+  const BUILD235 = 'a06c3010dfc7';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }

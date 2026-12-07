@@ -26,7 +26,7 @@ from pathlib import Path
 STEPS = (1, 2, 3, 4, 5, 6, 7, 8, 20)               # half IDR widths: 0.5 … 4 and 10
 TOL = {'NQ': 1.0, 'ES': 0.25, 'YM': 2.0}
 SESS = {'ADR': (-270, -210, 120), 'ODR': (180, 240, 510), 'RDR': (570, 630, 960)}   # day minutes (0 = midnight ET)
-KNOT_ORD = {'RDR': 0, 'PREV': 1, 'ODR': 2, 'ADR': 3}
+KNOT_ORD = {'PREV': 0, 'ADR': 1, 'ODR': 2, 'RDR': 3}   # operator 07.12 evening: names in the order of time, left to right
 DB = Path(__file__).resolve().parent / '.runtime' / 'levels-23-5.sqlite3'
 
 

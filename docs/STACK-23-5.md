@@ -392,7 +392,8 @@ not built.
 - STD grid: steps 0.5 … 4 SD and 10 SD from the IDR edge; on the side of the box colour from the box end, confirmation
   only refines it (`AGENTS.md:52-55`); past grids (yesterday's RDR, ADR, ODR) across their own box; ±10 rays.
 - STD knots: steps of ≥ 2 sessions within ES 0.25 / NQ 1 / YM 2 points; green `#4CBF86`, 3+ `#7DF0AE`, reached grey;
-  names RDR · RDR вчера · ODR · ADR. Rings only on knots (03.12). Forming box: no IDR fractions, STD from start + 30 min,
+  names in the order of time, left to right: RDR вчера · ADR · ODR · RDR (07.12 evening; was RDR · RDR вчера · ODR · ADR
+  since 03.12; also lab/knots235.py and «90» v125). Rings only on knots (03.12). Forming box: no IDR fractions, STD from start + 30 min,
   recomputed each M5. Since 07.12 every grid makes knots on BOTH sides, whatever side the newest session took or broke
   (operator: «они должны всегда целый день, если не достигнуты, оставаться зелёными»; ES ODR +3,0 · ADR +0,5 vanished
   when ODR broke short); a member's ring only on a step its grid shows. Script 90 v122 does the same. Since 07.12
@@ -562,7 +563,7 @@ BLUE, «RIZ v9.8 · dark»). Every BASE change keeps a snapshot first (`tv-sd10/
 
 ### 6.3 Script «90» (90min Cycle Extremes)
 
-On BASE (all 4 panes: YM M5, ES, NQ M5, NQ M1) since 07.12 evening **v124** (v122: knots on both sides of every grid all
+On BASE (all 4 panes: YM M5, ES, NQ M5, NQ M1) since 07.12 evening **v125** (v125: knot names in the order of time) (v122: knots on both sides of every grid all
 day; v123: the «Кластеры DR» solo input, 6.4; v124: knot line 3 px (three sessions 4), every member ringed with its
 session and step «ODR +3,0», the name in tokens coloured as 23.5 — RDR white, ODR yellow, ADR light green — one label
 per token at the same point in a monospaced font shifted by no-break spaces; white knots SD × DR/IDR edge, for which the
