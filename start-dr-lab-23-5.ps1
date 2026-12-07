@@ -109,24 +109,6 @@ function Start-CandleChannel {
     if ($ready) { Write-Host '  [ok] TradingView запущен' } else { Write-Host '  [!] TradingView не ответил за минуту: живое окно покажет ошибку, история работает' -ForegroundColor Yellow }
 }
 
-if ($HistoryOnly) {
-    Write-Host '  [ok] Исторический запуск без изменения TradingView'
-} else {
-    $candleLaunch = [Threading.Mutex]::new($false, 'Local\DRLab235CandleLaunch')
-    $ownsCandleLaunch = $false
-    try {
-        try { $ownsCandleLaunch = $candleLaunch.WaitOne([TimeSpan]::FromSeconds(85)) }
-        catch [Threading.AbandonedMutexException] { $ownsCandleLaunch = $true }
-        if ($ownsCandleLaunch) { Start-CandleChannel }
-        else { Write-Host '  [!] Другой запуск 23.5 ещё ждёт TradingView.' -ForegroundColor Yellow }
-    } catch {
-        Write-Host "  [!] Канал свечей TradingView не запущен: $($_.Exception.Message)" -ForegroundColor Yellow
-    } finally {
-        if ($ownsCandleLaunch) { $candleLaunch.ReleaseMutex() }
-        $candleLaunch.Dispose()
-    }
-}
-
 # 3. This branch's server on its own port: an alive old process of this working copy is not the current build
 $health = $null
 try { $health = Invoke-RestMethod "$base/api/health" -TimeoutSec 3 } catch {}
@@ -179,6 +161,27 @@ if ($health) {
     if (-not $health -or -not $health.integration) { Fail "Сервер 23.5 не запустился; журнал $runtime\server$port.err.log" }
     Write-Host '  [ok] Сервер 23.5 запущен'
 }
+# 2 (after the server since 07.12). Operator 07.12: after the laptop was switched on 23.5 showed empty windows. Chrome
+# restored the tab at 11:39:16, but the server waited for TradingView (up to 60 s) and came up at 11:40:20. The server needs
+# no TradingView to answer (its live polling retries every 5 s), so it starts first and TradingView after it.
+if ($HistoryOnly) {
+    Write-Host '  [ok] Исторический запуск без изменения TradingView'
+} else {
+    $candleLaunch = [Threading.Mutex]::new($false, 'Local\DRLab235CandleLaunch')
+    $ownsCandleLaunch = $false
+    try {
+        try { $ownsCandleLaunch = $candleLaunch.WaitOne([TimeSpan]::FromSeconds(85)) }
+        catch [Threading.AbandonedMutexException] { $ownsCandleLaunch = $true }
+        if ($ownsCandleLaunch) { Start-CandleChannel }
+        else { Write-Host '  [!] Другой запуск 23.5 ещё ждёт TradingView.' -ForegroundColor Yellow }
+    } catch {
+        Write-Host "  [!] Канал свечей TradingView не запущен: $($_.Exception.Message)" -ForegroundColor Yellow
+    } finally {
+        if ($ownsCandleLaunch) { $candleLaunch.ReleaseMutex() }
+        $candleLaunch.Dispose()
+    }
+}
+
 # «Кластеры DR» solo (operator 04.12): a background watcher of TradingView's port 9222 — the eye of «Кластеры DR» on hides the
 # other indicators of its pane, off brings them back (lab/tv_solo.mjs; one instance, it holds 127.0.0.1:8749)
 if (-not $HistoryOnly) {

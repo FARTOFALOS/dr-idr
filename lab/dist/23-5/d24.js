@@ -84,6 +84,7 @@
       const order = layoutGet().insts;
       [...box.children].forEach((f, i) => { f.hidden = !!w && i + 1 !== w; try { f.contentWindow.postMessage({ drlab235: 'focus', win: w }, location.origin); if (!w) f.contentWindow.postMessage({ drlab235: 'setinst', inst: order[i] }, location.origin); } catch (x) { /* loading */ } });
     };
+    function onLoad() { try { this.contentWindow.postMessage({ drlab235: 'focus', win: +box.dataset.focus || 0 }, location.origin); } catch (x) { /* optional */ } }
     const frames = L => {
       delete box.dataset.focus;
       box.textContent = '';
@@ -92,12 +93,30 @@
         f.src = location.pathname + '#win=' + (i + 1) + '&n=' + L.n + '&inst=' + L.insts[i];
         f.title = 'Окно ' + (i + 1) + ' · ' + L.insts[i];
         box.appendChild(f);
-        f.addEventListener('load', () => { try { f.contentWindow.postMessage({ drlab235: 'focus', win: +box.dataset.focus || 0 }, location.origin); } catch (x) { /* optional */ } });
+        f.addEventListener('load', onLoad);
       }
       document.title = 'DR Lab · 23.5 · ' + L.insts.slice(0, L.n).join(' · ');
     };
     frames(L);
     document.body.appendChild(box);
+    // operator 07.12: «при загрузке компьютера 23.5 не прогрузился … пустые окна, пришлось перезагрузить страницу». The
+    // browser restored the tab at 11:39:16, the server came up at 11:40:20: each window got «connection refused» and stayed
+    // an error page. A window that has not come up (no page of 23.5 inside) is opened again every 10 s until it does.
+    const alive = f => { try { return !!(f.contentWindow && f.contentWindow.__d24); } catch (x) { return false; } };
+    setInterval(() => {
+      for (const f of [...box.children]) {
+        if (alive(f)) continue;
+        const t = +(f.dataset.tried || 0);
+        if (!t) { f.dataset.tried = Date.now(); continue; }        // give a window 10 s to load before asking again
+        if (Date.now() - t < 10000) continue;
+        // a window on the browser's error page does not take a new address reliably: a new frame takes its place
+        const h = f.src.indexOf('#'), g = document.createElement('iframe');
+        g.src = location.pathname + '?r=' + Date.now() + (h >= 0 ? f.src.slice(h) : '');
+        g.title = f.title; g.hidden = f.hidden; g.dataset.tried = Date.now();
+        g.addEventListener('load', onLoad);
+        box.replaceChild(g, f);
+      }
+    }, 5000);
     // a window says when its instrument changed (kept for the next opening) and when the number of windows is chosen
     addEventListener('message', e => {
       const m = e.data;
@@ -10486,7 +10505,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '131a0254a911';
+  const BUILD235 = '8bb373c645a9';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }

@@ -14,7 +14,7 @@ and worktrees are (→ [`STATE.md`](STATE.md)), the visual decisions one by one 
 ## 0. The picture
 
 ```
-Windows logon ──(task «DR Lab 23.5 - autostart», +45 s)──► start-dr-lab-23-5.ps1 -Autostart
+Windows logon ──(task «DR Lab 23.5 - autostart», +5 s)──► start-dr-lab-23-5.ps1 -Autostart
    │
    ├─► TradingView Desktop  --remote-debugging-port=9222   (the operator's charts, layout BASE)
    │        ▲  read-only CDP: candles, script-90 labels, circles            ▲ eye only
@@ -117,15 +117,16 @@ Parameters `-NoBrowser`, `-HistoryOnly`, `-Autostart` (implies `-NoBrowser`), `-
 Steps in order:
 1. Copies missing history files (`boxes_*`, `market_*` of nq/es/ym, `now24_validation.json`) from the main checkout's
    `lab/.runtime` (found through `git rev-parse --git-common-dir`); it never builds history itself (`:31-51`).
-2. TradingView with the CDP channel (skipped with `-HistoryOnly`), under the mutex `Local\DRLab235CandleLaunch`
-   (`:57-127`): a `TVDesktop/` answer on `127.0.0.1:9222/json/version` = already up; another owner of 9222 is reported
-   and left alone; a TradingView without the port is asked to quit by its own `--exit` (never killed) and started again
-   with `--remote-debugging-port=9222` (fallback: `node <tradingview-mcp>/src/cli/index.js launch --no-kill`); waits up
-   to 60 s for a `tradingview.com/chart` page.
-3. The server: restarted when its `source_revision` (`lab/runtime_identity.py`) or data revision changed, or it runs
+2. The server: restarted when its `source_revision` (`lab/runtime_identity.py`) or data revision changed, or it runs
    without `--integration` / `--passive-live-refresh`; found by command line `server.py --port <port>` (Windows may
    report the socket owner as PID 0), never stops a non-python process. Start: `python -u -B server.py --port 8735
    --integration --passive-live-refresh`, hidden, cwd `lab`, logs `lab/.runtime/server8735.{out,err}.log` (`:132-180`).
+3. TradingView with the CDP channel (skipped with `-HistoryOnly`), under the mutex `Local\DRLab235CandleLaunch`
+   (`:57-127`): a `TVDesktop/` answer on `127.0.0.1:9222/json/version` = already up; another owner of 9222 is reported
+   and left alone; a TradingView without the port is asked to quit by its own `--exit` (never killed) and started again
+   with `--remote-debugging-port=9222` (fallback: `node <tradingview-mcp>/src/cli/index.js launch --no-kill`); waits up
+   to 60 s for a `tradingview.com/chart` page. Since 07.12 after the server (it needs no
+   TradingView to answer; its live polling retries every 5 s): a restored browser tab finds the server sooner.
 4. Unless `-HistoryOnly`: `node tv_solo.mjs` and `node voice_page.mjs`, hidden (`:182-191`).
 5. Opens the browser unless `-NoBrowser`.
 6. NinjaTrader archive `pythonw -B nt_market_archive.py --launch-daily` when the browser opens or with `-Autostart`,
@@ -134,7 +135,7 @@ Steps in order:
 **`stop-dr-lab-23-5.*`** stops only the python server on 8735 (checks the workspace by `/api/health`); TradingView,
 `tv_solo`, `voice_page`/Edge and the archive keep running.
 
-**`autostart-dr-lab-23-5.ps1`** registers the task «DR Lab 23.5 - autostart» of the current user: at logon, 45 s
+**`autostart-dr-lab-23-5.ps1`** registers the task «DR Lab 23.5 - autostart» of the current user: at logon, 5 s (45 s until 07.12)
 delay, runs the launcher with `-Autostart`, output to `lab/.runtime/autostart.log`, 10-min limit, `IgnoreNew`;
 `-Remove` deletes it. PowerShell 5.1: the file carries a UTF-8 BOM (Cyrillic comments).
 

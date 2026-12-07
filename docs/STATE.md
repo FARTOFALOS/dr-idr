@@ -22,7 +22,7 @@ The full working stack of 23.5 (processes, ports, voice, TradingView, rules) is 
 | 23.5 → TradingView bridge (70 % / 50 % levels into the «Dark» layout only) | `lab/tv_bridge.py` inside the 23.5 server; receiver `push-levels` in the local repo `tv-palette` | never touches the layout BASE |
 | Trade journal | `lab/trades.py` every 15 min (Windows task `lab/trades_task.ps1`) | private output in `lab/.runtime/trades/` |
 | NinjaTrader M1 archive | `lab/nt_market_archive.py --launch-daily`, started by the 23.5 launcher | private output in `lab/.runtime/nt-market/` |
-| Autostart (04.12) | Windows task «DR Lab 23.5 - autostart» (`autostart-dr-lab-23-5.ps1`): the 23.5 launcher 45 s after logon | log `lab/.runtime/autostart.log` |
+| Autostart (04.12) | Windows task «DR Lab 23.5 - autostart» (`autostart-dr-lab-23-5.ps1`): the 23.5 launcher 5 s after logon (server first, TradingView after; 07.12) | log `lab/.runtime/autostart.log` |
 | Clusters' eye (04.12) | `lab/tv_solo.mjs`, started by the 23.5 launcher | guard 127.0.0.1:8749, log `lab/.runtime/tv_solo.log` |
 | Hidden voice page (04.12) | `lab/voice_page.mjs` → headless Edge with 23.5 in 3 windows, started by the 23.5 launcher | guard 8748, Edge CDP 9334 |
 
