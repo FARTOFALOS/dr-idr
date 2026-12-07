@@ -4330,7 +4330,7 @@
     const an = dom('antb');                                         // «Слой от Anthropic» (ant235.js): with TP and the candidate registry
     if (an) { an.hidden = !antAvail(); an.classList.toggle('on', antOn()); an.setAttribute('aria-pressed', antOn() ? 'true' : 'false'); }
     const ancb = dom('ancb');                                       // «От этой свечи» (anc235.js, operator 25.11)
-    if (ancb) { ancb.classList.toggle('on', ancOn()); ancb.setAttribute('aria-pressed', ancOn() ? 'true' : 'false'); }
+    if (ancb) { const on = anqOn() || ancOn(); ancb.classList.toggle('on', on); ancb.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     const ab = dom('areab');
     if (ab) { ab.textContent = '▭ Область · ' + st.ev; ab.title = 'Выбрать область ' + st.ev + ' мышью: цена или цена × время; R/X меняется вместе с текущим фокусом'; }
     // R and X are on the chart together (operator 2026-10-01): the toolbar names them, there is no switch
@@ -4775,7 +4775,7 @@
     else if (t.closest('#ev button')) { if (st.mode === 'bounds') { st.ev = t.closest('button').dataset.e; st.hover = null; if (st.pin && st.pin.k === 'pt') st.pin = null; render(true); } }
     else if (t.id === 'areab') { st.tool = !st.tool; render(true); }
     else if (t.closest('#antb')) { ANT.on = !ANT.on; st.hover = null; tip.hidden = true; render(true); }
-    else if (t.closest('#ancb')) { ANC.on = !ANC.on; ANC.memo = null; st.hover = null; st.pin = null; tip.hidden = true; render(true); }
+    else if (t.closest('#ancb')) { if (ANC.on) ANC.on = false; else anqToggle(); st.hover = null; tip.hidden = true; render(true); }   // the quiet layer (operator 07.12 night)
     else if (t.id === 'refresh21') loadDay(true);
     else if (t.id === 'back') backLive();
     else if (t.id === 'lay2') { st.menu = true; dom('menu').hidden = false; dom('cfgp').hidden = true; dom('cfgb').classList.remove('on'); dom('dayp').hidden = true; }

@@ -18,9 +18,12 @@
   //   rectangle at its two SD bounds from the left edge up to it and one label at that edge; the place's block is not
   //   drawn (its rows stay in the price column). The rules for agents: spec/ekran-24/19-ot-etoj-svechi-23-5.md.
   const ANC = { on: /(?:^|[#&])anc=1(?:&|$)/.test(location.hash), lib: {}, load: {}, Hs: [6, 12, 0], hi: 1, memo: null };
-  // the quiet layer (PROTOTYPE 07.12): squares only, over the main map, which stays whole; localStorage drlab.anq = '1'
+  // the quiet layer (07.12, on the button since 07.12 night by the operator's word «да, на кнопку»): squares only, over the
+  // main map, which stays whole; the button toggles it and remembers it in localStorage drlab.anq. The former full mode
+  // (ANC.on: the column, the bands, no places) is no longer on the button; only the address #anc=1 opens it.
   ANC.quiet = (() => { try { return localStorage.getItem('drlab.anq') === '1'; } catch (e) { return false; } })();
   const anqOn = () => ANC.quiet;
+  function anqToggle() { ANC.quiet = !ANC.quiet; ANC.memo = null; try { localStorage.setItem('drlab.anq', ANC.quiet ? '1' : '0'); } catch (e) {} }
   const ANC_MIN = 20, ANC_STEP = 0.1;   // the price cell: 0,1 SD of the DR grid, as TP-2.0 (operator 25.11: «уровни, которые относятся к DR»)
   window.__anc = ANC;   // for checks from the console
   const ancOn = () => ANC.on;

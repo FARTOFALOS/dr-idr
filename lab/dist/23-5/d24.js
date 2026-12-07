@@ -7373,7 +7373,7 @@
     const an = dom('antb');                                         // «Слой от Anthropic» (ant235.js): with TP and the candidate registry
     if (an) { an.hidden = !antAvail(); an.classList.toggle('on', antOn()); an.setAttribute('aria-pressed', antOn() ? 'true' : 'false'); }
     const ancb = dom('ancb');                                       // «От этой свечи» (anc235.js, operator 25.11)
-    if (ancb) { ancb.classList.toggle('on', ancOn()); ancb.setAttribute('aria-pressed', ancOn() ? 'true' : 'false'); }
+    if (ancb) { const on = anqOn() || ancOn(); ancb.classList.toggle('on', on); ancb.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     const ab = dom('areab');
     if (ab) { ab.textContent = '▭ Область · ' + st.ev; ab.title = 'Выбрать область ' + st.ev + ' мышью: цена или цена × время; R/X меняется вместе с текущим фокусом'; }
     // R and X are on the chart together (operator 2026-10-01): the toolbar names them, there is no switch
@@ -10329,9 +10329,12 @@
   //   rectangle at its two SD bounds from the left edge up to it and one label at that edge; the place's block is not
   //   drawn (its rows stay in the price column). The rules for agents: spec/ekran-24/19-ot-etoj-svechi-23-5.md.
   const ANC = { on: /(?:^|[#&])anc=1(?:&|$)/.test(location.hash), lib: {}, load: {}, Hs: [6, 12, 0], hi: 1, memo: null };
-  // the quiet layer (PROTOTYPE 07.12): squares only, over the main map, which stays whole; localStorage drlab.anq = '1'
+  // the quiet layer (07.12, on the button since 07.12 night by the operator's word «да, на кнопку»): squares only, over the
+  // main map, which stays whole; the button toggles it and remembers it in localStorage drlab.anq. The former full mode
+  // (ANC.on: the column, the bands, no places) is no longer on the button; only the address #anc=1 opens it.
   ANC.quiet = (() => { try { return localStorage.getItem('drlab.anq') === '1'; } catch (e) { return false; } })();
   const anqOn = () => ANC.quiet;
+  function anqToggle() { ANC.quiet = !ANC.quiet; ANC.memo = null; try { localStorage.setItem('drlab.anq', ANC.quiet ? '1' : '0'); } catch (e) {} }
   const ANC_MIN = 20, ANC_STEP = 0.1;   // the price cell: 0,1 SD of the DR grid, as TP-2.0 (operator 25.11: «уровни, которые относятся к DR»)
   window.__anc = ANC;   // for checks from the console
   const ancOn = () => ANC.on;
@@ -10844,7 +10847,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '6dee555bdd15';
+  const BUILD235 = '56ce90232247';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -12928,7 +12931,7 @@
     else if (t.closest('#ev button')) { if (st.mode === 'bounds') { st.ev = t.closest('button').dataset.e; st.hover = null; if (st.pin && st.pin.k === 'pt') st.pin = null; render(true); } }
     else if (t.id === 'areab') { st.tool = !st.tool; render(true); }
     else if (t.closest('#antb')) { ANT.on = !ANT.on; st.hover = null; tip.hidden = true; render(true); }
-    else if (t.closest('#ancb')) { ANC.on = !ANC.on; ANC.memo = null; st.hover = null; st.pin = null; tip.hidden = true; render(true); }
+    else if (t.closest('#ancb')) { if (ANC.on) ANC.on = false; else anqToggle(); st.hover = null; tip.hidden = true; render(true); }   // the quiet layer (operator 07.12 night)
     else if (t.id === 'refresh21') loadDay(true);
     else if (t.id === 'back') backLive();
     else if (t.id === 'lay2') { st.menu = true; dom('menu').hidden = false; dom('cfgp').hidden = true; dom('cfgb').classList.remove('on'); dom('dayp').hidden = true; }

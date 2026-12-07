@@ -284,7 +284,7 @@ not built.
 | `matrix235.js` | the 27.10 time × SD table, now only `#tp=0` and the «Клетки» layer |
 | `sweeps235.js` | «Съёмы лоу» SW-0.1, off by default |
 | `time_sd235.js` | retired 26.10 view, route kept |
-| `anc235.js`, `ant235.js` | «От этой свечи» (`#anc=1`), «Слой от Anthropic» (`#ant=1`); PROTOTYPE 07.12 behind `localStorage drlab.anq = '1'`: the quiet layer of «От этой свечи» over the main map (`anqChart`) — of each place its one 5 min × 0.1 SD cell with the most ends, at most 3 per side (densest first), the number = share of all M similar sessions whose M5 crossed that cell; not on the button until the operator accepts |
+| `anc235.js`, `ant235.js` | «От этой свечи» (`#anc=1`), «Слой от Anthropic» (`#ant=1`); since 07.12 night ON THE BUTTON (operator: «да, на кнопку»; state kept in `localStorage drlab.anq`; the old full mode only by `#anc=1`): the quiet layer of «От этой свечи» over the main map (`anqChart`) — of each place its one 5 min × 0.1 SD cell with the most ends, at most 3 per side (densest first), the number = share of all M similar sessions whose M5 crossed that cell |
 | `continuations.js`, `pullbacks.js`, `integration.js` | candidate trials (PB-0.1 off) |
 | `panel.js` | «Сводка»: DR outcome of the whole family (+ «день недели / все дни») and the notifications; the inspector details |
 
