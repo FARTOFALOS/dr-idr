@@ -5076,10 +5076,12 @@
         if (!stdShown(s, l)) continue;
         const inPlay = play === l.dir, ss = stdState(s, l);
         if (tpm && tpm(l)) line(l.p, cfg.X, on ? 1 : 0.9, 1.6, []);   // operator 03.12: the 70/50 blue, solid, no dash
-        else if (ss === 'taken') { c.lineCap = 'round'; line(l.p, C.std, on ? 1 : 0.5 * cfg.stdA / 100, 1.6, [0.1, 4.5]); c.lineCap = 'butt'; }
-        else if (ss === 'next') line(l.p, mixW(C.stdOn, 0.35), on ? 1 : Math.min(1, 1.25 * cfg.stdA / 100), 1.6, []);
-        else if (ss === 'far') line(l.p, C.std, on ? 1 : 0.6 * cfg.stdA / 100, 1, []);
-        else line(l.p, C.std, on ? 1 : (inPlay ? cfg.stdA : cfg.stdOffA) / 100, 1, []);
+        // operator 07.12 (night): «standard deviation, даже пройденные, более их крупными и пунктир более заметным … они
+        // более важны мне»: a passed step is a clear dash (was a faint dotted line), every step a little thicker
+        else if (ss === 'taken') line(l.p, C.std, on ? 1 : Math.min(1, 0.95 * cfg.stdA / 100), 1.5, [6, 4]);
+        else if (ss === 'next') line(l.p, mixW(C.stdOn, 0.35), on ? 1 : Math.min(1, 1.25 * cfg.stdA / 100), 1.8, []);
+        else if (ss === 'far') line(l.p, C.std, on ? 1 : 0.85 * cfg.stdA / 100, 1.3, []);
+        else line(l.p, C.std, on ? 1 : (inPlay ? cfg.stdA : cfg.stdOffA) / 100, 1.3, []);
       } else if (l.type === 'dr') line(l.p, s.k === 'RDR' ? '#FFFFFF' : mixHex(styOf(s.k).col, sideCol(s, C.dr), 0.3), on ? 1 : cfg.drA / 100, s.k === 'RDR' ? Math.max(2.2, +cfg.drW) - 1 : styOf(s.k).w + 0.3, []);   // RDR: 1.2 px (operator 03.12: one less, «чересчур жирная»)
       else if (l.type === 'idr') line(l.p, s.k === 'RDR' ? '#E6E9EE' : mixHex(styOf(s.k).col, sideCol(s, C.idr), 0.3), on ? 1 : cfg.idrA / 100, s.k === 'RDR' ? Math.max(1.6, +cfg.idrW) : styOf(s.k).w, DASH[cfg.idrDash] || []);
       // fifth round: the IDR midpoint was too weak — a solid line, a little stronger, with its «0,5» tag (drawTags)
@@ -6271,7 +6273,9 @@
         if (K && l.type === 'std') { items.push({ y: V.Y(l.p), text: l.name, col: kc, pr: 3, big: 1, ring: 1, wfill: K.dr && K.hit == null }); continue; }
         // operator 03.12 (later): the step at the 70 % / 50 % level — in the 70/50 blue, NOT circled (circles = knots only)
         if (tpm && tpm(l)) { items.push({ y: V.Y(l.p), text: l.name, col: rgba(cfg.X, ss === 'taken' ? 0.6 : 1), pr: 3, big: 1 }); continue; }
-        items.push({ y: V.Y(l.p), text: (l.type === 'std' ? '' : s.k + ' ') + l.name, col: kc || (ss === 'taken' ? C.text3 : ss === 'next' ? '#FFFFFF' : col), pr: K || ss === 'next' ? 3 : l.type === 'std' ? 1 : 2, big: ss === 'next' ? 1 : 0 });
+        // operator 07.12 (night): the step names larger, a passed one readable (was text3, 9 px)
+        items.push({ y: V.Y(l.p), text: (l.type === 'std' ? '' : s.k + ' ') + l.name, col: kc || (ss === 'taken' ? rgba(C.std, 0.85) : ss === 'next' ? '#FFFFFF' : col), pr: K || ss === 'next' ? 3 : l.type === 'std' ? 1 : 2, big: ss === 'next' ? 1 : 0,
+          font: l.type === 'std' && ss !== 'next' ? '600 ' + (cfg.lineLbl) + 'px ' + FONT : undefined });
       }
     }
     // operator 02.12: a past session is named at the right only while its line is carried forward (it earned its length
@@ -10815,7 +10819,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = 'cd7dd0504426';
+  const BUILD235 = '9928ce2c3e01';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }

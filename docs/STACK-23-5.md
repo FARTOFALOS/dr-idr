@@ -614,7 +614,7 @@ ignored — a page built before that day still sends one after the break); retri
 Unnamed. Look = 23.5 (`tpReachLines`): rays from the session start, width 2, solid while ahead, the whole line dashed
 and at 0.75 alpha once touched. The touch is the page's own `tpLvlHit` (the same as the screen's dash), sent as `hit`;
 the bridge keeps a touch for the rest of the session (`_touched`), so a page built before the flag cannot turn a line
-solid again. Removes only its own rays (recorded ids per layout and the «· 23.5» text). Off unless `enabled` or
+solid again. Removes only its own rays (recorded ids per layout and the label «70% · +1.1»; the « · 23.5» suffix dropped 07.12 night, operator: «лишние данные»). Off unless `enabled` or
 `DR_TV_BRIDGE=1` (enabled on this machine); errors only to `live/tv_bridge.log`. After a change of `tv_bridge.py` or
 `dr_voice.py` the server must be restarted (the launcher does it when the code changed); the open pages and the hidden
 voice page need a reload to send the new fields.

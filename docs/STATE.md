@@ -19,7 +19,7 @@ The full working stack of 23.5 (processes, ports, voice, TradingView, rules) is 
 | Screen 23.5 (the working screen; ▥ = 1/2/3 instrument windows YM · ES · NQ, ⤢ = one window on the whole page) | the main checkout `C:\Users\Admin\Claude\dr-idr`, branch `main` | `127.0.0.1:8735/23-5/`, shortcut «DR Lab 23.5» → `start-dr-lab-23-5.cmd` |
 | Screen 24 with R9 (for practice) | worktree `.worktrees/ekran-24-r9`, branch `ekran-24-r9` | `127.0.0.1:8741`, shortcut «DR Lab 24» |
 | Screen 24 classic / integration | the main checkout | `start-dr-lab.cmd` (8767), shortcut «DR Lab — интеграция» |
-| 23.5 → TradingView bridge (70 % / 50 % levels into «Dark» and, since 07.12 on the operator's word, BASE; dashed once touched) | `lab/tv_bridge.py` inside the 23.5 server; receiver `push-levels` in the local repo `tv-palette` | writes only its own «· 23.5» rays |
+| 23.5 → TradingView bridge (70 % / 50 % levels into «Dark» and, since 07.12 on the operator's word, BASE; dashed once touched) | `lab/tv_bridge.py` inside the 23.5 server; receiver `push-levels` in the local repo `tv-palette` | writes only its own rays (label «70% · +1.1», since 07.12 night without « · 23.5») |
 | Trade journal | `lab/trades.py` every 15 min (Windows task `lab/trades_task.ps1`) | private output in `lab/.runtime/trades/` |
 | NinjaTrader M1 archive | `lab/nt_market_archive.py --launch-daily`, started by the 23.5 launcher | private output in `lab/.runtime/nt-market/` |
 | Autostart (04.12) | Windows task «DR Lab 23.5 - autostart» (`autostart-dr-lab-23-5.ps1`): the 23.5 launcher 5 s after logon (server first, TradingView after; 07.12) | log `lab/.runtime/autostart.log` |
@@ -71,7 +71,7 @@ result back as a commit on `main`.
    03.12 added `draw235_page.mjs` (drawing tools as in TradingView) and `dblwin235_page.mjs` (double click: windows ↔ one).
    Later on 03.12: `notify235_page.mjs` (the notifications of the day in «Сводка»: the voice journal `GET /api/voice/events`,
    lab/dr_voice.py; «Сводка» of 23.5 holds only the DR outcome and the notifications).
-9. Script «90» in TradingView (BASE, all 4 panes) is v127 since 07.12 night (the auto DR grid from 0.5, no 0.25) (v126 07.12 evening; v125: knot names in the order of time; v126: the forming box in the knots, as 23.5) (v122: knots on both sides all day; v123: the
+9. Script «90» in TradingView (BASE, all 4 panes) is v130 since 07.12 night (knot rings next to the current bar; v127: the auto DR grid from 0.5, no 0.25) (v126 07.12 evening; v125: knot names in the order of time; v126: the forming box in the knots, as 23.5) (v122: knots on both sides all day; v123: the
    «Кластеры DR» solo input, docs/STACK-23-5.md 6.4; v124: thicker knots, both rings named, coloured names, white knots); v121 (03.12 RDR): reached knots grey; v120: ±10 symmetric (v118) and the STD knots of DR Lab
    23.5 (same sessions, steps, tolerance; meaning/13, entry 03.12 morning). Its own repository is the private
    `FARTOFALOS/TRADING` (`90.pine` = v120, all 120 TradingView versions in `history/tradingview/`, CHANGELOG v82–v120).
