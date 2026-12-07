@@ -19,7 +19,7 @@ The full working stack of 23.5 (processes, ports, voice, TradingView, rules) is 
 | Screen 23.5 (the working screen; ▥ = 1/2/3 instrument windows YM · ES · NQ, ⤢ = one window on the whole page) | the main checkout `C:\Users\Admin\Claude\dr-idr`, branch `main` | `127.0.0.1:8735/23-5/`, shortcut «DR Lab 23.5» → `start-dr-lab-23-5.cmd` |
 | Screen 24 with R9 (for practice) | worktree `.worktrees/ekran-24-r9`, branch `ekran-24-r9` | `127.0.0.1:8741`, shortcut «DR Lab 24» |
 | Screen 24 classic / integration | the main checkout | `start-dr-lab.cmd` (8767), shortcut «DR Lab — интеграция» |
-| 23.5 → TradingView bridge (70 % / 50 % levels into the «Dark» layout only) | `lab/tv_bridge.py` inside the 23.5 server; receiver `push-levels` in the local repo `tv-palette` | never touches the layout BASE |
+| 23.5 → TradingView bridge (70 % / 50 % levels into «Dark» and, since 07.12 on the operator's word, BASE; dashed once touched) | `lab/tv_bridge.py` inside the 23.5 server; receiver `push-levels` in the local repo `tv-palette` | writes only its own «· 23.5» rays |
 | Trade journal | `lab/trades.py` every 15 min (Windows task `lab/trades_task.ps1`) | private output in `lab/.runtime/trades/` |
 | NinjaTrader M1 archive | `lab/nt_market_archive.py --launch-daily`, started by the 23.5 launcher | private output in `lab/.runtime/nt-market/` |
 | Autostart (04.12) | Windows task «DR Lab 23.5 - autostart» (`autostart-dr-lab-23-5.ps1`): the 23.5 launcher 5 s after logon (server first, TradingView after; 07.12) | log `lab/.runtime/autostart.log` |

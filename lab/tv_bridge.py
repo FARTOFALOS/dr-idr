@@ -1,12 +1,12 @@
-"""Bridge 23.5 → TradingView Desktop (prototype, operator 02.12.2026: only the layout «Dark» JQAY3Tb6).
+"""Bridge 23.5 → TradingView Desktop (operator 02.12.2026: the layout «Dark» JQAY3Tb6; 07.12: BASE kUwtVNuo too).
 
 The page 23.5 is the initiator, TradingView is passive. dr_voice.set_levels (POST /api/voice/levels from
 tp235.js::tpVoice) calls on_levels; the levels 70 % / 50 % are sent to TradingView only when they appeared, changed, or
-the instrument's session changed. At the session end (SESS end of app.js) one timer removes them. Nothing polls TV.
-The receiver is tv-palette/tools/push-levels.mjs (node, CDP 9222): it writes only into windows of the configured layout.
+the instrument's session changed, or price touched one (then the whole line turns dashed, as on 23.5). At the session end (SESS end of app.js) one timer removes them. Nothing polls TV.
+The receiver is tv-palette/tools/push-levels.mjs (node, CDP 9222): it writes only into windows of the configured layouts.
 
 Off unless lab/.runtime/tv_bridge.json has "enabled": true or DR_TV_BRIDGE=1. Config keys: enabled, node, script,
-layout_id, color. Errors go to lab/.runtime/live/tv_bridge.log only: 23.5 and the voice never depend on the bridge.
+layout_ids, color. Errors go to lab/.runtime/live/tv_bridge.log only: 23.5 and the voice never depend on the bridge.
 """
 import datetime as dt
 import json
@@ -23,7 +23,7 @@ CONFIG = ROOT / '.runtime' / 'tv_bridge.json'
 LOG = ROOT / '.runtime' / 'live' / 'tv_bridge.log'
 ET = ZoneInfo('America/New_York')
 DEFAULTS = dict(enabled=False, node='node', script=r'C:\Users\Admin\Claude\tv-palette\tools\push-levels.mjs',
-                layout_id='JQAY3Tb6', color='#72A9EC')          # color = cfg.X of design/sozvezdiya-23-5/src/app.js
+                layout_ids=['JQAY3Tb6'], color='#2F8CFF')       # color = TP_BLUE of design/sozvezdiya-23-5/src/tp235.js
 # app.js SESS, minutes of the ET day (ADR starts the evening before)
 SESS = dict(ADR=(-270, 120), ODR=(180, 510), RDR=(570, 960))
 NO_TARGET_RETRY = 300    # «Dark» not open: an identical page push retries at most every 5 min
@@ -33,6 +33,7 @@ _sent = {}       # instrument -> signature last delivered
 _session = {}    # instrument -> session key last delivered
 _no_target = {}  # instrument -> time of the last 'no-target'
 _timers = {}     # instrument -> session-end timer
+_touched = set() # (instrument, session, q, price): a touch is never undone within the session, whatever page says less
 _queue = queue.Queue()
 _worker = None
 
@@ -76,8 +77,14 @@ def _sd(price, side, edge, width):
     return '0' if abs(v) < 1e-9 else ('+' if v > 0 else '−') + (f'{abs(v):.1f}' if abs(v * 10 - round(v * 10)) < 1e-6 else f'{abs(v):.2f}')
 
 
-def on_levels(inst, session, side, edge, width, levels):
-    """levels: [(q, price, since)] as dr_voice keeps them. Never raises."""
+def on_levels(inst, session, side, edge, width, levels, hits=None):
+    """levels: [(q, price, since)] as dr_voice keeps them; hits: {(q, price): touched}. Never raises."""
+    hits = hits or {}
+    with _lock:
+        for q, p, _ in levels:
+            if hits.get((q, p)):
+                _touched.add((inst, session, int(q), round(float(p), 2)))
+    hit = lambda q, p: (inst, session, int(q), round(float(p), 2)) in _touched
     try:
         c = _cfg()
         if not c['enabled']:
@@ -85,16 +92,16 @@ def on_levels(inst, session, side, edge, width, levels):
         start, end = _session_bounds(session)
         if time.time() >= end:
             levels = []     # operator 02.12: after the session's end its lines go, even if the page still shows them
-        sig = (session, tuple(sorted((int(q), round(float(p), 2)) for q, p, _ in levels)))
+        sig = (session, tuple(sorted((int(q), round(float(p), 2), hit(q, p)) for q, p, _ in levels)))
         with _lock:
             if _sent.get(inst) == sig:
                 if not (inst in _no_target and time.time() - _no_target[inst] > NO_TARGET_RETRY):
                     _log(f'{inst} {session}: same levels, nothing sent')
                     return
             _sent[inst] = sig
-        payload = dict(layout_id=c['layout_id'], instrument=inst, session=session, start=start, color=c['color'],
-                       levels=[dict(q=int(q), price=round(float(p), 2), sd=_sd(float(p), side, edge, width))
-                               for q, p, _ in levels])
+        payload = dict(layout_ids=c['layout_ids'], instrument=inst, session=session, start=start, color=c['color'],
+                       levels=[dict(q=int(q), price=round(float(p), 2), sd=_sd(float(p), side, edge, width),
+                                    hit=hit(q, p)) for q, p, _ in levels])
         _enqueue(inst, payload, c)
         _arm_end_timer(inst, session, end)
     except Exception as e:
@@ -120,7 +127,7 @@ def _session_ended(inst, session):
             return                                  # a newer session already replaced the lines
         _sent[inst] = (session, ())
     _log(f'{inst} {session}: session ended, removing lines')
-    _enqueue(inst, dict(layout_id=c['layout_id'], instrument=inst, session=session, start=0, color=c['color'], levels=[]), c)
+    _enqueue(inst, dict(layout_ids=c['layout_ids'], instrument=inst, session=session, start=0, color=c['color'], levels=[]), c)
 
 
 def _enqueue(inst, payload, c):
@@ -141,7 +148,7 @@ def _work():
                                encoding='utf-8', timeout=60, cwd=str(Path(c['script']).parent.parent),
                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             line = (r.stdout.strip().splitlines() or [''])[-1]
-            _log(f"{inst} {payload['session']} {[(x['q'], x['price']) for x in payload['levels']]} -> rc {r.returncode} {line}"
+            _log(f"{inst} {payload['session']} {[(x['q'], x['price'], 'hit' if x['hit'] else '') for x in payload['levels']]} -> rc {r.returncode} {line}"
                  + (f' stderr: {r.stderr.strip()[-300:]}' if r.returncode else ''))
             status = json.loads(line).get('status') if line.startswith('{') else None
             with _lock:

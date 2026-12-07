@@ -290,12 +290,23 @@
   let TP_VOICE = { sig: null, t: 0 };
   function tpVoice(ctx) {
     const F = ctx.F;
-    if (!F || !F._tp || !F._tp.w || F.brk || A.src !== 'live' || st.rp != null || !ctx.s) return;
+    if (!F || A.src !== 'live' || st.rp != null || !ctx.s) return;
+    // operator 07.12 (TradingView BASE): after the DR break the screen drops the lines, so the page hands over none — the
+    // bridge then removes them on TradingView too (the voice already stops counting at the break, lab/dr_voice.py)
+    if (F.brk && (F.side === 1 || F.side === -1) && F.w0 > 0) {
+      const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels: [], w1: null }), t = Date.now();
+      if (body === TP_VOICE.sig && t - TP_VOICE.t < 60000) return;
+      TP_VOICE = { sig: body, t };
+      fetch('/api/voice/levels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch(() => {});
+      return;
+    }
+    if (!F._tp || !F._tp.w || F.brk) return;
     // operator 04.12: the voice says the 70 % / 50 % of the window at rest (today's window, else W1) whoever looks: a hovered
     // or pinned window is the operator's look, not the voice's, so every page (his and the hidden voice page,
     // lab/voice_page.mjs) hands over the same levels
     if (F._tp.hover || F._tp.why === 'pin') return;
-    const levels = tpLevels(F).filter(L => L.p.pct != null).map(L => ({ q: L.q, price: F.u2p(L.k / 10) }));
+    // operator 07.12: «перенеси на бейс» — the bridge draws them on TradingView as here: dashed whole once touched (hit)
+    const levels = tpLevels(F).filter(L => L.p.pct != null).map(L => ({ q: L.q, price: F.u2p(L.k / 10), hit: tpLvlHit(F, ctx, L) != null }));
     // operator 04.12: the voice also says when the family's pullback window W1 begins and ends (day minutes, as the server's)
     const W1 = F._tp.clock && F._tp.clock.windows.W1, w1 = W1 ? [F.f + 15 * W1[0], F.f + 15 * W1[1]] : null;
     const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels, w1 }), t = Date.now();

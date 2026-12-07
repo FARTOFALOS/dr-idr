@@ -24,7 +24,7 @@ Windows logon ──(task «DR Lab 23.5 - autostart», +5 s)──► start-dr-l
    │     │      → lab/.runtime/live/{nq,es,ym}.json
    │     ├─ dr_voice.py: events → dr_speak.ps1 (Windows voice) → journal sqlite
    │     ├─ knots235.py (once a minute), circles90.py (3-6-9 minutes)
-   │     ├─ tv_bridge.py → tv-palette push-levels → layout «Dark» only
+   │     ├─ tv_bridge.py → tv-palette push-levels → layouts «Dark» and BASE
    │     └─ serves lab/dist/23-5 (the page) and /api/*
    │
    ├─► node tv_solo.mjs  (:8749)  eye of «Кластеры DR» → hides / restores the pane's other studies
@@ -477,7 +477,8 @@ body ≤ 10 kB, `lab/server.py:250`) at most once a minute per change:
 Only the window «at rest» is sent (today's window, else W1); a window under the mouse or pinned is the operator's look,
 not the voice's (`F._tp.hover`, `why === 'pin'`). `dr_voice.set_levels` keeps them in memory with the time each price was
 first seen; a level already reached before it was handed over is not said. The same levels also go to TradingView
-«Dark» through `lab/tv_bridge.py` (off unless configured; never BASE).
+«Dark» and BASE through `lab/tv_bridge.py` (off unless configured), each with its touched flag; after the DR break the page
+hands over an empty list (the screen drops the lines, so TradingView does too).
 
 ### 5.4 The hidden voice page (always on)
 
@@ -515,7 +516,7 @@ not grey).
 
 | Layout | Role | An agent may write? |
 |---|---|---|
-| **BASE** | the operator's trading layout, in all his TradingView windows, autosave on | **only on his explicit word for that change**; then the same change on every pane that holds the study |
+| **BASE** | the operator's trading layout, in all his TradingView windows, autosave on | **only on his explicit word for that change**; then the same change on every pane that holds the study. Standing word 07.12: the 23.5 bridge writes its blue 70 % / 50 % here |
 | **«Dark»** | the accepted dark palette (25.11) and the target of the 23.5 bridge; opened in an extra tab | yes, through the tv-palette tools |
 | Unnamed | held a rejected «BASE · dark» attempt, restored | no |
 | «dow» | test bench layout | tests only, restore after |
@@ -553,14 +554,20 @@ cluster break is NOT voiced yet (his decision, 04.12).
 (the ones he had hidden himself stay hidden). The first state seen is taken as is. Touches only visibility, never
 inputs or the study list. Single instance on 8749; log `lab/.runtime/tv_solo.log`.
 
-### 6.5 Bridge 23.5 → «Dark»
+### 6.5 Bridge 23.5 → «Dark» and BASE
 
 `lab/tv_bridge.py` inside the server: on `POST /api/voice/levels` it queues the 70 % / 50 % and runs the private
-receiver `tv-palette/tools/push-levels.mjs` (stdin JSON) only when levels appear, change or the session changes; cleared
-at the session end; retried at most every 5 min if «Dark» is closed. The receiver writes only into windows whose layout
-is «Dark» (never BASE or Unnamed): rays from the session start, 70 % solid, 50 % dashed; removes only its own rays
-(recorded ids and the «· 23.5» text). Off unless `lab/.runtime/tv_bridge.json` `enabled` or `DR_TV_BRIDGE=1` (enabled
-on this machine); errors only to `live/tv_bridge.log`.
+receiver `tv-palette/tools/push-levels.mjs` (stdin JSON) only when levels appear, change, get touched or the session
+changes; cleared at the session end and after the DR break (the page then sends `levels: []`); retried at most every
+5 min if no target layout is open. Config `lab/.runtime/tv_bridge.json`: `layout_ids` (since 07.12 `["JQAY3Tb6",
+"kUwtVNuo"]` = «Dark» and BASE, operator 07.12 «сделай в бейс»), `color` `#2F8CFF` (TP_BLUE). The receiver never writes
+Unnamed. Look = 23.5 (`tpReachLines`): rays from the session start, width 2, solid while ahead, the whole line dashed
+and at 0.75 alpha once touched. The touch is the page's own `tpLvlHit` (the same as the screen's dash), sent as `hit`;
+the bridge keeps a touch for the rest of the session (`_touched`), so a page built before the flag cannot turn a line
+solid again. Removes only its own rays (recorded ids per layout and the «· 23.5» text). Off unless `enabled` or
+`DR_TV_BRIDGE=1` (enabled on this machine); errors only to `live/tv_bridge.log`. After a change of `tv_bridge.py` or
+`dr_voice.py` the server must be restarted (the launcher does it when the code changed); the open pages and the hidden
+voice page need a reload to send the new fields.
 
 ### 6.6 Alerts
 
@@ -585,7 +592,7 @@ delete that script.
 
 ### 6.8 What an agent may do on TradingView
 
-May: passive reads over CDP; compile checks; write into «Dark» through the bridge or tv-palette tools; test layouts
+May: passive reads over CDP; compile checks; write into «Dark» (and BASE, 70 % / 50 % only) through the bridge or tv-palette tools; test layouts
 (restored after). Only on the operator's explicit word: any write to BASE (study versions, add/remove, inputs,
 drawings), saving a new version of «90» or «Кластеры DR», deleting test scripts or alerts, restarting TradingView outside
 the launcher. Never: RIZ; Unnamed; editing original scripts in place; deleting the alert script; printing tokens or

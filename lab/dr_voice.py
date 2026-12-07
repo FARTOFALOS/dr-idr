@@ -68,6 +68,7 @@ def set_levels(req):
         keep = {} if old is None or (old['side'], old['edge'], old['width']) != (side, edge, width) else {
             (q, p): t for q, p, t in old['levels']}
         levels = []
+        hits = {}    # operator 07.12: touched (the page's tpLvlHit) — only the TradingView bridge draws it (dashed)
         # the family's pullback window W1 in day minutes [start, end) (operator 04.12: «W1 начинается / закончилось»)
         w1 = req.get('w1')
         w1 = (float(w1[0]), float(w1[1])) if isinstance(w1, (list, tuple)) and len(w1) == 2 and float(w1[0]) < float(w1[1]) else None
@@ -75,10 +76,11 @@ def set_levels(req):
             q, p = int(x['q']), float(x['price'])
             if q not in (70, 50): raise ValueError('level q')
             levels.append((q, p, keep.get((q, p), now)))
+            hits[(q, p)] = x.get('hit')     # None: a page built before 07.12 does not say
         _levels[(inst, session)] = dict(side=side, edge=edge, width=width, levels=levels, w1=w1)
     try:   # prototype 02.12.2026: the same levels to TradingView «Dark» (lab/tv_bridge.py; off unless configured)
         import tv_bridge
-        tv_bridge.on_levels(inst, session, side, edge, width, levels)
+        tv_bridge.on_levels(inst, session, side, edge, width, levels, hits)
     except Exception:
         pass
     return dict(ok=True, levels=len(levels))

@@ -4426,7 +4426,7 @@
     if (!continuationMode()) drawNow(c, ctx);
     if (F && F._tp && st.mode === 'bounds' && !continuationMode() && antOn() && !ancOn()) antChart(c, ctx);   // «Слой от Anthropic» (ant235.js)
     if (F && F._tp && st.mode === 'bounds' && !continuationMode() && !antOn() && !ancOn()) tpReachChart(c, ctx);   // the levels 70 / 50 over the chart (operator 24.11)
-    if (F && F._tp) tpVoice(ctx);   // their voice on the minute data (lab/dr_voice.py), whatever is drawn
+    if (F) tpVoice(ctx);   // (operator 07.12: also after a break, to drop them on TradingView) their voice on the minute data (lab/dr_voice.py), whatever is drawn
     if (F && !continuationMode() && !ancOn()) drawLink(c, mapCtx);
     if (V.tpWindowMarker) drawVisitRing(c, V.tpWindowMarker.F, V.tpWindowMarker.marker);
     if (F && st.mode === 'bounds' && !ancOn()) drawPair(c, mapCtx);
@@ -9152,12 +9152,23 @@
   let TP_VOICE = { sig: null, t: 0 };
   function tpVoice(ctx) {
     const F = ctx.F;
-    if (!F || !F._tp || !F._tp.w || F.brk || A.src !== 'live' || st.rp != null || !ctx.s) return;
+    if (!F || A.src !== 'live' || st.rp != null || !ctx.s) return;
+    // operator 07.12 (TradingView BASE): after the DR break the screen drops the lines, so the page hands over none — the
+    // bridge then removes them on TradingView too (the voice already stops counting at the break, lab/dr_voice.py)
+    if (F.brk && (F.side === 1 || F.side === -1) && F.w0 > 0) {
+      const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels: [], w1: null }), t = Date.now();
+      if (body === TP_VOICE.sig && t - TP_VOICE.t < 60000) return;
+      TP_VOICE = { sig: body, t };
+      fetch('/api/voice/levels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch(() => {});
+      return;
+    }
+    if (!F._tp || !F._tp.w || F.brk) return;
     // operator 04.12: the voice says the 70 % / 50 % of the window at rest (today's window, else W1) whoever looks: a hovered
     // or pinned window is the operator's look, not the voice's, so every page (his and the hidden voice page,
     // lab/voice_page.mjs) hands over the same levels
     if (F._tp.hover || F._tp.why === 'pin') return;
-    const levels = tpLevels(F).filter(L => L.p.pct != null).map(L => ({ q: L.q, price: F.u2p(L.k / 10) }));
+    // operator 07.12: «перенеси на бейс» — the bridge draws them on TradingView as here: dashed whole once touched (hit)
+    const levels = tpLevels(F).filter(L => L.p.pct != null).map(L => ({ q: L.q, price: F.u2p(L.k / 10), hit: tpLvlHit(F, ctx, L) != null }));
     // operator 04.12: the voice also says when the family's pullback window W1 begins and ends (day minutes, as the server's)
     const W1 = F._tp.clock && F._tp.clock.windows.W1, w1 = W1 ? [F.f + 15 * W1[0], F.f + 15 * W1[1]] : null;
     const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels, w1 }), t = Date.now();
@@ -10574,7 +10585,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '327a6c279598';
+  const BUILD235 = '00dcc126ebe4';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }

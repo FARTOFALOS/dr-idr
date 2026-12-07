@@ -1383,7 +1383,7 @@
     if (!continuationMode()) drawNow(c, ctx);
     if (F && F._tp && st.mode === 'bounds' && !continuationMode() && antOn() && !ancOn()) antChart(c, ctx);   // «Слой от Anthropic» (ant235.js)
     if (F && F._tp && st.mode === 'bounds' && !continuationMode() && !antOn() && !ancOn()) tpReachChart(c, ctx);   // the levels 70 / 50 over the chart (operator 24.11)
-    if (F && F._tp) tpVoice(ctx);   // their voice on the minute data (lab/dr_voice.py), whatever is drawn
+    if (F) tpVoice(ctx);   // (operator 07.12: also after a break, to drop them on TradingView) their voice on the minute data (lab/dr_voice.py), whatever is drawn
     if (F && !continuationMode() && !ancOn()) drawLink(c, mapCtx);
     if (V.tpWindowMarker) drawVisitRing(c, V.tpWindowMarker.F, V.tpWindowMarker.marker);
     if (F && st.mode === 'bounds' && !ancOn()) drawPair(c, mapCtx);
