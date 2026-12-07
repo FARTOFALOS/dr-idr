@@ -3620,7 +3620,7 @@
     const used = [], ink = (x, y, w, fs) => { if (NAR) { c.fillStyle = 'rgba(11,12,16,.62)'; c.fillRect(x - 1.5, y - fs / 2 - 1, w + 3, fs + 2); } };
     const free = (y, fs, xa, xb) => !used.some(u => Math.abs(u[0] - y) < (u[1] + fs) / 2 + 1 && u[2] < xb + 2 && u[3] > xa - 2);
     // operator 24.11: the rows of the level words (70 % / 50 %) stay free of the column's own percentages
-    if (F._tp && !(typeof antOn === 'function' && antOn())) for (const y of tpReachRows(F, top0, bot0)) used.push([y, 14, A_.x, A_.x + A_.w]);
+    if (F._tp && !(typeof antOn === 'function' && antOn())) for (const y of tpReachRows(F, top0, bot0, ctx)) used.push([y, 14, A_.x, A_.x + A_.w]);
     for (const L of labels.sort((a, b) => (+!!focusRow(b.ev, b.k) - +!!focusRow(a.ev, a.k)) || (b.on - a.on) || (b.pk - a.pk) || (b.n - a.n))) {
       if (focusRow(L.ev, L.k)) {
         const fs = (focus.active ? 13 : 9) * cfg.colSize / 100 * (NAR ? 0.82 : 1), wt = focus.active ? '700 ' : '';

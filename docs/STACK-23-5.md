@@ -378,6 +378,11 @@ not built.
   since the window's start, dashed `[6,4]` and dimmer after** (03.12 rule, restored 04.12 after the executor had dropped
   it in a081999); never touched = solid to the edge. In the column: words «70% · +1,2» 11.5 px (10 px in a narrow column),
   dashed once touched.
+- **Earlier windows' reached levels stay** (operator 07.12 night: «если при V1 были достигнуты уже 50-70 … пускай тускло,
+  но … светятся»): when the window on screen is a later one (today's deepest point moved on, or a pin / hover), the 70 % /
+  50 % of every earlier window that price already traded at today (touch from the session start) stay — `tpPrior`:
+  width 1.5, dash `[4,4]`, alpha 0.6 / 0.48; in the column «W1 · 70% · −0,6» (narrow: «W1 70%»). Never touched = not kept;
+  a level at the price of a line already drawn is not drawn twice. The window families come from `tpView` (`_tp.byW`).
 - **After the DR break the lines stay** to the session end (operator 07.12: «50-70 не удаляется, даже если DR сломан …
   остаются до конца временного окна»). The break view (the break family) has no TP; `tpKeep` (`tp235.js`) builds the
   confirmation family's view on the last M5 before the breaking one (`sess(…, failed − 5)`, its window at rest, no pin)

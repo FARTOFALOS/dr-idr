@@ -159,7 +159,8 @@
     if (!T) return null;
     // a window is shown only with sessions in it (a window of the clock may hold none: a tiny family, today's point late)
     const tp = T.tpc, h = st.hover, has = w => !!(w && tp.windows[w] && tpCount(tp, tp.windows[w][0], tp.windows[w][1]));
-    for (const w of TP_WINDOWS) if (has(w)) tpSnap(D, s, w, T);            // every window's family at once: a hover switches without waiting
+    const byW = {};                                                         // every window's family at once: a hover switches without waiting
+    for (const w of TP_WINDOWS) if (has(w)) byW[w] = tpSnap(D, s, w, T);   // (and the earlier windows' 70 / 50 stay: tpPrior)
     // TP-2.0 §6.3: a pinned window; else the window of today's deepest point so far (it becomes the pullback before the
     // top if the move makes a new top); else W1
     const today = tpToday(F0, Object.assign({ D }, cx || {}), tp), rest = has(TP.pin) ? TP.pin : today && has(today.w) ? today.w : has('W1') ? 'W1' : TP_WINDOWS.find(has) || null;
@@ -170,9 +171,9 @@
     if (TP.last !== w) { TP.last = w; if (st.pin && ['pt', 'zone', 'mcell'].includes(st.pin.k)) st.pin = null; }
     const why = has(TP.pin) && w === TP.pin ? 'pin' : today && w === today.w ? 'today' : 'none';
     const hover = w !== rest;          // a window under the mouse: shown, never handed to the voice (operator 04.12)
-    const key = G.r.snapshot_id + '|' + T.r.snapshot_id + '|' + F0.r.snapshot_id + '|' + why + '|' + hover + '|' + (today ? today.T + ':' + today.lo : '');
+    const key = G.r.snapshot_id + '|' + T.r.snapshot_id + '|' + F0.r.snapshot_id + '|' + why + '|' + hover + '|' + (today ? today.T + ':' + today.lo : '') + '|' + TP_WINDOWS.map(k => byW[k] ? 1 : 0).join('');
     if (G._tpv && G._tpv._tpKey === key) return G._tpv;
-    return (G._tpv = Object.assign({}, G, { _tp: { T, A: F0, clock: tp, w, x: w ? G.tpx : null, xc: w ? G.tpxc : null, today, why, hover }, _tpKey: key }));
+    return (G._tpv = Object.assign({}, G, { _tp: { T, A: F0, clock: tp, w, x: w ? G.tpx : null, xc: w ? G.tpxc : null, today, why, hover, byW }, _tpKey: key }));
   }
   // today's deepest point against the activation so far, from today's closed M5 after it (TP-2.0 §2.6, point D): its
   // level u, the open of the first M5 that reached it and the window of T's clock it falls in; none while the prefix is
@@ -274,6 +275,27 @@
     }
     return out;
   }
+  // operator 07.12 (night): «если при V1 были достигнуты уже 50-70 … я должен видеть, что 70%, пускай тускло, но что они
+  // светятся, что они были перебиты первичным V1 … и также там для позже V1 и V2 линии» — when the window on screen is a
+  // later one (W2, «позже»: today's deepest point moved on, or a pin / hover), the 70 % / 50 % of every EARLIER window that
+  // price already traded at today (from the session start, as tpBorn) stay: dim, thin, short dash, named by their window
+  // in the price column. A level never touched is not kept (it says nothing achieved); one at the price of a line already
+  // drawn is not drawn twice (the earlier window first).
+  function tpPrior(F, ctx) {
+    const tp = F && F._tp;
+    if (!tp || !tp.w || !tp.byW || !ctx) return [];
+    const seen = new Set(tpLevels(F).map(L => L.k)), out = [];
+    for (const w of TP_WINDOWS.slice(0, Math.max(0, TP_WINDOWS.indexOf(tp.w)))) {
+      const G = tp.byW[w];
+      if (!G) continue;
+      for (const L of tpLevels(G)) {
+        if (seen.has(L.k) || tpLvlHit(G, ctx, L) == null) continue;
+        seen.add(L.k); out.push(Object.assign({ w, G }, L));
+      }
+    }
+    return out;
+  }
+  const tpPriorText = (L, nar) => nar ? TP_NAME[L.w] + ' ' + L.q + '%' : TP_NAME[L.w] + ' · ' + L.q + '% · ' + sd(L.k / 10);
   // the same levels over the whole chart (operator 24.11: «чтобы она переходила прямо на весь график»), in the column's
   // dash; a level already reached today is not carried over the chart
   let TP_LBL = [];   // the places' name boxes of the last frame (app.js render); unused since 07.12 (tpReachLines draws through)
@@ -334,9 +356,22 @@
       // operator 03.12 (later): no circle here — circles are only for STD steps of different sessions that meet
       c.fillStyle = rgba(TP_BLUE, hit ? 0.7 : 1); c.fillText(t, tx, y + 2);
     }
+    // the earlier windows' levels price already reached (tpPrior): dim, their window's name first
+    for (const L of ctx_ ? tpPrior(F, ctx_) : []) {
+      const y = Math.round(V.Y(L.G.u2p(L.k / 10)));
+      if (y < top0 || y > bot0) continue;
+      c.save(); c.strokeStyle = rgba(TP_BLUE, 0.6); c.lineWidth = 1.5; c.setLineDash([4, 4]);
+      c.beginPath(); c.moveTo(Math.min(V.plot.w, A_.x + 2), y); c.lineTo(A_.x + A_.w - 2, y); c.stroke(); c.restore();
+      const nar = A_.w < 80;
+      c.font = (nar ? '600 9.5px ' : '600 10.5px ') + FONT; c.textBaseline = 'top';
+      const t = tpPriorText(L, nar), tw = c.measureText(t).width, tx = nar ? A_.x + 3 : A_.x + A_.w - tw - 6;
+      c.fillStyle = 'rgba(11,12,16,.85)'; c.fillRect(tx - 3, y + 1, tw + 6, nar ? 12 : 14);
+      c.fillStyle = rgba(TP_BLUE, 0.75); c.fillText(t, tx, y + 2);
+    }
   }
   // the rows the level words take in the price column, so its percentages there step aside
-  const tpReachRows = (F, top0, bot0) => tpLevels(F).map(L => Math.round(V.Y(F.u2p(L.k / 10))) + 7).filter(y => y > top0 && y < bot0);
+  const tpReachRows = (F, top0, bot0, ctx_) => tpLevels(F).map(L => Math.round(V.Y(F.u2p(L.k / 10))) + 7)
+    .concat(ctx_ ? tpPrior(F, ctx_).map(L => Math.round(V.Y(L.G.u2p(L.k / 10))) + 7) : []).filter(y => y > top0 && y < bot0);
   // the same levels across the whole chart, under the candles (operator 24.11: the lines do not stop at the column)
   // operator 03.12: as every other level of 23.5 — solid while the level is still ahead (valid), dashed from the M5 that
   // traded at it, the same width but a little dimmer; 70 % and 50 % are told apart by brightness and their words in the
@@ -380,6 +415,13 @@
       c.save(); c.lineWidth = lw; c.strokeStyle = rgba(col, LA(hit ? a * 0.75 : a)); c.setLineDash(hit ? [6, 4] : []);
       c.beginPath(); c.moveTo(0, y); c.lineTo(V.plot.w, y); c.stroke();
       c.restore();
+    }
+    // operator 07.12 (night): the earlier windows' levels price already reached stay, dim (tpPrior)
+    for (const L of tpPrior(F, ctx)) {
+      const y = Math.round(V.Y(L.G.u2p(L.k / 10)));
+      if (y < 0 || y > V.plot.h) continue;
+      c.save(); c.lineWidth = LW(1.5); c.strokeStyle = rgba(TP_BLUE, LA(L.q === 70 ? 0.6 : 0.48)); c.setLineDash([4, 4]);
+      c.beginPath(); c.moveTo(0, y); c.lineTo(V.plot.w, y); c.stroke(); c.restore();
     }
   }
   // ---------- TP-2.0 Ч13: how the DR ended for the family's sessions that by this clock had gone as deep ----------
