@@ -112,6 +112,10 @@ class Handler(SimpleHTTPRequestHandler):
                 # the author's day profile on the live candles, for the panel «Сводка» of 23.5 (lab/day_profile.py)
                 import day_profile
                 return self.json(day_profile.for_page())
+            if url.path == '/api/hh1':
+                # operator 07.12: the 1HH table of «Сводка» (lab/hh1.py) — YM / ES / NQ × 1H 2H 4H 7H D
+                import hh1
+                return self.json(hh1.for_page())
             if url.path == '/api/voice/events':
                 # operator 03.12: the notifications of the day (lab/dr_voice.py::journal) for the feed of 23.5
                 import dr_voice

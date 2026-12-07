@@ -65,7 +65,7 @@
       return '<div class="pr st-' + esc(p.status || 'active') + (on ? ' on' : '') + (p.instrument === A.inst ? ' here' : '') + '" data-pi="' + esc(p.instrument) + '" data-pk="' + esc(p.key) + '" title="' + esc(p.expect + '\n' + p.tape + '\n\nНажмите — на графике загорятся линии, которые определяют этот профиль; ещё раз — скрыть.') + '">' +
         '<div class="l1"><b>' + esc(p.name.split(' · ')[0]) + '</b>' + (p.status === 'forming' ? '<i>ожидается</i>' : p.status === 'broken' ? '<i>сломан</i>' : '') + '<span class="tm">' + esc(p.at) + '</span></div>' + (PLAIN[p.key] ? '<div class="g"><u>что это:</u> ' + esc(PLAIN[p.key][0]) + '</div><div class="g"><u>чего ждать:</u> ' + esc(PLAIN[p.key][1]) + '</div>' : '<div class="g">' + esc(p.goal) + '</div>') + '</div>';
     });
-    const html = '<div class="hd">Профиль дня · ' + esc(A.inst) + '<span>' + (PROF.sel ? 'нажмите ещё раз — скрыть' : 'нажмите — показать на графике') + '</span></div>' +
+    const html = '<div class="hd">Профиль дня · ' + esc(A.inst) + '</div>' +   // operator 07.12: «не обязательно писать … нажмите — показать на графике»
       (rows.length ? rows.join('') : '<div class="pr none"><div class="g">пока не сформировался</div></div>');
     if (PROF.html !== html) { el.innerHTML = html; PROF.html = html; }
   }

@@ -156,6 +156,7 @@ def _fetch(inst):
     interval = int(d.get("interval") or 5)
     now = time.time()
     minute_bars = convert(d.get('minute_bars') or (d['bars'] if interval == 1 else []))
+    minute_all = minute_bars
     minute_bars = [b for b in minute_bars if now-7200 <= b[0] <= now]
     if interval == 1:                                   # aggregate to clock M5; keep older M5 from the previous file
         bars = aggregate_m1(bars, now)
@@ -183,6 +184,11 @@ def _fetch(inst):
                     LIVE.mkdir(parents=True, exist_ok=True); flag.write_text(today, encoding="utf-8")
             except Exception:
                 pass
+    try:   # operator 07.12: 1HH (lab/hh1.py) keeps its own minutes of the third bar, before they are trimmed to two hours
+        import hh1
+        hh1.feed(inst, minute_all, bars, now)
+    except Exception as exc:
+        LIVE.mkdir(parents=True, exist_ok=True); (LIVE / 'hh1_error.txt').write_text(str(exc), encoding='utf-8')
     out = dict(instrument=inst, symbol=SYMBOLS[inst], feed=d.get("feed"), switched=bool(d.get("switched")), source_interval=interval,
                fetched_at=pd.Timestamp(now, unit='s', tz="UTC").isoformat(), bars=bars, minute_bars=minute_bars,
                # operator 02.12: the reference levels of TradingView's script «90» on that pane (read, never changed)

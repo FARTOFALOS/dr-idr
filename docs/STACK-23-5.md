@@ -544,6 +544,13 @@ silence, dedup, and the 04.12 additions: box soon / colour, early indication, pu
 RDR arrival). `tests/passive_live.py` (M5 aggregation from minutes, a failing feed isolated). Speech itself:
 `powershell -File lab/dr_speak.ps1 -Instrument NQ -TestAudio` plays a sample (it is loud: not during the operator's
 trading without asking).
+### 5.x 1HH (07.12)
+
+`lab/hh1.py` counts the operator's 1HH for YM / ES / NQ × 1H 2H 4H 7H D on every poll (live.py `feed` → its own store
+`lab/.runtime/live/<inst>_hh1.json`: M1 30 h, M5 8 days). `dr_voice.observe` adds `hh1.events` (one per signal B, kind
+`hh1`, said with `-Say`); `GET /api/hh1` feeds the table of «Сводка» (`hh1235.js`). Rule and checks: meaning/13 (07.12
+evening), `tests/hh1_rule.py`.
+
 ## 6. TradingView Desktop
 
 ### 6.1 The channel

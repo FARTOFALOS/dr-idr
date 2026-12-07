@@ -38,7 +38,7 @@
       const noFam = !F && ['before', 'forming', 'waiting', 'noconf'].includes(s.status) && A.day && A.day.status === 'ok';
       panel.innerHTML = scNotice(ctx) + '<div class="p21-empty">' + esc(F && !F.N ? 'В семье нет сессий: процентов нет' : statusMsg(ctx)) + '</div>' +
         (F && !F.N ? '<div class="p21-note">' + esc(F.cond) + '</div>' : '') + (s.failed && s.conf ? viewSwitch(s) : '') +
-        (noFam ? '<button class="p24-btn" data-hist="1">' + (A.src === 'live' ? 'Открыть ' + st.session + ' на истории' : 'Ближайший день с подтверждением ' + st.session) + '</button>' : '') + ntPanel();   // operator 03.12: the notifications also while a box forms
+        (noFam ? '<button class="p24-btn" data-hist="1">' + (A.src === 'live' ? 'Открыть ' + st.session + ' на истории' : 'Ближайший день с подтверждением ' + st.session) + '</button>' : '') + hhPanel() + ntPanel();   // operator 03.12: the notifications also while a box forms
       return;
     }
     const out = [], sl = sliceOf(ctx), F0 = F._tp ? F._tp.A : F, step = 100 / F0.N, src = F0.r.source || {};   // TP-1.1: the head and the DR outcome of the whole family
@@ -53,6 +53,7 @@
     // notifications of the day (notify235.js). The functions stay in the code; nothing on the chart depends on them.
     if (F0.out) out.push('<div class="p24-mini" title="' + esc(ttl + ' · ' + F0.cond) + '">' + outcomeHtml(F0).replace(/<span>[^<]*<\/span><\/div><div class="p24-bar/, scopeSwitch() + '</div><div class="p24-bar').replace('p24-out big', 'p24-out') + '</div>');
     if (antOn() && (F._tp || F.brk)) out.push(antPanel(F, ctx));        // «Слой от Anthropic» (ant235.js): only while it is on
+    out.push(hhPanel());                                            // operator 07.12: the 1HH table (hh1235.js)
     out.push(ntPanel());
     if (st.mode === 'path') out.push(columnHtml(F, ctx));
     if (st.area && st.mode === 'bounds') out.push(pullbackMode() ? pbAreaHtml(ctx) : areaHtml(F, ctx));

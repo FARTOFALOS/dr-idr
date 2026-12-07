@@ -314,7 +314,7 @@ def _was_seen(event_id):
 def _journal(event, raw, said):
     import pandas as pd
     day = (pd.Timestamp(raw['fetched_at']).tz_convert('America/New_York') + pd.Timedelta(hours=6)).normalize()
-    rec = {k: event[k] for k in ('id', 'instrument', 'session', 'kind', 'sd', 'q', 'profile', 'name', 'side', 'price', 'live',
+    rec = {k: event[k] for k in ('id', 'instrument', 'session', 'kind', 'sd', 'q', 'profile', 'name', 'side', 'price', 'live', 'tf',
                                   'box', 'text')
            if event.get(k) is not None}
     rec.update(at=event['closed_at'], minute=round((event['closed_at'] - day.timestamp())/60, 2), day=str(day.date()), said=bool(said))
@@ -365,6 +365,12 @@ def observe(inst, raw):
         events += day_profile.state(inst, raw)[1]
     except Exception as exc:
         (RUNTIME/'day_profile_error.txt').write_text(str(exc), encoding='utf-8')
+    try:
+        import hh1                                           # operator 07.12: the 1HH trigger B (lab/hh1.py)
+        events += hh1.events(inst)
+    except Exception as exc:
+        RUNTIME.mkdir(parents=True, exist_ok=True)
+        (RUNTIME/'hh1_voice_error.txt').write_text(str(exc), encoding='utf-8')
     prev = _last_poll.get(inst)
     _last_poll[inst] = time.time()
     _primed.add(inst)
