@@ -122,6 +122,8 @@
       if (e.origin !== location.origin || !m || typeof m.drlab235 !== 'string') return;
       const L2 = layoutGet();
       if (m.drlab235 === 'inst' && INSTS.includes(m.inst) && m.win >= 1 && m.win <= 3) { L2.insts[m.win - 1] = m.inst; layoutSet(L2); document.title = 'DR Lab · 23.5 · ' + L2.insts.slice(0, L2.n).join(' · '); }
+      // operator 07.12: the cursor's time in one window is shown in the others (a vertical dashed line and the time tag)
+      if (m.drlab235 === 'xhair') [...box.children].forEach((f, i) => { if (i + 1 !== m.win) try { f.contentWindow.postMessage({ drlab235: 'xhair', t: m.t }, location.origin); } catch (x) { /* loading */ } });
       if (m.drlab235 === 'nt' && m.q) [...box.children].forEach(f => { try { f.contentWindow.postMessage({ drlab235: 'nt', q: m.q }, location.origin); } catch (x) { /* loading */ } });
       if (m.drlab235 === 'focus' && m.win >= 1 && m.win <= 3) focus(+box.dataset.focus === m.win ? 0 : m.win);
       if (m.drlab235 === 'layout' && [1, 2, 3].includes(m.n)) {
@@ -157,6 +159,7 @@
     }
     // a notification clicked in another window (notify235.js): the window of its instrument shows it
     if (e.origin === location.origin && m && m.drlab235 === 'nt' && m.q && m.q.instrument === A.inst) { ntShow(m.q); return; }
+    if (e.origin === location.origin && m && m.drlab235 === 'xhair') { XT = typeof m.t === 'number' && isFinite(m.t) ? m.t : null; redraw(); return; }
     if (e.origin !== location.origin || !m || m.drlab235 !== 'focus') return;
     const b = document.getElementById('focb'); if (!b) return;
     const on = m.win === WIN; if (on !== WFOCUS) { WFOCUS = on; setTimeout(() => dispatchEvent(new Event('resize')), 0); }
@@ -3184,7 +3187,24 @@
     }
     c.textAlign = 'left';
   }
+  // operator 07.12: «когда я веду курсором в одном окне … чтобы это переносилось на все окна … пунктиром, который
+  // вертикально идёт — время». XT = the M5 time (ET minutes of the day, candle middle) under the cursor of another window;
+  // only the time: prices of YM / ES / NQ are not comparable, so no horizontal line here
+  let XT = null, XT_SENT = undefined;
+  const ownCross = () => st.mx >= 0 && st.my >= 0 && st.mx <= V.plot.w && st.my <= V.plot.h;
+  function xhairTell() {
+    if (!WIN) return;
+    const t = ownCross() ? snapT(V.T(st.mx)) : null;
+    if (t === XT_SENT) return;
+    XT_SENT = t; winTell({ drlab235: 'xhair', win: WIN, t });
+  }
   function drawCross(c) {
+    xhairTell();
+    if (XT != null && !ownCross()) {
+      const x = pxX(V.X(XT));
+      if (x >= 0 && x <= V.plot.w) { c.strokeStyle = 'rgba(150,160,175,.55)'; c.lineWidth = 1; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(x, 0); c.lineTo(x, V.plot.h); c.stroke(); c.setLineDash([]); }
+      return;
+    }
     if (st.mx < 0 || (st.drag && !st.drag.area) || st.mx > V.plot.w || st.my > V.plot.h) return;
     c.strokeStyle = 'rgba(150,160,175,.55)'; c.lineWidth = 1; c.setLineDash([4, 4]);
     const x = pxX(V.X(snapT(V.T(st.mx)))), y = pxY(st.my);
@@ -3509,6 +3529,7 @@
     }
     if (wn && wn.t0 != null) busy.push(wn.t0, wn.t1);
     if (st.mx >= 0 && st.mx < W && st.my < V.plot.h) busy.push(snapT(V.T(st.mx)) - 2.5);
+    else if (XT != null) busy.push(XT - 2.5);
     c.font = '11.5px ' + FONT; c.fillStyle = C.text2; c.textBaseline = 'middle'; c.textAlign = 'center';
     for (let t = Math.ceil(st.v0 / step) * step; t <= st.v1; t += step) { const x = V.X(t); if (x > 20 && x < W - 20 && !busy.some(b => Math.abs(V.X(b) - x) < 42)) c.fillText(t % 1440 === 0 ? ctx.D.dm : clk(t), x, y + V.timeH / 2); }
     const tag = (t, bg, fg, txt) => { const x = V.X(t), text = txt || clk(t); c.font = '600 11px ' + FONT; const w = c.measureText(text).width + 12; c.fillStyle = bg; roundRect(c, x - w / 2, y + 4, w, 20, 3); c.fill(); c.fillStyle = fg; c.fillText(text, x, y + 14.5); };
@@ -3517,6 +3538,7 @@
     // slice tag; the cursor's own time tag is left out while a window is shown
     tag(ctx.obs, ctx.live && !ctx.D.hist ? '#2A2F38' : ctx.D.hist ? C.hist : C.replay, ctx.live && !ctx.D.hist ? '#fff' : '#0B0C10');
     if (!(wn && wn.t0 != null) && st.mx >= 0 && st.mx < W && st.my < V.plot.h) tag(snapT(V.T(st.mx)) - 2.5, '#363A45', '#fff');
+    else if (!(wn && wn.t0 != null) && XT != null && !cursorOn && V.X(XT) > 0 && V.X(XT) < W) tag(XT - 2.5, '#363A45', '#fff');   // the time of another window's cursor
     if (wn && wn.t0 != null && wn.peak) {
       // a window of TP (operator 05.11): its edges quiet, its peak 15 minutes in its colour, on top
       const xp = V.X((wn.peak[0] + wn.peak[1]) / 2), clear = t => Math.abs(V.X(t) - xp) >= 76;
