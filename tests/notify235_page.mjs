@@ -25,7 +25,18 @@ try{
  ck(/Уведомления · YM · ES · NQ/.test(P.txt),'the notifications of three instruments in «Сводка»');
  ck(!P.rows.some(r=>/профиль дня/.test(r)),'the day profile is not repeated in the feed');
  const want=api.events.filter(q=>q.kind!=='profile').length;
- ck(P.rows.length===want,'every event of the journal is a row ('+want+')');
+ // operator 07.12 (night): only the three newest; «ещё N ▾» (or the title) opens all, «свернуть ▴» folds them
+ ck(P.rows.length===Math.min(3,want),'the three newest only ('+P.rows.length+' of '+want+')');
+ if(want>3){
+  const O=await evaluate(b.cdp,async()=>{const p=document.getElementById('panel'),m=p.querySelector('[data-nttoggle].nt-more');if(!m)return null;const t=m.textContent;m.click();
+   for(let i=0;i<20&&p.querySelectorAll('[data-nt]').length<=3;i++)await new Promise(z=>setTimeout(z,150));
+   const n=p.querySelectorAll('[data-nt]').length,t2=(p.querySelector('.nt-more')||{}).textContent;p.querySelector('.nt-more').click();
+   for(let i=0;i<20&&p.querySelectorAll('[data-nt]').length>3;i++)await new Promise(z=>setTimeout(z,150));
+   return {t,n,t2,back:p.querySelectorAll('[data-nt]').length};});
+  ck(O&&O.t==='ещё '+(want-3)+' ▾','the fold says how many more ('+(O&&O.t)+')');
+  ck(O.n===want&&O.t2==='свернуть ▴','a click opens every event of the journal ('+want+')');
+  ck(O.back===3,'and folds them back to three');
+ }
  if(want){
   const R=await evaluate(b.cdp,async()=>{const d=window.__d24,rows=[...document.querySelectorAll('#panel [data-nt]')];const r=rows.find(x=>!x.innerText.includes(d.A.inst))||rows[0];const id=r.dataset.nt;r.click();
    for(let i=0;i<40;i++){await new Promise(z=>setTimeout(z,250));if(d.st.nt&&d.A.day&&d.V&&d.V.ctx)break;}

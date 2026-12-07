@@ -5,7 +5,10 @@
   // click shows the event on the chart (its instrument and session, the level's price, the time) and mutes it as seen
   // (kept in this browser, shared by the windows). A second click on it, or Esc, takes the highlight off.
   const NT_KEY = 'drlab.d235.ntseen';
-  const NT = { day: null, list: [], sig: '' };
+  // operator 07.12 (night): «уведомления последних только 3 … когда я … кликаю, тогда уже открываются все остальные» —
+  // the three newest; a click on the title or on «ещё N ▾» opens the rest, «свернуть ▴» folds them again
+  const NT_TOP = 3;
+  const NT = { day: null, list: [], sig: '', open: false };
   let NT_SEEN = {};
   try { NT_SEEN = JSON.parse(localStorage.getItem(NT_KEY) || '{}') || {}; } catch (e) { NT_SEEN = {}; }
   addEventListener('storage', e => { if (e.key === NT_KEY) { try { NT_SEEN = JSON.parse(e.newValue || '{}') || {}; } catch (x) { NT_SEEN = {}; } redraw(true); } });
@@ -41,12 +44,14 @@
   }
   function ntPanel() {
     const L = NT.list.slice().reverse(), unseen = L.filter(q => !NT_SEEN[q.id]).length;
-    const head = '<div class="p21-h second"><span title="Всё, что голос говорил сегодня по YM, ES и NQ, по времени, новые сверху. Нажмите — покажет на графике и станет приглушённым.">Уведомления · YM · ES · NQ</span><span>' +
+    const more = L.length > NT_TOP, shown = more && !NT.open ? L.slice(0, NT_TOP) : L;
+    const head = '<div class="p21-h second"><span' + (more ? ' class="nt-tg" data-nttoggle="1"' : '') + ' title="Всё, что голос говорил сегодня по YM, ES и NQ, по времени, новые сверху. Нажмите на уведомление — покажет на графике и станет приглушённым.' + (more ? ' Нажмите на заголовок — ' + (NT.open ? 'свернуть до трёх последних' : 'показать все') + '.' : '') + '">Уведомления · YM · ES · NQ</span><span>' +
       (unseen ? '<button class="nt-all" data-ntall="1" title="Отметить все просмотренными">новых ' + unseen + '</button>' : L.length ? 'все просмотрены' : '') + '</span></div>';
     if (!L.length) return head + '<div class="p21-note">Сегодня голосом ещё ничего не сказано</div>';
-    return head + '<div class="nt-list">' + L.map(q => '<div class="nt' + (NT_SEEN[q.id] ? ' seen' : '') + (st.nt && st.nt.id === q.id ? ' on' : '') + '" data-nt="' + esc(q.id) + '"' +
+    return head + '<div class="nt-list">' + shown.map(q => '<div class="nt' + (NT_SEEN[q.id] ? ' seen' : '') + (st.nt && st.nt.id === q.id ? ' on' : '') + '" data-nt="' + esc(q.id) + '"' +
       (q.said ? '' : ' title="без голоса: случилось, пока сервер перезапускался"') + '><span class="tm">' + clk(q.minute) + '</span><b>' + esc(q.instrument) + '</b><span class="ss">' + esc(q.session || '') +
-      '</span><span class="tx">' + esc(ntText(q)) + '</span><span class="pr">' + (q.price != null ? px(q.price) : '') + '</span></div>').join('') + '</div>';
+      '</span><span class="tx">' + esc(ntText(q)) + '</span><span class="pr">' + (q.price != null ? px(q.price) : '') + '</span></div>').join('') +
+      (more ? '<div class="nt-more" data-nttoggle="1">' + (NT.open ? 'свернуть ▴' : 'ещё ' + (L.length - NT_TOP) + ' ▾') + '</div>' : '') + '</div>';
   }
   function ntShow(q) {
     // three windows: the window of that instrument shows it (the top page passes it on)
@@ -59,6 +64,7 @@
   }
   document.addEventListener('click', e => {
     if (e.target.closest('#panel [data-ntall]')) { for (const q of NT.list) NT_SEEN[q.id] = 1; ntSave(); redraw(true); return; }
+    if (e.target.closest('#panel [data-nttoggle]')) { NT.open = !NT.open; redraw(true); return; }
     const r = e.target.closest('#panel [data-nt]'); if (!r) return;
     const q = NT.list.find(x => x.id === r.dataset.nt); if (!q) return;
     NT_SEEN[q.id] = 1; ntSave();

@@ -281,13 +281,15 @@
   // price already traded at today (from the session start, as tpBorn) stay: dim, thin, short dash, named by their window
   // in the price column. A level never touched is not kept (it says nothing achieved); one at the price of a line already
   // drawn is not drawn twice (the earlier window first).
-  function tpPrior(F, ctx) {
+  // strict (for the bridge): null while an earlier window's family is still loading, so a page just opened does not tell
+  // TradingView «none» for a moment (07.12 night: every reload flickered the dim line off and on)
+  function tpPrior(F, ctx, strict) {
     const tp = F && F._tp;
     if (!tp || !tp.w || !tp.byW || !ctx) return [];
     const seen = new Set(tpLevels(F).map(L => L.k)), out = [];
     for (const w of TP_WINDOWS.slice(0, Math.max(0, TP_WINDOWS.indexOf(tp.w)))) {
       const G = tp.byW[w];
-      if (!G) continue;
+      if (!G) { if (strict && w in tp.byW) return null; continue; }
       for (const L of tpLevels(G)) {
         if (seen.has(L.k) || tpLvlHit(G, ctx, L) == null) continue;
         seen.add(L.k); out.push(Object.assign({ w, G }, L));
@@ -330,7 +332,7 @@
     const W1 = F._tp.clock && F._tp.clock.windows.W1, w1 = W1 ? [F.f + 15 * W1[0], F.f + 15 * W1[1]] : null;
     // operator 07.12 (night): the earlier windows' levels price already reached (tpPrior) go to TradingView too, dim and
     // named by their window; never said by the voice (they are reached already)
-    const prior = tpPrior(F, ctx).map(L => ({ w: L.w, q: L.q, price: L.G.u2p(L.k / 10) }));
+    const pr = tpPrior(F, ctx, true), prior = pr ? pr.map(L => ({ w: L.w, q: L.q, price: L.G.u2p(L.k / 10) })) : undefined;   // undefined: not sent
     const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels, w1, prior }), t = Date.now();
     if (body === TP_VOICE.sig && t - TP_VOICE.t < 60000) return;
     TP_VOICE = { sig: body, t };
@@ -369,6 +371,9 @@
       c.font = (nar ? '600 9.5px ' : '600 10.5px ') + FONT; c.textBaseline = 'top';
       const t = tpPriorText(L, nar), tw = c.measureText(t).width, tx = nar ? A_.x + 3 : A_.x + A_.w - tw - 6;
       c.fillStyle = 'rgba(11,12,16,.85)'; c.fillRect(tx - 3, y + 1, tw + 6, nar ? 12 : 14);
+      // operator 07.12 (night): «этот V1 … 70% … помещать в красную рамочку … будет мне напоминать о том, что есть ещё другие
+      // линии» — a small red frame (the red of an overtaken window, cfg.missC) round the earlier window's word
+      c.strokeStyle = rgba(cfg.missC, 0.95); c.lineWidth = 1.2; c.strokeRect(Math.round(tx - 3) + 0.5, Math.round(y + 1) + 0.5, Math.round(tw + 6), nar ? 12 : 14);
       c.fillStyle = rgba(TP_BLUE, 0.75); c.fillText(t, tx, y + 2);
     }
   }

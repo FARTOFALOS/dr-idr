@@ -9320,13 +9320,15 @@
   // price already traded at today (from the session start, as tpBorn) stay: dim, thin, short dash, named by their window
   // in the price column. A level never touched is not kept (it says nothing achieved); one at the price of a line already
   // drawn is not drawn twice (the earlier window first).
-  function tpPrior(F, ctx) {
+  // strict (for the bridge): null while an earlier window's family is still loading, so a page just opened does not tell
+  // TradingView «none» for a moment (07.12 night: every reload flickered the dim line off and on)
+  function tpPrior(F, ctx, strict) {
     const tp = F && F._tp;
     if (!tp || !tp.w || !tp.byW || !ctx) return [];
     const seen = new Set(tpLevels(F).map(L => L.k)), out = [];
     for (const w of TP_WINDOWS.slice(0, Math.max(0, TP_WINDOWS.indexOf(tp.w)))) {
       const G = tp.byW[w];
-      if (!G) continue;
+      if (!G) { if (strict && w in tp.byW) return null; continue; }
       for (const L of tpLevels(G)) {
         if (seen.has(L.k) || tpLvlHit(G, ctx, L) == null) continue;
         seen.add(L.k); out.push(Object.assign({ w, G }, L));
@@ -9369,7 +9371,7 @@
     const W1 = F._tp.clock && F._tp.clock.windows.W1, w1 = W1 ? [F.f + 15 * W1[0], F.f + 15 * W1[1]] : null;
     // operator 07.12 (night): the earlier windows' levels price already reached (tpPrior) go to TradingView too, dim and
     // named by their window; never said by the voice (they are reached already)
-    const prior = tpPrior(F, ctx).map(L => ({ w: L.w, q: L.q, price: L.G.u2p(L.k / 10) }));
+    const pr = tpPrior(F, ctx, true), prior = pr ? pr.map(L => ({ w: L.w, q: L.q, price: L.G.u2p(L.k / 10) })) : undefined;   // undefined: not sent
     const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels, w1, prior }), t = Date.now();
     if (body === TP_VOICE.sig && t - TP_VOICE.t < 60000) return;
     TP_VOICE = { sig: body, t };
@@ -9408,6 +9410,9 @@
       c.font = (nar ? '600 9.5px ' : '600 10.5px ') + FONT; c.textBaseline = 'top';
       const t = tpPriorText(L, nar), tw = c.measureText(t).width, tx = nar ? A_.x + 3 : A_.x + A_.w - tw - 6;
       c.fillStyle = 'rgba(11,12,16,.85)'; c.fillRect(tx - 3, y + 1, tw + 6, nar ? 12 : 14);
+      // operator 07.12 (night): «этот V1 … 70% … помещать в красную рамочку … будет мне напоминать о том, что есть ещё другие
+      // линии» — a small red frame (the red of an overtaken window, cfg.missC) round the earlier window's word
+      c.strokeStyle = rgba(cfg.missC, 0.95); c.lineWidth = 1.2; c.strokeRect(Math.round(tx - 3) + 0.5, Math.round(y + 1) + 0.5, Math.round(tw + 6), nar ? 12 : 14);
       c.fillStyle = rgba(TP_BLUE, 0.75); c.fillText(t, tx, y + 2);
     }
   }
@@ -10906,7 +10911,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = 'c86dac7d81c0';
+  const BUILD235 = '7bd461e52c68';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -11655,7 +11660,10 @@
   // click shows the event on the chart (its instrument and session, the level's price, the time) and mutes it as seen
   // (kept in this browser, shared by the windows). A second click on it, or Esc, takes the highlight off.
   const NT_KEY = 'drlab.d235.ntseen';
-  const NT = { day: null, list: [], sig: '' };
+  // operator 07.12 (night): «уведомления последних только 3 … когда я … кликаю, тогда уже открываются все остальные» —
+  // the three newest; a click on the title or on «ещё N ▾» opens the rest, «свернуть ▴» folds them again
+  const NT_TOP = 3;
+  const NT = { day: null, list: [], sig: '', open: false };
   let NT_SEEN = {};
   try { NT_SEEN = JSON.parse(localStorage.getItem(NT_KEY) || '{}') || {}; } catch (e) { NT_SEEN = {}; }
   addEventListener('storage', e => { if (e.key === NT_KEY) { try { NT_SEEN = JSON.parse(e.newValue || '{}') || {}; } catch (x) { NT_SEEN = {}; } redraw(true); } });
@@ -11691,12 +11699,14 @@
   }
   function ntPanel() {
     const L = NT.list.slice().reverse(), unseen = L.filter(q => !NT_SEEN[q.id]).length;
-    const head = '<div class="p21-h second"><span title="Всё, что голос говорил сегодня по YM, ES и NQ, по времени, новые сверху. Нажмите — покажет на графике и станет приглушённым.">Уведомления · YM · ES · NQ</span><span>' +
+    const more = L.length > NT_TOP, shown = more && !NT.open ? L.slice(0, NT_TOP) : L;
+    const head = '<div class="p21-h second"><span' + (more ? ' class="nt-tg" data-nttoggle="1"' : '') + ' title="Всё, что голос говорил сегодня по YM, ES и NQ, по времени, новые сверху. Нажмите на уведомление — покажет на графике и станет приглушённым.' + (more ? ' Нажмите на заголовок — ' + (NT.open ? 'свернуть до трёх последних' : 'показать все') + '.' : '') + '">Уведомления · YM · ES · NQ</span><span>' +
       (unseen ? '<button class="nt-all" data-ntall="1" title="Отметить все просмотренными">новых ' + unseen + '</button>' : L.length ? 'все просмотрены' : '') + '</span></div>';
     if (!L.length) return head + '<div class="p21-note">Сегодня голосом ещё ничего не сказано</div>';
-    return head + '<div class="nt-list">' + L.map(q => '<div class="nt' + (NT_SEEN[q.id] ? ' seen' : '') + (st.nt && st.nt.id === q.id ? ' on' : '') + '" data-nt="' + esc(q.id) + '"' +
+    return head + '<div class="nt-list">' + shown.map(q => '<div class="nt' + (NT_SEEN[q.id] ? ' seen' : '') + (st.nt && st.nt.id === q.id ? ' on' : '') + '" data-nt="' + esc(q.id) + '"' +
       (q.said ? '' : ' title="без голоса: случилось, пока сервер перезапускался"') + '><span class="tm">' + clk(q.minute) + '</span><b>' + esc(q.instrument) + '</b><span class="ss">' + esc(q.session || '') +
-      '</span><span class="tx">' + esc(ntText(q)) + '</span><span class="pr">' + (q.price != null ? px(q.price) : '') + '</span></div>').join('') + '</div>';
+      '</span><span class="tx">' + esc(ntText(q)) + '</span><span class="pr">' + (q.price != null ? px(q.price) : '') + '</span></div>').join('') +
+      (more ? '<div class="nt-more" data-nttoggle="1">' + (NT.open ? 'свернуть ▴' : 'ещё ' + (L.length - NT_TOP) + ' ▾') + '</div>' : '') + '</div>';
   }
   function ntShow(q) {
     // three windows: the window of that instrument shows it (the top page passes it on)
@@ -11709,6 +11719,7 @@
   }
   document.addEventListener('click', e => {
     if (e.target.closest('#panel [data-ntall]')) { for (const q of NT.list) NT_SEEN[q.id] = 1; ntSave(); redraw(true); return; }
+    if (e.target.closest('#panel [data-nttoggle]')) { NT.open = !NT.open; redraw(true); return; }
     const r = e.target.closest('#panel [data-nt]'); if (!r) return;
     const q = NT.list.find(x => x.id === r.dataset.nt); if (!q) return;
     NT_SEEN[q.id] = 1; ntSave();
