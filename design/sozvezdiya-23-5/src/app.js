@@ -123,7 +123,7 @@
       const L2 = layoutGet();
       if (m.drlab235 === 'inst' && INSTS.includes(m.inst) && m.win >= 1 && m.win <= 3) { L2.insts[m.win - 1] = m.inst; layoutSet(L2); document.title = 'DR Lab · 23.5 · ' + L2.insts.slice(0, L2.n).join(' · '); }
       // operator 07.12: the cursor's time in one window is shown in the others (a vertical dashed line and the time tag)
-      if (m.drlab235 === 'xhair') [...box.children].forEach((f, i) => { if (i + 1 !== m.win) try { f.contentWindow.postMessage({ drlab235: 'xhair', t: m.t }, location.origin); } catch (x) { /* loading */ } });
+      if (m.drlab235 === 'xhair') [...box.children].forEach((f, i) => { if (i + 1 !== m.win) try { f.contentWindow.postMessage({ drlab235: 'xhair', t: m.t, z: m.z }, location.origin); } catch (x) { /* loading */ } });
       if (m.drlab235 === 'nt' && m.q) [...box.children].forEach(f => { try { f.contentWindow.postMessage({ drlab235: 'nt', q: m.q }, location.origin); } catch (x) { /* loading */ } });
       if (m.drlab235 === 'focus' && m.win >= 1 && m.win <= 3) focus(+box.dataset.focus === m.win ? 0 : m.win);
       if (m.drlab235 === 'layout' && [1, 2, 3].includes(m.n)) {
@@ -159,7 +159,7 @@
     }
     // a notification clicked in another window (notify235.js): the window of its instrument shows it
     if (e.origin === location.origin && m && m.drlab235 === 'nt' && m.q && m.q.instrument === A.inst) { ntShow(m.q); return; }
-    if (e.origin === location.origin && m && m.drlab235 === 'xhair') { XT = typeof m.t === 'number' && isFinite(m.t) ? m.t : null; redraw(); return; }
+    if (e.origin === location.origin && m && m.drlab235 === 'xhair') { XT = Number.isFinite(m.t) ? m.t : null; XZ = Number.isFinite(m.z) ? m.z : null; xovPaint(); return; }
     if (e.origin !== location.origin || !m || m.drlab235 !== 'focus') return;
     const b = document.getElementById('focb'); if (!b) return;
     const on = m.win === WIN; if (on !== WFOCUS) { WFOCUS = on; setTimeout(() => dispatchEvent(new Event('resize')), 0); }
@@ -1405,6 +1405,7 @@
     if (F && V.projW) drawProj(c, pbProjectionContext(mapCtx));
     drawTimeAxis(c, ctx);
     drawLegend(c, ctx);
+    drawXov();
     tpPulse(ctx);
     PB.paint = false;
     if (full) { toolbar(ctx); panelHtml(ctx); }
@@ -3187,24 +3188,53 @@
     }
     c.textAlign = 'left';
   }
-  // operator 07.12: «когда я веду курсором в одном окне … чтобы это переносилось на все окна … пунктиром, который
-  // вертикально идёт — время». XT = the M5 time (ET minutes of the day, candle middle) under the cursor of another window;
-  // only the time: prices of YM / ES / NQ are not comparable, so no horizontal line here
-  let XT = null, XT_SENT = undefined;
+  // ---------- the cursor shared by the windows (operator 07.12) ----------
+  // «когда я веду курсором в одном окне … чтобы это переносилось на все окна … пунктиром, который вертикально идёт —
+  // время»; then «горизонтальный пунктир … исходя из положения standard deviation, каждый своего: 0,4 SD на YM — такой же
+  // 0,4 SD на остальных». The window under the mouse sends {t, z}: t = the M5 under the cursor (ET minutes of the trading
+  // day, candle middle), z = the cursor's price in the IDR units of the session on its screen, z = (P − IDR low) / (IDR
+  // high − IDR low): 0 = IDR low, 1 = IDR high, 1.4 = +0,4 SD (the SD grid of 23.5 steps by the IDR width from its edges,
+  // levels()), −0.4 = −0,4 SD. Another window draws the same time and P' = its IDR low + z × its IDR width, both dashed,
+  // with the time and price tags. A window whose session has no IDR yet gets the time only.
+  // Speed (operator 07.12: «лаги … дёргается»): the other windows draw it on their own transparent layer over the chart
+  // (#xov), never re-rendering the chart; the sender posts on every mouse move, the receiver paints once per frame.
+  let XT = null, XZ = null, XS = '', XRAF = 0;
   const ownCross = () => st.mx >= 0 && st.my >= 0 && st.mx <= V.plot.w && st.my <= V.plot.h;
+  const idrZ = s => s && s.idrH != null && s.idrL != null && s.idrH > s.idrL ? s : null;
   function xhairTell() {
-    if (!WIN) return;
-    const t = ownCross() ? snapT(V.T(st.mx)) : null;
-    if (t === XT_SENT) return;
-    XT_SENT = t; winTell({ drlab235: 'xhair', win: WIN, t });
-  }
-  function drawCross(c) {
-    xhairTell();
-    if (XT != null && !ownCross()) {
-      const x = pxX(V.X(XT));
-      if (x >= 0 && x <= V.plot.w) { c.strokeStyle = 'rgba(150,160,175,.55)'; c.lineWidth = 1; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(x, 0); c.lineTo(x, V.plot.h); c.stroke(); c.setLineDash([]); }
-      return;
+    if (!WIN || !V || !V.plot) return;
+    let m = { drlab235: 'xhair', win: WIN, t: null, z: null };
+    if (ownCross() && (!st.drag || st.drag.area)) {
+      const s = idrZ(V.ctx && V.ctx.s);
+      m.t = snapT(V.T(st.mx));
+      if (s) m.z = (V.P(st.my) - s.idrL) / (s.idrH - s.idrL);
     }
+    const k = m.t + '|' + (m.z == null ? '' : m.z.toFixed(4));
+    if (k === XS) return;
+    XS = k; winTell(m);
+  }
+  const xov = (() => { const o = document.createElement('canvas'); o.id = 'xov'; o.setAttribute('aria-hidden', 'true'); o.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none'; cv.after(o); return o; })(), xg = xov.getContext('2d');
+  function drawXov() {
+    XRAF = 0;
+    if (xov.width !== cv.width || xov.height !== cv.height) { xov.width = cv.width; xov.height = cv.height; }
+    xg.setTransform(1, 0, 0, 1, 0, 0); xg.clearRect(0, 0, xov.width, xov.height);
+    if (XT == null || !V || !V.plot || ownCross()) return;
+    const c = xg; c.setTransform(PX.x, 0, 0, PX.y, 0, 0);
+    c.strokeStyle = 'rgba(150,160,175,.55)'; c.lineWidth = 1; c.setLineDash([4, 4]); c.beginPath();
+    const x = pxX(V.X(XT)), s = idrZ(V.ctx && V.ctx.s), p = s && XZ != null ? s.idrL + XZ * (s.idrH - s.idrL) : null, y = p == null ? null : pxY(V.Y(p));
+    const xin = x >= 0 && x <= V.plot.w, yin = y != null && y >= 0 && y <= V.plot.h;
+    if (xin) { c.moveTo(x, 0); c.lineTo(x, V.plot.h); }
+    if (yin) { c.moveTo(0, y); c.lineTo(V.plot.w, y); }
+    c.stroke(); c.setLineDash([]);
+    if (yin) axisTag(c, y, px(p), '#363A45', '#fff', true);
+    if (xin && V.taxisY != null) {
+      const text = clk(XT - 2.5); c.font = '600 11px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const w = c.measureText(text).width + 12, ty = V.taxisY;
+      c.fillStyle = '#363A45'; roundRect(c, x - w / 2, ty + 4, w, 20, 3); c.fill(); c.fillStyle = '#fff'; c.fillText(text, x, ty + 14.5); c.textAlign = 'left';
+    }
+  }
+  const xovPaint = () => { if (!XRAF) XRAF = requestAnimationFrame(drawXov); };
+  function drawCross(c) {
     if (st.mx < 0 || (st.drag && !st.drag.area) || st.mx > V.plot.w || st.my > V.plot.h) return;
     c.strokeStyle = 'rgba(150,160,175,.55)'; c.lineWidth = 1; c.setLineDash([4, 4]);
     const x = pxX(V.X(snapT(V.T(st.mx)))), y = pxY(st.my);
@@ -3529,7 +3559,6 @@
     }
     if (wn && wn.t0 != null) busy.push(wn.t0, wn.t1);
     if (st.mx >= 0 && st.mx < W && st.my < V.plot.h) busy.push(snapT(V.T(st.mx)) - 2.5);
-    else if (XT != null) busy.push(XT - 2.5);
     c.font = '11.5px ' + FONT; c.fillStyle = C.text2; c.textBaseline = 'middle'; c.textAlign = 'center';
     for (let t = Math.ceil(st.v0 / step) * step; t <= st.v1; t += step) { const x = V.X(t); if (x > 20 && x < W - 20 && !busy.some(b => Math.abs(V.X(b) - x) < 42)) c.fillText(t % 1440 === 0 ? ctx.D.dm : clk(t), x, y + V.timeH / 2); }
     const tag = (t, bg, fg, txt) => { const x = V.X(t), text = txt || clk(t); c.font = '600 11px ' + FONT; const w = c.measureText(text).width + 12; c.fillStyle = bg; roundRect(c, x - w / 2, y + 4, w, 20, 3); c.fill(); c.fillStyle = fg; c.fillText(text, x, y + 14.5); };
@@ -3538,7 +3567,6 @@
     // slice tag; the cursor's own time tag is left out while a window is shown
     tag(ctx.obs, ctx.live && !ctx.D.hist ? '#2A2F38' : ctx.D.hist ? C.hist : C.replay, ctx.live && !ctx.D.hist ? '#fff' : '#0B0C10');
     if (!(wn && wn.t0 != null) && st.mx >= 0 && st.mx < W && st.my < V.plot.h) tag(snapT(V.T(st.mx)) - 2.5, '#363A45', '#fff');
-    else if (!(wn && wn.t0 != null) && XT != null && !cursorOn && V.X(XT) > 0 && V.X(XT) < W) tag(XT - 2.5, '#363A45', '#fff');   // the time of another window's cursor
     if (wn && wn.t0 != null && wn.peak) {
       // a window of TP (operator 05.11): its edges quiet, its peak 15 minutes in its colour, on top
       const xp = V.X((wn.peak[0] + wn.peak[1]) / 2), clear = t => Math.abs(V.X(t) - xp) >= 76;
@@ -4365,6 +4393,7 @@
     const [x, y] = local(e);
     if (annotationMove235(x, y, e.shiftKey)) return;
     st.mx = x; st.my = y;
+    xhairTell();                      // the other windows first: they paint on their own layer (operator 07.12)
     steady.cx = e.clientX; steady.cy = e.clientY;
     const d = st.drag;
     if (d) {
@@ -4405,7 +4434,7 @@
     showTip(st.hover);
     if (key(st.hover) !== was) { animStrip(); redraw(true); } else redraw();
   });
-  cv.addEventListener('mouseleave', () => { st.mx = -1; st.my = -1; clearTimeout(steady.timer); steady.rest = steady.next = null; if (!st.drag) { st.hover = null; tip.hidden = true; animStrip(); } redraw(true); });
+  cv.addEventListener('mouseleave', () => { st.mx = -1; st.my = -1; xhairTell(); clearTimeout(steady.timer); steady.rest = steady.next = null; if (!st.drag) { st.hover = null; tip.hidden = true; animStrip(); } redraw(true); });
   // operator 02.12: a right click on an alert line removes it
   cv.addEventListener('contextmenu', e => {
     const [x, y] = local(e);

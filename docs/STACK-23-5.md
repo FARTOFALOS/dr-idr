@@ -292,13 +292,28 @@ not built.
 
 - The top page with `drlab.d235.layout` `{n>1}` builds `#wins235`: N iframes `#win=i&n=N&inst=X`, always **YM · ES ·
   NQ** left to right (`layoutGet` rewrites the order every time). Frames and top talk by `postMessage` (`drlab235`:
-  `inst`, `nt`, `focus`, `layout`).
+  `inst`, `nt`, `focus`, `layout`, `xhair`).
 - ⤢ in a window = that window on the whole page (others hidden, still running), ⤡ back.
 - `CMP() = WIN && WN > 1 && !WFOCUS` (`app.js:121`) = «compact, 2–3 charts side by side»: thinner lines (`LW`, `LA`),
   price axis 38 px, small right field, opens zoomed fully out, and only here the far view (4.4).
 - Double click: a drawing first; price axis = auto range; time axis = fit session; in 2–3 windows anywhere = ⤢ / ⤡;
   on the single screen an empty place opens the three windows (operator 03.12).
 - «Сводка» toggle per window (`drlab.d235.panel[.wN]`); windows open with it closed.
+- **A window that did not come up** (07.12): the top page checks every 5 s that each frame holds a page of 23.5
+  (`__d24`); a frame without it for 10 s (the browser's error page: the tab was restored before the server) is replaced
+  by a new frame of the same instrument (`alive`, `onLoad` in the top-page block of `app.js`).
+- **Shared cursor** (07.12, operator: compare one stretch across instruments). The window under the mouse posts
+  `{drlab235:'xhair', win, t, z}` to the top page on every mouse move (`xhairTell`, only when the value changes; `t:null`
+  on leave), the top page forwards `{t, z}` to the other frames. `t` = the M5 under the cursor, ET minutes of the trading
+  day, candle middle (`snapT`). `z` = the cursor's price in IDR units of the session on that window's screen:
+  `z = (P − IDR low) / (IDR high − IDR low)` — 0 = IDR low, 1 = IDR high, `1 + k` = +k SD, `−k` = −k SD (the SD grid of
+  23.5 steps by the IDR width from the IDR edges, `levels()`); `null` while that session has no IDR. A receiving window
+  draws the vertical dashed line at `t` and the horizontal one at its own `IDR low + z × IDR width` (the same SD of its
+  own session; its session is the one on its screen), with grey time and price tags. Its own cursor always wins. Drawn
+  on a transparent layer `#xov` over `#cv` (`drawXov`, once per animation frame, and after every `render`), never by
+  re-rendering the chart: same-origin frames share one main thread, and a full render is ~75 ms (NQ, 07.12), so the
+  old way (a full render of each other window on every new M5 under the cursor) made the screen stutter. Delivery
+  measured 3–6 ms.
 
 ### 4.4 View, zoom, «− + ↺»
 
