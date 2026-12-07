@@ -297,7 +297,20 @@
 
   // ---------- small helpers ----------
   const clk = m => { const x = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
-  const num = (v, d) => Number(v).toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d });
+  // operator 07.12 (evening): «скорость … колесико … очень сильно тормозят». toLocaleString with options builds a new
+  // Intl.NumberFormat on every call (~0.1 ms); the STD names alone made ~1 800 calls a frame, ~70 % of a 190-ms render
+  // (profile, YM). One formatter per number of digits, and the strings already made are kept (same output)
+  const NUMF = new Map(), NUMS = new Map();
+  const num = (v, d) => {
+    const k = d + '|' + v; let r = NUMS.get(k);
+    if (r !== undefined) return r;
+    let f = NUMF.get(d);
+    if (!f) NUMF.set(d, f = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d }));
+    r = f.format(Number(v));
+    if (NUMS.size > 20000) NUMS.clear();
+    NUMS.set(k, r);
+    return r;
+  };
   const px = v => { const r = Math.round(v / 0.25) * 0.25; return num(r, r % 1 === 0 ? 0 : 2); };
   // the price on the narrow scale of a split-screen window: no thousands gap (27514, 7428,75)
   const pxA = v => CMP() ? px(v).replace(/\s/g, '') : px(v);
@@ -4821,7 +4834,9 @@
   // перекрашиваются в серый … и не такой яркий»)
   const KNOT_DONE = '#737A86';
   const knotCol = K => K.hit != null ? KNOT_DONE : K.dr ? KNOT_W : K.n >= 3 ? KNOT_G3 : KNOT_G2;
-  const allKnots = ctx => stdKnots(ctx).concat(drKnots(ctx));
+  // once per frame (the frame's ctx is a new object each render): knotMap, drawKnots and the names asked it 5–6 times
+  const KNOTS_OF = new WeakMap();
+  const allKnots = ctx => { let r = KNOTS_OF.get(ctx); if (!r) KNOTS_OF.set(ctx, r = stdKnots(ctx).concat(drKnots(ctx))); return r; };
   const KNOT_NAME_C = { RDR: '#FFFFFF', ODR: '#F2D24B', ADR: '#B8F07A' };
   function knotMap(ctx) {
     const m = new Map();
@@ -5428,10 +5443,32 @@
   }
   // the zones' geometry in this frame's screen space (cached until the view moves); per zone: its points, density, fills,
   // iso-lines, threads, its peak 15 minutes (the time cell holding most of its sessions) and its box
+  // operator 07.12 (evening, speed): «колесико … очень сильно тормозят». The density and its iso-lines are made in screen
+  // pixels, ~40 ms a frame on YM (and again for every ghost window); while a wheel or drag gesture runs (gestureOn) the
+  // last exact geometry is carried to the new view by the axes' own affine map (time and price are linear on screen), and
+  // once the gesture has rested 0.2 s it is made exactly again (gestureEnd redraws). At rest the picture is unchanged.
+  // a wheel or drag gesture is running (cloudsOf carries the constellations instead of remaking them); 0.2 s after its
+  // last step one exact frame
+  let GEST_UNTIL = 0, GEST_T = 0;
+  const gestureOn = () => performance.now() < GEST_UNTIL;
+  function gestureStep() { GEST_UNTIL = performance.now() + 200; clearTimeout(GEST_T); GEST_T = setTimeout(() => { GEST_UNTIL = 0; redraw(); }, 210); }
+  const axAt = () => { const t = st.v0, p = V.p0, X0 = V.X(t), Y0 = V.Y(p); return { t, p, X0, Y0, sx: V.X(t + 1) - X0, sy: V.Y(p + 1) - Y0, lin: Math.abs(V.X(t + 2) - X0 - 2 * (V.X(t + 1) - X0)) < 1e-6 && Math.abs(V.Y(p + 2) - Y0 - 2 * (V.Y(p + 1) - Y0)) < 1e-6 }; };
+  function cloudsMoved(E, key) {
+    const a = E.ax, ax = V.X(a.t) , ay = V.Y(a.p), sx = V.X(a.t + 1) - ax, sy = V.Y(a.p + 1) - ay;
+    const kx = sx / a.sx, ky = sy / a.sy, mx = x => ax + (x - a.X0) * kx, my = y => ay + (y - a.Y0) * ky;
+    const pt = q => [mx(q[0]), my(q[1])], loops = L => L.map(lp => lp.map(pt));
+    const out = { key, moved: true, ax: a, R: [], X: [] };
+    for (const ev of ['R', 'X']) out[ev] = E[ev].map(g => g && Object.assign({}, g, {
+      pts: g.pts.map(q => [mx(q[0]), my(q[1]), q[2]]), kd: Object.assign({}, g.kd, { spot: { x: mx(g.kd.spot.x), y: my(g.kd.spot.y) } }),
+      g1: loops(g.g1), g2: loops(g.g2), hit: loops(g.hit), ln: loops(g.ln), mst: g.mst.map(q => [mx(q[0]), my(q[1]), mx(q[2]), my(q[3])]),
+      bb: [Math.min(mx(g.bb[0]), mx(g.bb[2])), Math.min(my(g.bb[1]), my(g.bb[3])), Math.max(mx(g.bb[0]), mx(g.bb[2])), Math.max(my(g.bb[1]), my(g.bb[3]))] }));
+    return out;
+  }
   function cloudsOf(F) {
     const key = [V.plot.w, V.plot.h, st.v0, st.v1, V.p0, V.p1].map(v => Math.round(v * 100)).join('|');
-    if (F._cl && F._cl.key === key) return F._cl;
-    const out = { key, R: [], X: [] };
+    if (F._cl && F._cl.key === key && (!F._cl.moved || gestureOn())) return F._cl;
+    if (gestureOn() && F._clx && F._clx.ax.lin && F._clx.w === V.plot.w && F._clx.h === V.plot.h) return (F._cl = cloudsMoved(F._clx, key));
+    const out = { key, R: [], X: [], ax: axAt(), w: V.plot.w, h: V.plot.h };
     for (const ev of ['R', 'X']) {
       const Zm = F.zones[ev];
       if (!Zm) continue;
@@ -5446,7 +5483,7 @@
           bb: [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))] });
       });
     }
-    return (F._cl = out);
+    return (F._cl = F._clx = out);
   }
   // how strongly a zone is drawn for what is hovered: the hovered zone stronger, the others quieter
   function cloudK(F, ev, i, h, z) {
@@ -10722,7 +10759,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = 'a06c3010dfc7';
+  const BUILD235 = '2a477584f659';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -12156,13 +12193,16 @@
     // candle. So the plate stands just right of the live candle (history: of the last one), right above the band, always
     // there, faint until the mouse is on it; it does not move while the mouse is on it
     if (st.navHover) return;
-    const nw = nav.offsetWidth || 80, nh = nav.offsetHeight || 26, ctx = V.ctx;
+    // its size is read once (07.12 evening, speed: offsetWidth after the panel's new HTML forced a layout every frame, ~10 ms)
+    if (!nav._w && nav.offsetWidth) { nav._w = nav.offsetWidth; nav._h = nav.offsetHeight; }
+    const nw = nav._w || 80, nh = nav._h || 26, ctx = V.ctx;
     const right = (V.projW ? V.proj.x : V.plot.w) - nw - 64;                  // the level names at the right edge stay free
     const t = ctx && ctx.D && ctx.D.bars && ctx.D.bars.length ? Math.min(ctx.live ? NOW : ctx.obs, ctx.D.bars[ctx.D.bars.length - 1].t + 5) : null;
     const x = t != null && isFinite(V.X(t)) ? V.X(t) + 14 : V.plot.w * 0.7;
-    nav.style.left = Math.round(clamp(x, 8, Math.max(8, right))) + 'px';
-    nav.style.top = Math.round(clamp(V.plot.h - (V.bandOv || 0) - nh - 8, 24, V.plot.h - nh - 4)) + 'px';
-    nav.classList.add('show');
+    const L = Math.round(clamp(x, 8, Math.max(8, right))) + 'px', T = Math.round(clamp(V.plot.h - (V.bandOv || 0) - nh - 8, 24, V.plot.h - nh - 4)) + 'px';
+    if (nav.style.left !== L) nav.style.left = L;
+    if (nav.style.top !== T) nav.style.top = T;
+    if (!nav.classList.contains('show')) nav.classList.add('show');
   }
   // the inspector (operator 2026-10-01): what is under the cursor is read in one fixed place at the bottom right, never
   // over the candles; with nothing under the cursor it shows the pinned object, else the family's snapshot in one line
@@ -12178,6 +12218,7 @@
   // ---------- interaction (TradingView-like; an area is drawn with «▭ Область» or Shift) ----------
   let raf = 0, fullNext = false;
   const redraw = full => { fullNext = fullNext || !!full; if (!raf) raf = requestAnimationFrame(() => { raf = 0; const f = fullNext; fullNext = false; render(f); }); };
+
   function animStrip() { redraw(); }
   setInterval(() => { if (A.src === 'live' && A.day && A.day.status === 'ok' && st.rp == null && document.visibilityState === 'visible' && !st.drag) redraw(); }, 1000);
   const local = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -12638,6 +12679,7 @@
       } else if (d.zone === 'taxis') {
         anchorRight(rightEdge() - (d.v1 - d.v0) * Math.exp(-dx * 0.005));
       }
+      if (['plot', 'paxis', 'proj', 'taxis'].includes(d.zone)) gestureStep();
       cv.style.cursor = d.zone === 'plot' ? 'grabbing' : d.zone === 'paxis' || d.zone === 'proj' ? 'ns-resize' : d.zone === 'taxis' ? 'ew-resize' : 'crosshair';
       tip.hidden = true;
       redraw();
@@ -12760,6 +12802,7 @@
       // removes history on the left; zooming in stops at the «↺» view (box start .. session end)
       anchorRight(rightEdge() - (rightEdge() - st.v0) * Math.exp(e.deltaY * 0.0012));   // the same left limit as every gesture
     }
+    gestureStep();
     redraw();
   }, { passive: false });
   nav.addEventListener('mouseenter', () => { st.navHover = true; placeNav(); });
