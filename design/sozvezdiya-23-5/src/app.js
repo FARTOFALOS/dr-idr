@@ -123,7 +123,7 @@
       const L2 = layoutGet();
       if (m.drlab235 === 'inst' && INSTS.includes(m.inst) && m.win >= 1 && m.win <= 3) { L2.insts[m.win - 1] = m.inst; layoutSet(L2); document.title = 'DR Lab · 23.5 · ' + L2.insts.slice(0, L2.n).join(' · '); }
       // operator 07.12: the cursor's time in one window is shown in the others (a vertical dashed line and the time tag)
-      if (m.drlab235 === 'xhair') [...box.children].forEach((f, i) => { if (i + 1 !== m.win) try { f.contentWindow.postMessage({ drlab235: 'xhair', t: m.t, z: m.z }, location.origin); } catch (x) { /* loading */ } });
+      if (m.drlab235 === 'xhair') [...box.children].forEach((f, i) => { if (i + 1 !== m.win) try { f.contentWindow.postMessage({ drlab235: 'xhair', t: m.t, z: m.z, k: m.k }, location.origin); } catch (x) { /* loading */ } });
       if (m.drlab235 === 'nt' && m.q) [...box.children].forEach(f => { try { f.contentWindow.postMessage({ drlab235: 'nt', q: m.q }, location.origin); } catch (x) { /* loading */ } });
       if (m.drlab235 === 'focus' && m.win >= 1 && m.win <= 3) focus(+box.dataset.focus === m.win ? 0 : m.win);
       if (m.drlab235 === 'layout' && [1, 2, 3].includes(m.n)) {
@@ -159,7 +159,7 @@
     }
     // a notification clicked in another window (notify235.js): the window of its instrument shows it
     if (e.origin === location.origin && m && m.drlab235 === 'nt' && m.q && m.q.instrument === A.inst) { ntShow(m.q); return; }
-    if (e.origin === location.origin && m && m.drlab235 === 'xhair') { XT = Number.isFinite(m.t) ? m.t : null; XZ = Number.isFinite(m.z) ? m.z : null; xovPaint(); return; }
+    if (e.origin === location.origin && m && m.drlab235 === 'xhair') { xRecv(m); return; }
     if (e.origin !== location.origin || !m || m.drlab235 !== 'focus') return;
     const b = document.getElementById('focb'); if (!b) return;
     const on = m.win === WIN; if (on !== WFOCUS) { WFOCUS = on; setTimeout(() => dispatchEvent(new Event('resize')), 0); }
@@ -1561,7 +1561,11 @@
     const h = hv(), f = cfg.prevA / 46;
     for (const E of prevEdges(ctx)) {
       const P = E.P, sty = styOf(P.k), x0 = Math.max(0, V.X(P.k === 'PREV' ? P.s.start : SESS[P.k].start));
-      const on = h && h.k === 'prev' && h.id === P.k && (Math.abs(h.p - E.dr) < 1e-6 || Math.abs(h.p - E.idr) < 1e-6);
+      // operator 07.12 (evening, ES: the ADR IDR low one tick from today's IDR high, the cursor took today's line and the
+      // band stayed short): whatever the cursor is on, a price within a tick of this edge lights the band up too
+      const hp = h ? (h.k === 'prev' ? h.p : h.k === 'lvl' && h.l ? h.l.p : Number.isFinite(h.p) ? h.p : null) : null, tk = ((A.day && A.day.tick) || 0.25) + 1e-6;
+      const onI = hp != null && (h.k !== 'prev' || h.id === P.k) && Math.abs(hp - E.idr) < (h.k === 'prev' ? 1e-6 : tk);
+      const on = onI || (hp != null && (h.k !== 'prev' || h.id === P.k) && Math.abs(hp - E.dr) < (h.k === 'prev' ? 1e-6 : tk));
       // operator 07.12 (NQ: the ADR low under the cursor stopped at its own end, yesterday's RDR ran on): a level under the
       // cursor goes on to the right edge, whatever its resting length — «чтобы эта линия продолжалась»
       const x1 = E.alive || on ? V.plot.w : Math.min(V.plot.w, V.X(prevEnd(P)));
@@ -1577,7 +1581,7 @@
       // operator 02.12: where the band ends — the IDR edge — over the box hour only; fourth round: white, in the long dash
       // of the PDH / PWH lines, so it is seen
       // operator 07.12: the IDR edge under the cursor goes on to the right edge too
-      const xb1 = on && Math.abs(h.p - E.idr) < 1e-6 ? V.plot.w : Math.min(V.plot.w, V.X(P.s.formed)), yi = pxY(yb);
+      const xb1 = onI ? V.plot.w : Math.min(V.plot.w, V.X(P.s.formed)), yi = pxY(yb);
       if (xb1 > x0) {
         c.strokeStyle = rgba('#E6E9EE', on ? 1 : LA(0.72)); c.lineWidth = LW(1.2); c.setLineDash([12, 5]);
         c.beginPath(); c.moveTo(x0, yi); c.lineTo(xb1, yi); c.stroke(); c.setLineDash([]);
@@ -1612,6 +1616,16 @@
   // session's (the knots, drawKnots) go on to the right edge — «чтобы не было куча всяких линий». The grid of the
   // session on screen goes to the right edge (drawLevels).
   const stepLbl = j => j % 2 ? num(j * 0.5, 1) : String(j / 2);
+  // a step that is a member of a knot, circled (right-aligned at xr, as the step names): green — a knot of two grids;
+  // white filled, dark figures — a step at a DR / IDR edge of another session (operator 07.12 evening); grey once reached
+  function knotRing(c, t, xr, y, K, fs) {
+    c.save(); c.font = (K.n >= 3 ? '700 ' : '600 ') + fs + 'px ' + FONT; c.textAlign = 'right'; c.textBaseline = 'middle';
+    const tw = c.measureText(t).width, rh = fs + 6, rw = Math.max(rh, tw + 10), rx = xr - tw / 2 - rw / 2, ka = K.hit != null ? 0.6 : 1, col = knotCol(K);
+    c.fillStyle = K.dr && K.hit == null ? rgba(col, 0.95) : C.bg; roundRect(c, rx, y - rh / 2, rw, rh, rh / 2); c.fill();
+    c.strokeStyle = rgba(col, ka); c.lineWidth = K.hit != null ? 1.1 : 1.5; c.stroke();
+    c.fillStyle = K.dr && K.hit == null ? '#0B0C10' : rgba(col, ka); c.fillText(t, xr, y + 0.5);
+    c.restore();
+  }
   function pastStd(ctx) {
     const out = [], rays = new Set(sd10Rays(ctx).map(r => r.k));
     for (const P of prevList(ctx)) {
@@ -1661,14 +1675,7 @@
         const t = stepLbl(q.j);
         c.font = (K && K.n >= 3 ? '700 ' : K ? '600 ' : '') + fs + 'px ' + FONT;
         const tw = c.measureText(t).width;
-        if (K) {                       // operator 03.12: each member of a knot circled in green, so the match is found at once
-          const rh = fs + 6, rw = Math.max(rh, tw + 10), rx = x0 - 4 - tw / 2 - rw / 2;
-          c.fillStyle = C.bg; roundRect(c, rx, y - rh / 2, rw, rh, rh / 2); c.fill();
-          const ka = K.hit != null ? 0.6 : 1;
-          c.strokeStyle = rgba(knotCol(K), ka); c.lineWidth = K.hit != null ? 1.1 : 1.5; c.stroke();
-          c.fillStyle = rgba(knotCol(K), ka); c.fillText(t, x0 - 4, y + 0.5);
-          continue;
-        }
+        if (K) { knotRing(c, t, x0 - 4, y, K, fs); continue; }   // operator 03.12: each member of a knot circled
         c.fillStyle = rgba(C.bg, 0.85); c.fillRect(x0 - 4 - tw - 2, y - fs / 2 - 1.5, tw + 4, fs + 3);
         c.fillStyle = rgba(mixHex(sty.col, '#8C95A3', 0.35), on ? 1 : 0.8); c.fillText(t, x0 - 4, y);
       }
@@ -1691,8 +1698,8 @@
   // operator 03.12: a knot is named in a fixed order — RDR, yesterday's RDR, ODR, ADR — one entry per session
   const KNOT_ORD = { RDR: 0, PREV: 1, ODR: 2, ADR: 3 };
   const knotOrder = g => [...new Map(g.map(q => [q.k, q])).values()].sort((a, b) => (KNOT_ORD[a.k] ?? 9) - (KNOT_ORD[b.k] ?? 9));
-  function stdKnots(ctx) {
-    const lv = [], tol = CF_TOL[A.inst] || 3;
+  function stdLv(ctx) {
+    const lv = [];
     const add = (k, s, side, from) => {
       if (!side || !(s.idrH > s.idrL)) return;
       const w = s.idrH - s.idrL, edge = side > 0 ? s.idrH : s.idrL;
@@ -1712,8 +1719,10 @@
       if (!early && (!s.complete || s.drH == null)) continue;
       for (const d of [1, -1]) add(k, s, d, s.formed);
     }
-    lv.sort((a, b) => a.p - b.p);
-    const out = [], bars = closedBars(ctx);
+    return lv.sort((a, b) => a.p - b.p);
+  }
+  function stdKnots(ctx) {
+    const lv = stdLv(ctx), tol = CF_TOL[A.inst] || 3, out = [], bars = closedBars(ctx);
     for (let i = 0; i < lv.length;) {
       let j = i + 1;
       while (j < lv.length && lv[j].p - lv[j - 1].p <= tol && lv[j].p - lv[i].p <= 2 * tol) j++;
@@ -1729,17 +1738,50 @@
     }
     return out;
   }
+  // operator 07.12 (evening): «такие же самые кружки, только … белого цвета, заливка белая … когда совпадают standard
+  // deviation … с low DR ADR предыдущей сессии» (ES: ODR −3,0 = ADR DR low 7264). A step of one session's grid that meets
+  // a DR or IDR edge of ANOTHER session (yesterday's RDR, ADR, ODR, RDR; formed boxes), within the knots' tolerance, is
+  // a white knot by the green knots' rules: the line from the later box's end until the price reaches it, then grey; the
+  // step circled with a white fill; the name over the line («ODR −3 · ADR DR low»)
+  const KNOT_W = '#F4F6FA';
+  function drEdges(ctx) {
+    const out = [], add = (k, s) => {
+      if (!s || s.drH == null || !(s.idrH > s.idrL)) return;
+      for (const [nm, p] of [['DR high', s.drH], ['IDR high', s.idrH], ['IDR low', s.idrL], ['DR low', s.drL]]) out.push({ k, nm, p, from: s.formed, start: s.start });
+    };
+    if (PREV) add('PREV', PREV);
+    for (const k of ORDER) { const s = sess(ctx.D, k, ctx.obs, ctx.live); if (s.complete) add(k, s); }
+    return out;
+  }
+  function drKnots(ctx) {
+    const tol = CF_TOL[A.inst] || 3, lv = stdLv(ctx), by = new Map(), out = [], bars = closedBars(ctx);
+    for (const e of drEdges(ctx)) for (const q of lv) {
+      if (q.k === e.k || Math.abs(q.p - e.p) > tol) continue;
+      const key = e.k + '|' + e.nm;
+      if (!by.has(key)) by.set(key, { e, g: [] });
+      by.get(key).g.push(q);
+    }
+    for (const { e, g } of by.values()) {
+      const from = Math.max(e.from, ...g.map(q => q.from)), lo = Math.min(e.p, ...g.map(q => q.p)), hi = Math.max(e.p, ...g.map(q => q.p));
+      const hit = bars.find(b => b.t >= from && b.l <= hi && b.h >= lo);
+      out.push({ p: e.p, lo, hi, from, t0: Math.min(e.start, ...g.map(q => q.start)), n: 2, dr: 1, mem: g.map(q => q.k + '|' + q.side + '|' + q.j), hit: hit ? hit.t : null,
+        segs: knotOrder(g).map(q => ({ k: q.k, step: stepName(q.j, q.side > 0) })).concat([{ k: e.k, step: e.nm }]) });
+    }
+    return out;
+  }
   // seventh round (operator 02.12: «если есть совпадение … рисуй зелёным; ещё больше — те, которые 3 раза»): two
   // sessions — green; three or more — a brighter green, thicker; a mint green apart from the candles' teal
   const KNOT_G2 = '#4CBF86', KNOT_G3 = '#7DF0AE';
   // operator 03.12: a knot the price has reached is spent — grey and quieter, line, rings and tag alike («не зелёные, а
   // перекрашиваются в серый … и не такой яркий»)
   const KNOT_DONE = '#737A86';
-  const knotCol = K => K.hit != null ? KNOT_DONE : K.n >= 3 ? KNOT_G3 : KNOT_G2;
+  const knotCol = K => K.hit != null ? KNOT_DONE : K.dr ? KNOT_W : K.n >= 3 ? KNOT_G3 : KNOT_G2;
+  const allKnots = ctx => stdKnots(ctx).concat(drKnots(ctx));
   const KNOT_NAME_C = { RDR: '#FFFFFF', ODR: '#F2D24B', ADR: '#B8F07A' };
   function knotMap(ctx) {
     const m = new Map();
-    if (st.L.std) for (const K of stdKnots(ctx)) for (const k of K.mem) if (!m.has(k) || m.get(k).n < K.n) m.set(k, K);
+    // a step in a green knot and at a DR edge too keeps the green (the knots of the grids came first)
+    if (st.L.std) for (const K of allKnots(ctx)) for (const k of K.mem) { const o = m.get(k); if (!o || (o.dr && !K.dr) || (!!o.dr === !!K.dr && o.n < K.n)) m.set(k, K); }
     return m;
   }
   function drawKnots(c, ctx) {
@@ -1749,7 +1791,7 @@
     // middle of the line (drawKnotNames); seventh round: green, and drawn from the box of the earliest session in it
     // («дотягивай ту линию, которая с 3,5 RDR прошлой сессии … по экрану»), quieter until the knot formed (the later
     // box's end), so the picture does not say the knot was there before
-    for (const K of stdKnots(ctx)) {
+    for (const K of allKnots(ctx)) {
       const col = knotCol(K), w = K.hit != null ? 1.1 : K.n >= 3 ? 2.2 : 1.5, a = K.hit != null ? 0.55 : K.n >= 3 ? 1 : 0.9;
       const xs = Math.max(0, V.X(K.t0)), xf = Math.min(V.plot.w, V.X(K.from)), y = pxY(V.Y(K.p));
       if (xf > xs && y >= 0 && y <= V.plot.h) {
@@ -1766,7 +1808,7 @@
     c.save(); c.font = '9.5px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'bottom';
     c.shadowColor = 'rgba(0,0,0,.9)'; c.shadowBlur = 3;
     const used = [];
-    for (const K of stdKnots(ctx)) {
+    for (const K of allKnots(ctx)) {
       if (K.hit != null) continue;
       const y = Math.round(V.Y(K.p)), x0 = Math.max(0, V.X(K.from)), x1 = V.plot.w - 80;
       if (y < 14 || y > V.plot.h - 4 || x1 - x0 < 80) continue;
@@ -1779,7 +1821,7 @@
         if (i) toks.push([' · ', kc]);
         toks.push([nm, KNOT_NAME_C[nm] || kc]);
         if (q.k === 'PREV') toks.push([' вчера', kc]);
-        toks.push([' ' + q.step.replace(/,0\b/g, ''), kc]);
+        toks.push([' ' + q.step.replace(/,0\b/g, ''), kc]);   // a DR knot ends with the edge: «ADR DR low»
       });
       const t = toks.map(x => x[0]).join(''), tw = c.measureText(t).width;
       let xm = (x0 + x1) / 2;
@@ -1971,12 +2013,17 @@
       // operator 03.12: each step named at the left of the box (0,5, 1 … 10), as the past sessions' grids
       const stepPx = (s.idrH - s.idrL) / 2 * V.plot.h / (V.p1 - V.p0), fs = cfg.fracLbl, xl = V.X(s.start) - 4, room = xl > 14;
       c.save(); c.font = fs + 'px ' + FONT; c.textBaseline = 'middle'; c.textAlign = room ? 'right' : 'left';
+      const KM = knotMap(ctx);
       if (bx1 > bx0) for (const l of levels(s)) {
         if (l.type !== 'std' || l.dir === play || rayOwns(s, l)) continue;
         const y = pxY(V.Y(l.p));
         if (y < 0 || y > V.plot.h) continue;
         c.strokeStyle = rgba(C.std, LA(0.5)); c.lineWidth = LW(1); c.setLineDash([]);
         c.beginPath(); c.moveTo(bx0, y); c.lineTo(bx1, y); c.stroke();
+        // operator 07.12 (evening, ES: the ODR broke short, its «+3» of the knot «ODR +3 · ADR +0,5» lost its circle): a
+        // step of the side out of play that is in a knot is circled here, at the left of the box — a knot has two circles
+        const K = KM.get(s.k + '|' + l.dir + '|' + l.j);
+        if (K && room) { knotRing(c, stepLbl(l.j), xl, y, K, fs); continue; }
         if (stepPx >= 11 || (stepPx >= 5.5 && l.j % 2 === 0)) {
           const t = stepLbl(l.j), tw = c.measureText(t).width, tx = room ? xl : bx0 + 3;
           c.fillStyle = rgba(C.bg, 0.85); c.fillRect(room ? tx - tw - 2 : tx - 2, y - fs / 2 - 1.5, tw + 4, fs + 3);
@@ -3081,7 +3128,7 @@
         // seventh round: a step of today's grid that meets another session's step is named in the knot's green
         const kc = K ? rgba(knotCol(K), ss === 'taken' ? 0.6 : 1) : null;
         // operator 03.12: a step of today's grid that meets a step of another session (a knot) — its number circled
-        if (K && l.type === 'std') { items.push({ y: V.Y(l.p), text: l.name, col: kc, pr: 3, big: 1, ring: 1 }); continue; }
+        if (K && l.type === 'std') { items.push({ y: V.Y(l.p), text: l.name, col: kc, pr: 3, big: 1, ring: 1, wfill: K.dr && K.hit == null }); continue; }
         // operator 03.12 (later): the step at the 70 % / 50 % level — in the 70/50 blue, NOT circled (circles = knots only)
         if (tpm && tpm(l)) { items.push({ y: V.Y(l.p), text: l.name, col: rgba(cfg.X, ss === 'taken' ? 0.6 : 1), pr: 3, big: 1 }); continue; }
         items.push({ y: V.Y(l.p), text: (l.type === 'std' ? '' : s.k + ' ') + l.name, col: kc || (ss === 'taken' ? C.text3 : ss === 'next' ? '#FFFFFF' : col), pr: K || ss === 'next' ? 3 : l.type === 'std' ? 1 : 2, big: ss === 'next' ? 1 : 0 });
@@ -3174,9 +3221,9 @@
       void w;                          // its 2-px gap before the name was cut in the first pass
       if (q.ring) {                    // operator 03.12: circled, as a pill outline around the number
         const tw = c.measureText(q.text).width, rh = (CMP() ? 13 : 16), rw = Math.max(rh, tw + 10);
-        c.fillStyle = C.bg; roundRect(c, xr - rw + 2.5, y - rh / 2 + 0.5, rw - 1, rh - 1, rh / 2); c.fill();
+        c.fillStyle = q.wfill ? q.col : C.bg; roundRect(c, xr - rw + 2.5, y - rh / 2 + 0.5, rw - 1, rh - 1, rh / 2); c.fill();
         c.strokeStyle = q.col; c.lineWidth = 1.5; c.stroke();
-        c.fillStyle = q.col; c.textAlign = 'center'; c.fillText(q.text, xr - rw / 2 + 2, y + 0.5); c.textAlign = 'right';
+        c.fillStyle = q.wfill ? '#0B0C10' : q.col; c.textAlign = 'center'; c.fillText(q.text, xr - rw / 2 + 2, y + 0.5); c.textAlign = 'right';
         continue;
       }
       c.save(); c.shadowColor = 'rgba(0,0,0,.85)'; c.shadowBlur = 3; c.fillStyle = q.col; c.fillText(q.text, xr - 2, y + 0.5); c.restore();
@@ -3193,7 +3240,7 @@
   // with the time and price tags. A window whose session has no IDR yet gets the time only.
   // Speed (operator 07.12: «лаги … дёргается»): the other windows draw it on their own transparent layer over the chart
   // (#xov), never re-rendering the chart; the sender posts on every mouse move, the receiver paints once per frame.
-  let XT = null, XZ = null, XS = '', XRAF = 0;
+  let XT = null, XZ = null, XK = null, XS = '', XRAF = 0;
   // operator 07.12 (two monitors: a 23.5 tab with 2 windows on one, a duplicated tab with 1 on the other): the cursor and a
   // clicked notification go to every 23.5 window of every tab of this browser — one BroadcastChannel; the sender never
   // hears itself, the windows of its own tab hear it like any other
@@ -3201,20 +3248,38 @@
   if (XBC) XBC.onmessage = e => {
     const m = e.data;
     if (!m) return;
-    if (m.drlab235 === 'xhair') { XT = Number.isFinite(m.t) ? m.t : null; XZ = Number.isFinite(m.z) ? m.z : null; xovPaint(); }
+    if (m.drlab235 === 'xhair') xRecv(m);
     else if (m.drlab235 === 'nt' && m.q && m.q.instrument === A.inst) ntShow(m.q);
   };
+  function xRecv(m) {
+    XT = Number.isFinite(m.t) ? m.t : null; XZ = Number.isFinite(m.z) ? m.z : null; XK = m.k || null;
+    // a window the mouse left without a «mouseleave» (another monitor, another app) kept its own cross and drew it instead
+    // of the one that moves now (operator 07.12 evening: «курсор стоит непонятно где»)
+    if (XT != null && st.mx >= 0 && !st.drag && !cv.matches(':hover')) { st.mx = st.my = -1; st.hover = null; tip.hidden = true; redraw(true); }
+    xovPaint();
+  }
   const ownCross = () => st.mx >= 0 && st.my >= 0 && st.mx <= V.plot.w && st.my <= V.plot.h;
   const idrZ = s => s && s.idrH != null && s.idrL != null && s.idrH > s.idrL ? s : null;
+  // operator 07.12 (evening): «синхронизация по Standard Deviation … своего времени». The SD the cursor stands on is the SD
+  // of the session whose time it is (before the ADR: yesterday's RDR; 02:00–03:00 still the ADR; 08:30–09:30 the ODR), the
+  // same session in every window — not the session each window happens to show
+  const sdKeyAt = t => { if (t < SESS.ADR.start) return 'PREV'; let k = null; for (const q of ORDER) if (t >= SESS[q].start) k = q; return k; };
+  function sdSess(ctx, k) {
+    if (!ctx || !ctx.s || !k) return null;
+    if (k === ctx.s.k) return idrZ(ctx.s);
+    if (k === 'PREV') return idrZ(PREV);
+    return ctx.D ? idrZ(sess(ctx.D, k, ctx.obs, ctx.live)) : null;
+  }
   function xhairTell() {
     if ((!WIN && !XBC) || !V || !V.plot) return;
     let m = { drlab235: 'xhair', win: WIN, t: null, z: null };
     if (ownCross() && (!st.drag || st.drag.area)) {
-      const s = idrZ(V.ctx && V.ctx.s);
       m.t = snapT(V.T(st.mx));
-      if (s) m.z = (V.P(st.my) - s.idrL) / (s.idrH - s.idrL);
+      let k = sdKeyAt(m.t), s = sdSess(V.ctx, k);
+      if (!s) { s = idrZ(V.ctx && V.ctx.s); k = s ? V.ctx.s.k : null; }   // a session not begun yet: the one on screen
+      if (s) { m.z = (V.P(st.my) - s.idrL) / (s.idrH - s.idrL); m.k = k; }
     }
-    const k = m.t + '|' + (m.z == null ? '' : m.z.toFixed(4));
+    const k = m.t + '|' + (m.z == null ? '' : m.z.toFixed(4)) + '|' + (m.k || '');
     if (k === XS) return;
     XS = k;
     if (XBC) XBC.postMessage(m); else winTell(m);
@@ -3264,7 +3329,7 @@
     if (st.mx >= 0 && st.my >= 0) { drawOwnCross(c); return; }
     if (XT == null) return;
     c.strokeStyle = 'rgba(150,160,175,.55)'; c.lineWidth = 1; c.setLineDash([4, 4]); c.beginPath();
-    const x = pxX(V.X(XT)), s = idrZ(V.ctx && V.ctx.s), p = s && XZ != null ? s.idrL + XZ * (s.idrH - s.idrL) : null, y = p == null ? null : pxY(V.Y(p));
+    const x = pxX(V.X(XT)), s = XK ? sdSess(V.ctx, XK) : idrZ(V.ctx && V.ctx.s), p = s && XZ != null ? s.idrL + XZ * (s.idrH - s.idrL) : null, y = p == null ? null : pxY(V.Y(p));
     const xin = x >= 0 && x <= V.plot.w, yin = y != null && y >= 0 && y <= V.plot.h;
     if (xin) { c.moveTo(x, 0); c.lineTo(x, V.plot.h); }
     if (yin) { c.moveTo(0, y); c.lineTo(V.plot.w, y); }
@@ -3313,7 +3378,10 @@
     if (wn && wn.pA != null) { tags.push([V.Y(wn.pB), px(wn.pB), wn.col, '#0B0C10', 1], [V.Y(wn.pA), px(wn.pA), wn.col, '#0B0C10', 1]); }
     if (hh && hh.k === 'lvl' && hh.l) tags.push([V.Y(hh.l.p), px(hh.l.p), '#C9D1DD', '#0B0C10']);
     if (hh && (hh.k === 'prev' || hh.k === 'pstd')) tags.push([V.Y(hh.p), px(hh.p), '#8C95A3', '#0B0C10']);
-    const lastP = s.priceNow != null ? s.priceNow : null;
+    // operator 07.12 (evening): the price of the current M5 and its countdown also while the box forms and before the session
+    // (sess() names priceNow only from the formed box on)
+    const lastB = s.priceNow == null ? ctx.D.bars.filter(q => ctx.live ? true : q.t + 5 <= ctx.obs).pop() : null;
+    const lastP = s.priceNow != null ? s.priceNow : lastB ? lastB.c : null;
     const hot = tags.filter(q => q[4]);
     // operator 24.11: a tag that the last price's own tag would cover is left out (the line keeps its name on the chart)
     const yP = lastP != null ? V.Y(lastP) : null, underP = y => yP != null && y > yP - 22 && y < yP + (ctx.live && A.src === 'live' ? 30 : 18);
@@ -4427,25 +4495,18 @@
       const dx = x - d.x, dy = y - d.y, F = V.ctx.F;
       if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
       if (d.zone === 'alDrag' && d.moved) { const a = alList().find(q => q.id === d.al); if (a) a.p = Math.round(V.P(y) / alTick()) * alTick(); redraw(true); return; }
-      if (d.zone === 'draw' && F && d.moved) d.area = Object.assign(areaFromDrag(F, d.x, d.y, x, y), { ev: st.ev });
-      else if (d.zone === 'proj' && F && d.moved && st.mode === 'bounds') { const ka = F.cellOfP(V.P(d.y)), kb = F.cellOfP(V.P(y)); d.area = { k0: Math.min(ka, kb), k1: Math.max(ka, kb) + 1, ev: ((V.projBars || []).find(q => d.y >= q.top - 1 && d.y <= q.bot + 1 && d.x >= q.x0 && d.x <= q.x1) || (V.projBars || []).find(q => d.y >= q.top - 1 && d.y <= q.bot + 1) || { ev: st.ev }).ev }; }
-      else if (d.zone === 'strip' && F && d.moved) {
-        const b0 = clamp(Math.floor((V.T(d.x) - F.f) / 15), 0, F.nb - 1), b1 = clamp(Math.floor((V.T(x) - F.f) / 15), 0, F.nb - 1);
-        const a = st.area && isFinite(st.area.k0) ? st.area : { k0: -Infinity, k1: Infinity };
-        d.area = { k0: a.k0, k1: a.k1, b0: Math.min(b0, b1), b1: Math.max(b0, b1) + 1, ev: (st.area && st.area.ev) || st.ev };
-      }
-      else if (d.zone === 'plot') {
+      if (d.zone === 'plot') {
         // operator 2026-10-06: the right edge never leaves the session end; a horizontal drag only adds or removes history
         if (st.free) panFree(d.v0 - dx * (d.v1 - d.v0) / V.plot.w, d.v1 - d.v0);
         else anchorRight(d.v0 - dx * (d.v1 - d.v0) / V.plot.w);
         if (Math.abs(y - d.y) > 2 || !st.auto) { const ps = d.p1 - d.p0; st.auto = false; st.p0 = d.p0 + dy * ps / V.plot.h; st.p1 = d.p1 + dy * ps / V.plot.h; }
-      } else if (d.zone === 'paxis') {
+      } else if (d.zone === 'paxis' || d.zone === 'proj') {
         const f = Math.exp(dy * 0.006), m = (d.p0 + d.p1) / 2, half = (d.p1 - d.p0) / 2 * f;
         st.auto = false; st.p0 = m - half; st.p1 = m + half;
       } else if (d.zone === 'taxis') {
         anchorRight(rightEdge() - (d.v1 - d.v0) * Math.exp(-dx * 0.005));
       }
-      cv.style.cursor = d.zone === 'plot' ? 'grabbing' : d.zone === 'paxis' ? 'ns-resize' : d.zone === 'taxis' ? 'ew-resize' : 'crosshair';
+      cv.style.cursor = d.zone === 'plot' ? 'grabbing' : d.zone === 'paxis' || d.zone === 'proj' ? 'ns-resize' : d.zone === 'taxis' ? 'ew-resize' : 'crosshair';
       tip.hidden = true;
       redraw();
       return;
@@ -4454,7 +4515,7 @@
     const was = key(st.hover);
     st.hover = h && !['paxis', 'taxis', 'stripBg'].includes(h.k) ? h : (h && h.k === 'stripBg' ? h : null);
     if (st.hover && st.hover.ev) st.ev = st.hover.ev;      // the event in focus: what the panel and the area speak of
-    cv.style.cursor = st.tool ? 'crosshair' : !h ? 'crosshair' : h.k === 'paxis' ? 'ns-resize' : h.k === 'taxis' ? 'ew-resize' : ['pcell', 'tcell', 'pt', 'area', 'col', 'fcell', 'unk', 'pbpt', 'pbzone', 'pbpcell', 'pbtcell', 'pbarea', 'tpwin', 'tpzone'].includes(h.k) ? 'pointer' : 'crosshair';
+    cv.style.cursor = st.tool ? 'crosshair' : !h ? 'crosshair' : h.k === 'paxis' ? 'ns-resize' : h.k === 'taxis' ? 'ew-resize' : ['pcell', 'pbpcell'].includes(h.k) ? 'ns-resize' : ['pt', 'area', 'col', 'fcell', 'unk', 'pbpt', 'pbzone', 'pbpcell', 'pbtcell', 'pbarea', 'tpwin', 'tpzone'].includes(h.k) ? 'pointer' : 'crosshair';
     if (alPlusAt(x, y)) cv.style.cursor = 'pointer';
     else { const al = alNear(x, y); if (al) cv.style.cursor = Math.abs(x - al.x) <= 8 ? 'pointer' : 'ns-resize'; }
     { const ac = annotationHover235(x, y); if (ac) cv.style.cursor = ac; }   // drawings: handles and body (TradingView)
@@ -4481,7 +4542,8 @@
     if (annotationDown235(...local(e))) { e.preventDefault(); return; }
     const [x, y] = local(e), F = V.ctx.F;
     let zone = x > V.plot.w && x < V.plot.w + V.axisW && y < V.plot.h ? 'paxis' : V.projW && x >= V.proj.x && y < V.plot.h ? 'proj' : y > V.taxisY ? 'taxis' : y > V.plot.h - (V.stripOn ? V.bandOv || 0 : 0) ? (V.stripOn && x <= V.plot.w ? 'strip' : 'none') : 'plot';
-    if (zone === 'plot' && F && (st.tool || e.shiftKey)) zone = 'draw';
+    // operator 07.12 (evening): the selected area («Выбранная область», its 0 %) is gone — «оно мне не нужно»; a vertical drag
+    // over the column of clusters stretches the price scale as the scale itself does («масштаб … вверх или вниз»)
     let al = null;
     if (alPlusAt(x, y)) zone = 'alAdd';
     else if ((al = alNear(x, y))) zone = Math.abs(x - al.x) <= 12 ? 'alDel' : 'alDrag';
@@ -4504,16 +4566,7 @@
   function click(x, y, d) {
     if (ancOn() && ancClick(x, y)) return;                          // «От этой свечи»: the horizon (anc235.js)
     const h = hit(x, y), F = V.ctx.F;
-    if (h && (h.k === 'pcell' || h.k === 'pbpcell') && F && st.mode === 'bounds') {        // a click on the price histogram selects its band
-      const same = st.area && st.area.k0 === h.k0 && st.area.k1 === h.k1 && st.area.b0 == null && st.area.ev === h.ev;
-      st.area = same ? null : { k0: h.k0, k1: h.k1, ev: h.ev || st.ev }; render(true); return;
-    }
     if (h && h.k === 'fcell' && d.zone === 'proj') { st.col = h.j; render(true); return; }
-    if (h && (h.k === 'tcell' || h.k === 'pbtcell') && F) {                                  // a click on the time histogram: a window (for the band)
-      const a = st.area && isFinite(st.area.k0) ? st.area : null, same = st.area && st.area.b0 === h.b0 && st.area.b1 === h.b1;
-      st.area = same ? (a ? { k0: a.k0, k1: a.k1, ev: a.ev } : null) : { k0: a ? a.k0 : -Infinity, k1: a ? a.k1 : Infinity, b0: h.b0, b1: h.b1, ev: a ? a.ev : h.ev || st.ev };
-      render(true); return;
-    }
     if (h && h.k === 'tpwin') { tpPinWindow(h.id); return; }           // TP-1.1: a window fixes the price column and constellations
     if (h && h.k === 'tpzone') { tpPinGhost(h); return; }              // a place of another window: that window on screen
     if (h && h.k === 'tpline') return;
@@ -4913,7 +4966,7 @@
   const alHotId = () => { const q = (V.alHit || []).find(a => Math.abs(st.my - a.y) <= 6 && Math.abs(st.mx - a.x) <= 12); return q ? q.id : ''; };
   const alNear = (x, y) => (V.alHit || []).find(q => Math.abs(q.y - y) <= 6 && x <= V.plot.w);
   const alPlusAt = (x, y) => V.alPlus && x >= V.alPlus[0] && x <= V.alPlus[0] + V.alPlus[2] && y >= V.alPlus[1] && y <= V.alPlus[1] + V.alPlus[3];
-  window.__d24 = { st, A, render, tpKeep: (D, s) => tpKeep(D, s), mxZoneCell, alerts: () => ALERTS, alAdd, alCheck, stdKnots, prevEdges, refLevels, pastStd, sd10Rays, levels, stdState, nowOf, phaseOf, reachOf, zoneLook, zoneClock, visitState, visitPaint, zonePaint, bandPaint, markerPaint, targetMarker, colorBindings: COLOR235, cur, hit: (x, y) => hit(x, y), get V() { return V; }, passports: () => P24.list.slice(), links: () => P24.links.slice(), openHist, openLive, filmOf, levelQuery, areaInfo, areaCount, zonesOf, zoneStatus,
+  window.__d24 = { st, A, render, tpKeep: (D, s) => tpKeep(D, s), mxZoneCell, alerts: () => ALERTS, alAdd, alCheck, stdKnots, drKnots, prevEdges, refLevels, pastStd, sd10Rays, levels, stdState, nowOf, phaseOf, reachOf, zoneLook, zoneClock, visitState, visitPaint, zonePaint, bandPaint, markerPaint, targetMarker, colorBindings: COLOR235, cur, hit: (x, y) => hit(x, y), get V() { return V; }, passports: () => P24.list.slice(), links: () => P24.links.slice(), openHist, openLive, filmOf, levelQuery, areaInfo, areaCount, zonesOf, zoneStatus,
     timeSd:()=>({data:tsData(cur()),trace:TS_TRACE.slice(),profile:'DR-LAB-TIME-SD-1.0'}),emphOf,
     preOf, arriveOf, arriveBundle, candidateSelection, integration: () => ({ enabled: ICFG.enabled, trials: {...TRIAL}, ...IS, packet: scenePacket() }), setTrial,
     continuations:()=>({...CS,packet:continuationPacket(cur())}),pinContinuation,verifyContinuation,

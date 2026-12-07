@@ -312,7 +312,13 @@ not built.
   `z = (P − IDR low) / (IDR high − IDR low)` — 0 = IDR low, 1 = IDR high, `1 + k` = +k SD, `−k` = −k SD (the SD grid of
   23.5 steps by the IDR width from the IDR edges, `levels()`); `null` while that session has no IDR. A receiving window
   draws the vertical dashed line at `t` and the horizontal one at its own `IDR low + z × IDR width` (the same SD of its
-  own session; its session is the one on its screen), with grey time and price tags. Its own cursor always wins. Drawn
+  own session; its session is the one on its screen), with grey time and price tags. Its own cursor always wins.
+  **Since 07.12 evening** (operator: «синхронизация по Standard Deviation … своего времени»): `z` is measured in the IDR of
+  the session whose TIME the cursor is in (`sdKeyAt`: before 19:30 the day before = yesterday's RDR, ADR from 19:30, ODR
+  from 03:00, RDR from 09:30; the gaps belong to the session before), and the message carries its key `k`; every
+  receiver draws `IDR low + z × IDR width` of ITS OWN session `k` (`sdSess`), whatever session it shows. A session not
+  begun yet falls back to the one on screen. A receiving window whose own cross stayed set without a mouseleave (another
+  monitor) drops it when a remote cursor arrives and it is not hovered (`xRecv`). Drawn
   on a transparent layer `#xov` over `#cv` (`drawXov`, once per animation frame, and after every `render`), never by
   re-rendering the chart: same-origin frames share one main thread, and a full render is ~75 ms (NQ, 07.12), so the
   old way (a full render of each other window on every new M5 under the cursor) made the screen stutter. Delivery
@@ -340,7 +346,9 @@ not built.
   70 % / 50 %** (04.12), the selected «Профиль дня» lines; room below for the band.
 - Wheel: over the price axis/column = price scale; Ctrl or free mode = zoom under the cursor (to 20 min); Shift /
   horizontal = pan; plain = more or less history on the left, right edge fixed. Drag: plot pans / moves price; price
-  axis scales; time axis changes span; Shift or a tool = area.
+  axis scales; time axis changes span; the column of clusters (right of the scale) scales the price as the scale does
+  (07.12 evening). The selected area («Выбранная область») can no longer be made by any gesture (operator 07.12 evening:
+  «оно мне не нужно»; Shift-drag, column drag / click, band drag / click removed; `st.area` only from the address).
 - ↺ / Alt+R (also к/К) = `fitSession` (RDR from 09:05). − / + = span ×1.35^±1 with the right edge fixed.
 - **`placeNav`** (`app.js:4226`, 04.12): the «− + ↺» plate stands right of the live candle (history: the last bar) +
   14 px, just above the band; clamped left 8 px and right before the level names (`proj.x − width − 64`); always shown,
@@ -387,7 +395,18 @@ not built.
   names RDR · RDR вчера · ODR · ADR. Rings only on knots (03.12). Forming box: no IDR fractions, STD from start + 30 min,
   recomputed each M5. Since 07.12 every grid makes knots on BOTH sides, whatever side the newest session took or broke
   (operator: «они должны всегда целый день, если не достигнуты, оставаться зелёными»; ES ODR +3,0 · ADR +0,5 vanished
-  when ODR broke short); a member's ring only on a step its grid shows. Script 90 v122 does the same.
+  when ODR broke short); a member's ring only on a step its grid shows. Script 90 v122 does the same. Since 07.12
+  evening a member on the side out of play of the session on screen is ringed at the left of its box hour too («кружок
+  не может быть 1, всегда 2»).
+- White knots (07.12 evening, operator: «такие же самые кружки, только … белого цвета … когда совпадают standard
+  deviation … с low DR ADR»): an STD step of one session within the knots' tolerance of a DR or IDR edge of ANOTHER
+  formed session (`drEdges`, `drKnots`) — the same rules as the green: line from the later box end until reached
+  (`KNOT_W #F4F6FA`), grey after; the member step ringed with a white fill and dark figures (`knotRing`); name over the
+  line «ODR −3 · ADR DR low». A step in both kinds keeps the green. Script 90 v124 does the same.
+- A hovered thing whose price is within one tick of a past session's DR or IDR edge lights that band too and carries it
+  to the right edge (07.12 evening; ES: ADR IDR low 7268,75 one tick from today's IDR high 7268,50).
+- The last price and the countdown to the M5 close are on the scale also while the box forms and before the session
+  (07.12 evening: «как было раньше»; `sess()` names `priceNow` only from the formed box).
 - A hovered past level (an ADR / ODR / yesterday's RDR edge, DR or IDR, or a past SD step) runs to the right edge while
   under the cursor and keeps being hovered along all of it; at rest it keeps its own length (07.12, `drawPrev`,
   `drawPastStd`, `pstdHit`).
@@ -543,8 +562,11 @@ BLUE, «RIZ v9.8 · dark»). Every BASE change keeps a snapshot first (`tv-sd10/
 
 ### 6.3 Script «90» (90min Cycle Extremes)
 
-On BASE (all 4 panes: YM M5, ES, NQ M5, NQ M1) since 07.12 **v123** (v122: knots on both sides of every grid all
-day; v123: the «Кластеры DR» solo input, 6.4); before that v121 since 03.12 RDR. Draws the DR/IDR grid of ADR/ODR/RDR with STD
+On BASE (all 4 panes: YM M5, ES, NQ M5, NQ M1) since 07.12 evening **v124** (v122: knots on both sides of every grid all
+day; v123: the «Кластеры DR» solo input, 6.4; v124: knot line 3 px (three sessions 4), every member ringed with its
+session and step «ODR +3,0», the name in tokens coloured as 23.5 — RDR white, ODR yellow, ADR light green — one label
+per token at the same point in a monospaced font shifted by no-break spaces; white knots SD × DR/IDR edge, for which the
+security tuple carries each box's DR high / low); before that v121 since 03.12 RDR. Draws the DR/IDR grid of ADR/ODR/RDR with STD
 steps by box colour (the same rule as 23.5), ±10 IDR rays symmetric from each IDR edge, the 00:00 NY line and open,
 90-min SMT boxes (only on 1–15 min), SYNC and 3-6-9 circles (1–5 min), NDOG/NWOG captions, PDH…PML / 8:30 / 9:30 labels,
 and the STD knots of 23.5 (≥ 2 sessions within ES 0.25 / NQ 1 / YM 2; green, grey once reached). **Source of truth:**
