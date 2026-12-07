@@ -371,6 +371,9 @@ not built.
   hovered line, on a dark plate (04.12; earlier «½», read as «1.2»).
 - **Windows**: W1 = first bunch → median; W2 = median → 70 %; «позже» after; «до окна» before W1. Capsules carry the
   family share; a click pins a window (`#tpw=W2` too); a second click releases.
+  Colour by the scenario in force (07.12 night, `tpWindowState`): ACTIVE green = today's deepest point is in it; OVER red
+  = it held that point once (`tpHeldWindows`, running minimum over the day's closed M5), then price went deeper in a
+  later window; MISSED red = its time passed without holding it; NOW / AHEAD grey. The ✓ (visited) is separate.
 - Column numbers on dark plates `rgba(10,11,15,.86)` beyond the column's end; hovered one 11.5 px.
 - **Blue 70 % / 50 %** (`tpLevels`, `tp235.js:266`): the highest 0.1-SD cell that at least q % of the window's
   sessions' tops reached. Colour `TP_BLUE = #2F8CFF` (04.12; band X columns keep `cfg.X = #72A9EC`). Across the whole

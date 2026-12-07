@@ -817,12 +817,26 @@
   //   NOW     its time runs: it takes over if price goes deeper than the active pullback (neutral);
   //   AHEAD   its time has not come (neutral).
   // The ✓ of a visited place stays a separate fact (tpWindowVisit); the colour is only this state.
+  // the windows that held today's deepest point at some moment of the day (its running minimum on the closed M5), so an
+  // earlier window that never held it is «не случилось», not «перебито» (audit 07.12 night: a jump W1 → «позже» left W2
+  // red with «откат теперь в позже», as if W2 had once been in force)
+  function tpHeldWindows(F, tdy) {
+    if (tdy._held) return tdy._held;
+    const tp = F._tp.clock, f = (F._tp.A || F).f, held = new Set();
+    let lo = Infinity;
+    for (const r of tdy.rows || []) if (r.lo < lo) {
+      lo = r.lo;
+      const b = Math.floor((r.T - 5 - f) / 15), w = TP_WINDOWS.find(k => tp.windows[k] && b >= tp.windows[k][0] && b < tp.windows[k][1]);
+      if (w) held.add(w);
+    }
+    return (tdy._held = held);
+  }
   function tpWindowState(F, ctx, w) {
     const W = F._tp.clock.windows[w], tdy = F._tp.today, sl = sliceOf(ctx);
     if (!W) return null;
     const t0 = F.f + 15 * W[0], t1 = F.f + 15 * W[1], i = TP_WINDOWS.indexOf(w);
     if (tdy && tdy.w === w) return { state: 'ACTIVE', at: tdy.t, lo: tdy.lo };
-    if (tdy && tdy.w && i < TP_WINDOWS.indexOf(tdy.w)) return { state: 'OVER', by: tdy.w, at: tdy.t };
+    if (tdy && tdy.w && i < TP_WINDOWS.indexOf(tdy.w)) return tpHeldWindows(F, tdy).has(w) ? { state: 'OVER', by: tdy.w, at: tdy.t } : { state: 'MISSED' };
     if (t1 <= Math.min(sl, F.end)) return { state: 'MISSED' };
     return { state: t0 <= sl ? 'NOW' : 'AHEAD' };
   }
