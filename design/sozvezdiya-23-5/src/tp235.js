@@ -276,23 +276,13 @@
   }
   // the same levels over the whole chart (operator 24.11: «чтобы она переходила прямо на весь график»), in the column's
   // dash; a level already reached today is not carried over the chart
-  let TP_LBL = [];   // the places' name boxes of the last frame (app.js render), where the level lines break
+  let TP_LBL = [];   // the places' name boxes of the last frame (app.js render); unused since 07.12 (tpReachLines draws through)
+  // operator 07.12: with no column (projW 0) the lines were drawn here in the old 24.11 manner (cfg.X, 50 % short dash,
+  // a reached level dropped) and never turned dashed on a touch; now one drawing for both cases: tpReachLines
   function tpReachChart(c, ctx) {
     const F = ctx.F;
-    if (!F._tp || !F._tp.w || V.projW) return;                    // with the column, tpReachLines draws them (solid → dashed)
-    const Rch = reachOf(F, ctx), topK = Rch.cur.X ? Rch.cur.X.k : null;
-    for (const L of tpLevels(F)) {
-      if (L.p.pct == null || (topK != null && topK >= L.k)) continue;
-      const y = pxY(V.Y(F.u2p(L.k / 10)));
-      if (y < 0 || y > V.plot.h) continue;
-      // operator 24.11: the line breaks under a place's name (its words stay readable)
-      const gaps = TP_LBL.filter(b => b && y > b[1] - 2 && y < b[1] + b[3] + 2).map(b => [b[0] - 4, b[0] + b[2] + 4]).sort((a, b) => a[0] - b[0]);
-      c.save(); c.strokeStyle = rgba(cfg.X, 0.7); c.lineWidth = 1; c.setLineDash(L.q === 70 ? [] : [3, 3]);
-      c.beginPath(); let x0 = 0;
-      for (const [ga, gb] of gaps) { if (ga > x0) { c.moveTo(x0, y); c.lineTo(ga, y); } x0 = Math.max(x0, gb); }
-      if (x0 < V.plot.w) { c.moveTo(x0, y); c.lineTo(V.plot.w, y); }
-      c.stroke(); c.restore();
-    }
+    if (!F._tp || !F._tp.w || V.projW) return;                    // with the column, app.js calls tpReachLines itself
+    tpReachLines(c, F, ctx);
   }
   // the voice of these levels (operator 24.11: «уведомления про достижение 70 % и 50 %»): the page hands the levels it
   // shows for the running session to the local server, whose minute poll says when the price reaches them
@@ -344,7 +334,9 @@
   // traded at it, the same width but a little dimmer; 70 % and 50 % are told apart by brightness and their words in the
   // price column, no longer by the dash. Born with the window of today's pullback (its start), so a touch before the
   // window does not count.
-  function tpBorn(F) { const W = F._tp && F._tp.w && F._tp.clock && F._tp.clock.windows[F._tp.w]; return W ? F.f + 15 * W[0] : F.f; }
+  // operator 07.12: «цена коснулась, но не отображается» (NQ: touched at 04:20 in W1, then today's deepest point fell into
+  // W2 and the touch, before W2's start, was dropped) — a touch counts from the session start, whatever window is shown
+  function tpBorn(F) { return F.f; }
   const tpLvlHit = (F, ctx, L) => reachT(ctx, F.u2p(L.k / 10), tpBorn(F));
   function tpReachLines(c, F, ctx) {
     for (const L of tpLevels(F)) {
@@ -355,10 +347,11 @@
       // operator 03.12 (later): across the whole scene, no gap; operator 04.12: «когда их инструмент пересекает, они
       // становятся пунктиром … а не сплошными, когда были до этого» — the 03.12 rule is back: solid up to the M5 that traded
       // at the level, dashed from it on (same width, a little dimmer); never touched — solid to the edge
-      const hitT = tpLvlHit(F, ctx, L), xh = hitT == null ? V.plot.w : clamp(V.X(hitT + 2.5), 0, V.plot.w);
-      c.save(); c.lineWidth = lw; c.strokeStyle = rgba(col, LA(a)); c.setLineDash([]);
-      if (xh > 0) { c.beginPath(); c.moveTo(0, y); c.lineTo(xh, y); c.stroke(); }
-      if (xh < V.plot.w) { c.strokeStyle = rgba(col, LA(a * 0.75)); c.setLineDash([6, 4]); c.beginPath(); c.moveTo(xh, y); c.lineTo(V.plot.w, y); c.stroke(); }
+      // operator 07.12: «чтобы они тоже вставали штрих-пунктиром, а не сплошные» — once touched, the WHOLE line is dashed,
+      // from the left edge too (before: solid up to the touch, dashed after); never touched — solid to the edge
+      const hit = tpLvlHit(F, ctx, L) != null;
+      c.save(); c.lineWidth = lw; c.strokeStyle = rgba(col, LA(hit ? a * 0.75 : a)); c.setLineDash(hit ? [6, 4] : []);
+      c.beginPath(); c.moveTo(0, y); c.lineTo(V.plot.w, y); c.stroke();
       c.restore();
     }
   }
@@ -640,8 +633,31 @@
     // operator 03.12: after a short confirmation the window capsules (W1, W2, «позже» …) stand at the TOP of the chart, out
     // of the way of the price going down; long — they stay at the bottom, as before. The columns of the band stay.
     const capsTop = F.d0 < 0, later = [];
-    for (const { w, W, p } of shares) {
-      const x0 = V.X(F.f + 15 * W[0]) + 1, x1 = V.X(F.f + 15 * W[1]) - 1, wd = x1 - x0, y0 = capsTop ? 22 : dir.R < 0 ? B.y + 3 : B.y + B.h - 3 - LH + 2;
+    // operator 07.12: «W2 появляется только при приближении … когда чуть отдаляю — W1, а потом позже». A window of the clock
+    // can be 15–30 minutes (NQ ODR 07.12: W1 04:15–04:45, W2 04:45–05:15), a few pixels in the far view: it was a dot with
+    // no name. A capsule too narrow for its name gets the width of its name around its own time, and its neighbours step
+    // aside (a long one gives up its edge, two short ones part half each); a capsule wide enough is untouched, so the near
+    // view is as before. The time of a window stays in its title, the panel and the columns.
+    c.font = '700 10.5px ' + FONT;
+    const lay = shares.map(q => {
+      const a = V.X(F.f + 15 * q.W[0]) + 1, b = V.X(F.f + 15 * q.W[1]) - 1, need = c.measureText(TP_NAME[q.w]).width + 18;
+      if (b - a >= need) return { a, b, long: true };
+      const m = (a + b) / 2;
+      return { a: m - need / 2, b: m + need / 2, long: false };
+    });
+    for (let i = 1; i < lay.length; i++) {
+      const P_ = lay[i - 1], Q = lay[i], ov = P_.b + 2 - Q.a;
+      if (ov <= 0) continue;
+      if (Q.long && Q.b - Q.a - ov >= 40) Q.a += ov;
+      else if (P_.long && P_.b - P_.a - ov >= 40) P_.b -= ov;
+      else { P_.a -= ov / 2; P_.b -= ov / 2; Q.a += ov / 2; Q.b += ov / 2; }
+    }
+    for (let i = lay.length - 2; i >= 0; i--) {          // a push to the left may now overlap the one before it
+      const P_ = lay[i], Q = lay[i + 1], ov = P_.b + 2 - Q.a;
+      if (ov > 0) { if (P_.long && P_.b - P_.a - ov >= 40) P_.b -= ov; else { P_.a -= ov; P_.b -= ov; } }
+    }
+    for (const [qi, { w, W, p }] of shares.entries()) {
+      const x0 = lay[qi].a, x1 = lay[qi].b, wd = x1 - x0, y0 = capsTop ? 22 : dir.R < 0 ? B.y + 3 : B.y + B.h - 3 - LH + 2;
       if (x1 < B.x || x0 > B.x + B.w || wd < 4) continue;
       const draw = () => {
       const on = w === P.w, hov = !!(h && (h.k === 'tpwin' || h.k === 'tpzone') && h.id === w), side = w === 'BEFORE' || w === 'LATE', r = Math.pow((p.pct || 0) / capMax, 0.7);
