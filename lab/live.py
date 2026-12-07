@@ -64,6 +64,11 @@ def start_minute_refresh():
                     knots235.observe(inst, scene21.day_view(inst))
                 except Exception as exc:
                     status['levels_error'] = str(exc)
+                try:   # operator 08.12: the 1HH line on TradingView from the first A, its right end moves with the minute
+                    import hh1_tv
+                    hh1_tv.update(inst)
+                except Exception as exc:
+                    status['hh1_tv_error'] = str(exc)
             return status
         except Exception as exc:
             return dict(ok=False, error=str(exc), checked_at=pd.Timestamp.now(tz='UTC').isoformat())

@@ -116,8 +116,9 @@ def _swing_stop(rows, ia, side):
 
 def third_bar(rows, start, level, side):
     """The M1 rule inside the third bar. rows: closed M1 [t, o, h, l, c] (they may begin before `start`, for the swing).
-    Returns (stage, signals, a): stage 'wait' | 'A' | 'signal'; signals = [{a, b, entry, stop}], a = the pending A."""
-    sig, pend = [], None
+    Returns (stage, signals, a, a0): stage 'wait' | 'A' | 'signal'; signals = [{a, b, entry, stop}], a = the pending A,
+    a0 = the first A of the bar (operator 08.12: from it the setup is «in play» — voice, the line on TradingView and 23.5)."""
+    sig, pend, a0 = [], None, None
     beyond = (lambda p: p < level) if side < 0 else (lambda p: p > level)
     for i, r in enumerate(rows):
         t, o, h, l, c = r
@@ -132,9 +133,11 @@ def third_bar(rows, start, level, side):
         # A: reached the level (or traded beyond it) and closed its body back beyond it, coloured as the trade
         reach = h >= level if side < 0 else l <= level
         coloured = c < o if side < 0 else c > o
-        if reach and coloured and beyond(c): pend = i
+        if reach and coloured and beyond(c):
+            pend = i
+            if a0 is None: a0 = t
     stage = 'A' if pend is not None else 'signal' if sig else 'wait'
-    return stage, sig, (rows[pend][0] if pend is not None else None)
+    return stage, sig, (rows[pend][0] if pend is not None else None), a0
 
 
 def state(inst, now=None):
@@ -163,11 +166,11 @@ def state(inst, now=None):
         have = [r for r in closed1 if r[0] >= s3]
         complete = bool(have) and have[0][0] <= s3 + 120         # the minutes of the third bar from its start
         rows = [r for r in closed1 if s3 - 3600 <= r[0]]
-        stage, sig, a = third_bar(rows, s3, level, side)
+        stage, sig, a, a0 = third_bar(rows, s3, level, side)
         cell.update(stage=stage if complete or sig or a else 'wait', side=side, level=level, start=s3, end=e3,
                     p1=dict(start=p1[1], end=p1[2], o=p1[3], h=p1[4], l=p1[5], c=p1[6]),
                     p2=dict(start=p2[1], end=p2[2], o=p2[3], h=p2[4], l=p2[5], c=p2[6]),
-                    a=a, signals=sig, price=last, minutes_ok=complete,
+                    a=a, a0=a0, signals=sig, price=last, minutes_ok=complete,
                     id=f'{inst}:{tf}:{int(s3)}')
         if sig:
             s = sig[-1]
@@ -176,22 +179,61 @@ def state(inst, now=None):
     return out
 
 
+_page = {}
+
+
 def for_page(now=None):
-    now = now or time.time()
+    # operator 08.12 «максимально быстро»: the pages ask every 2 s; the answer changes only when a poll wrote the store
+    # (every 5 s) or a minute turns, so it is kept until then
+    if now is None:
+        key = (tuple(_path(i).stat().st_mtime if _path(i).exists() else 0 for i in INSTRUMENTS), int(time.time() // 60))
+        if _page.get('key') != key: _page.update(key=key, value=_for_page(time.time()))
+        return _page['value']
+    return _for_page(now)
+
+
+def _for_page(now):
     day = session_day(now)
     # day0 = midnight ET of the session's date: the page's minutes are counted from it (as the voice journal's)
     return dict(now=now, day=str(day), day0=datetime(day.year, day.month, day.day, tzinfo=NY).timestamp(), tfs=[tf for tf, _ in TFS],
                 cells={inst: state(inst, now) for inst in INSTRUMENTS})
 
 
+COLOUR = {-1: 'red', 1: 'green'}
+
+
 def events(inst, now=None):
-    """Voice and notification events: one per signal B (dr_voice says each once)."""
-    out = []
+    """Voice and notification events (dr_voice says each once).
+    Operator 08.12: the voice and the lines come at the first A of the third bar — «YM, one H H, red, start looking»
+    (red = short, green = long; the timeframe is not said: «И говорится 1 hour. Нет … так она говорит»). Several
+    timeframes lit by the same minute on one side are one event. The signal B stays a notification and says «… signal»."""
+    out, lit, sig = [], {}, {}
     for tf, cell in state(inst, now).items():
+        if cell.get('a0'):
+            lit.setdefault((cell['a0'], cell['side']), []).append((tf, cell))
         for s in cell.get('signals') or []:
-            word = 'short' if cell['side'] < 0 else 'long'
-            out.append(dict(instrument=inst, session=None, id=f"{cell['id']}:{int(s['b'])}", kind='hh1', closed_at=s['b'] + 60,
-                            live=False, side=cell['side'], price=s['entry'], tf=tf,
-                            say=f'one H H, {SAY_TF[tf]}, {word}.',
-                            text=f"1HH {tf} · {'шорт' if cell['side'] < 0 else 'лонг'} · сигнал"))
+            sig.setdefault((s['b'], cell['side']), []).append((tf, cell, s))
+    word = lambda side: 'шорт' if side < 0 else 'лонг'
+    for (t, side), cells in sorted(lit.items()):
+        tfs = [tf for tf, _ in cells]
+        out.append(dict(instrument=inst, session=None, id=f"{inst}:hh1a:{int(t)}:{side}", kind='hh1a', closed_at=t + 60,
+                        live=False, side=side, price=cells[0][1]['level'], tf=' '.join(tfs), raw=True,
+                        say=f"one H H, {' '.join(inst)}, {COLOUR[side]}, start looking.",
+                        text=f"1HH {' · '.join(tfs)} · {word(side)} · A — смотрим"))
+    for (t, side), cells in sorted(sig.items()):
+        tfs = [tf for tf, _, _ in cells]
+        out.append(dict(instrument=inst, session=None, id=f"{inst}:hh1:{int(t)}:{side}", kind='hh1', closed_at=t + 60,
+                        live=False, side=side, price=cells[0][2]['entry'], tf=' '.join(tfs), raw=True,
+                        say=f"one H H, {' '.join(inst)}, {COLOUR[side]}, signal.",
+                        text=f"1HH {' · '.join(tfs)} · {word(side)} · сигнал B"))
     return out
+
+
+def tv_lines(inst, now=None):
+    """The lines for TradingView (lab/hh1_tv.py): every setup in play (its first A seen) while its third bar lasts —
+    from the first bar to the current minute + 15 min (operator 08.12: «до торгующегося момента … плюс … минут 15 …
+    динамически … пока она валидна»)."""
+    now = now or time.time()
+    edge = (int(now) // 60) * 60 + 15 * 60
+    return [dict(tf=tf, side=c['side'], level=c['level'], start=int(c['p1']['start']), end=edge, text=f'1HH {tf}')
+            for tf, c in state(inst, now).items() if c.get('a0') and c['start'] <= now < c['end']]

@@ -4,6 +4,7 @@
     [ValidateSet('70','50')][string]$Percent,
     [ValidateSet('activation','pre','prebreak','broken')][string]$Kind = 'activation',
     [string]$Say,
+    [switch]$Raw,
     [ValidateSet('contraction','upside','upside_strong','upside_exp','downside','downside_strong','downside_exp','rexp','trumpet','upside_broken','downside_broken')][string]$Profile,
     [switch]$TestAudio
 )
@@ -35,7 +36,10 @@ try {
         'downside_broken' = 'downside model broken.'
     }
     # the voice additions of 04.12 (lab/dr_voice.py::more_events) bring their own words after the instrument
-    $phrase = if ($Say) {
+    # 1HH (lab/hh1.py, operator 08.12): the phrase in his order, «one H H, Y M, red, start looking»
+    $phrase = if ($Say -and $Raw) {
+        $Say
+    } elseif ($Say) {
         "$drLetters, $Say"
     } elseif ($Profile) {
         "$drLetters, " + $profilePhrase[$Profile]

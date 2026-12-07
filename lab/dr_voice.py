@@ -401,6 +401,7 @@ def _speak():
                     '-File', str(ROOT/'dr_speak.ps1'), '-Instrument', event['instrument']]
             if event.get('say'):
                 args.extend(['-Say', event['say']])
+                if event.get('raw'): args.append('-Raw')       # 1HH (operator 08.12): his own word order, no prefix
             elif event['kind'] == 'sd':
                 args.extend(['-StandardDeviation', str(event['sd'])])
             elif event['kind'] == 'profile':

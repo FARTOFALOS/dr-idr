@@ -10915,7 +10915,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '66b0cd8e6954';
+  const BUILD235 = 'd85498c40060';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -11770,10 +11770,11 @@
       const sig = JSON.stringify(r.cells);
       HH.d = r;
       if (sig !== HH.sig) { HH.sig = sig; redraw(true); }
+      hhKick();
     } catch (e) { /* the table waits for the next poll */ }
   }
   hhPoll();
-  setInterval(() => { if (document.visibilityState === 'visible') hhPoll(); }, 10000);
+  setInterval(() => { if (document.visibilityState === 'visible') hhPoll(); }, 2000);   // operator 08.12: «максимально быстро»
   const hhClk = t => { const d = new Date(t * 1000); return d.toLocaleTimeString('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit' }); };
   const hhArrow = c => c.side < 0 ? '▼' : '▲';
   function hhCell(inst, c) {
@@ -11822,32 +11823,48 @@
     if (CMP() && inst !== A.inst) { st.hh = q; if (typeof XBC !== 'undefined' && XBC) XBC.postMessage({ drlab235: 'hh', q }); else winTell({ drlab235: 'hh', q }); redraw(true); return; }
     hhShow(q);
   });
-  // on the chart: the two bars lit softly (a band over their time, their range outlined) and the level from the first
-  // bar to the end of the third, red for a short, green for a long; A and B as small dots. Under the candles, no words.
-  function hhDraw(c) {
-    const q = st.hh, d = HH.d;
-    if (!q || q.inst !== A.inst || A.src !== 'live' || !d) return;
-    const k = d.cells[q.inst] && d.cells[q.inst][q.tf];
-    if (!k || !k.side) return;
-    const col = k.side < 0 ? '#E0606A' : '#3FB37F', M = t => (t - d.day0) / 60;
-    c.save();
-    for (const p of [k.p1, k.p2]) {
-      const x0 = V.X(M(p.start)), x1 = V.X(M(p.end));
-      if (x1 < 0 || x0 > V.plot.w) continue;
-      const a = Math.max(0, x0), b = Math.min(V.plot.w, x1);
-      c.fillStyle = rgba(col, 0.05); c.fillRect(a, 0, b - a, V.plot.h);
-      const yh = pxY(V.Y(p.h)), yl = pxY(V.Y(p.l)), yo = pxY(V.Y(Math.max(p.o, p.c))), yc = pxY(V.Y(Math.min(p.o, p.c)));
-      c.fillStyle = rgba(col, 0.10); c.fillRect(a, yo, b - a, yc - yo);
-      c.strokeStyle = rgba(col, 0.45); c.lineWidth = 1; c.setLineDash([3, 3]); c.strokeRect(a + 0.5, yh, b - a - 1, yl - yh); c.setLineDash([]);
+  // on the chart (operator 08.12: «не свечи подсвечивай, а мигай вот этой линией … пульсирующее внимание»): every setup in
+  // play — its first A seen, its third bar not over — is a bold line at the level from the first bar to now + 15 min,
+  // red for a short, green for a long, pulsing until ✕ (then steady); a clicked cell not yet in play pulses its level too.
+  // Drawn on its own transparent layer over the chart, so the pulse never re-renders the chart (speed, 07.12).
+  const hhov = (() => { const o = document.createElement('canvas'); o.id = 'hhov'; o.setAttribute('aria-hidden', 'true'); o.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none'; cv.after(o); return o; })(), hg = hhov.getContext('2d');
+  let HH_RAF = 0, HH_LIVE = false;
+  function hhLines() {
+    const d = HH.d;
+    if (!d || A.src !== 'live' || !d.cells[A.inst]) return [];
+    const now = Date.now() / 1000, out = [];
+    for (const tf of d.tfs) {
+      const k = d.cells[A.inst][tf];
+      if (!k || !k.side) continue;
+      const play = k.a0 && now < k.end, pick = st.hh && st.hh.inst === A.inst && st.hh.tf === tf;
+      if (play || pick) out.push({ k, pulse: pick || !HH_SEEN[hhMark(k)], bold: play });
     }
-    const y = pxY(V.Y(k.level)), xa = Math.max(0, V.X(M(k.p1.start))), xb = Math.min(V.plot.w, V.X(M(k.end)));
-    if (y >= -4 && y <= V.plot.h + 4 && xb > xa) { c.strokeStyle = rgba(col, 0.9); c.lineWidth = 1.5; c.beginPath(); c.moveTo(xa, y); c.lineTo(xb, y); c.stroke(); }
-    for (const s of k.signals || []) for (const [t, p] of [[s.a, s.a_bar[3]], [s.b, s.entry]]) {
-      const x = V.X(M(t) + 0.5), yy = pxY(V.Y(p));
-      if (x >= 0 && x <= V.plot.w) { c.fillStyle = rgba(col, 0.9); c.beginPath(); c.arc(x, yy, 2.5, 0, 2 * Math.PI); c.fill(); }
-    }
-    c.restore();
+    return out;
   }
+  function hhPaint(ts) {
+    HH_RAF = 0;
+    if (hhov.width !== cv.width || hhov.height !== cv.height) { hhov.width = cv.width; hhov.height = cv.height; }
+    hg.setTransform(1, 0, 0, 1, 0, 0); hg.clearRect(0, 0, hhov.width, hhov.height);
+    const L = V && V.plot && HH.d ? hhLines() : [];
+    HH_LIVE = L.some(x => x.pulse);
+    if (!L.length) return;
+    const c = hg, d = HH.d, M = t => (t - d.day0) / 60, edge = M(Date.now() / 1000) + 15;
+    c.setTransform(PX.x, 0, 0, PX.y, 0, 0);
+    const wave = 0.5 + 0.5 * Math.sin((ts || performance.now()) / 1000 * 2 * Math.PI / 1.2);
+    for (const { k, pulse, bold } of L) {
+      const col = k.side < 0 ? '#F0505A' : '#34C47F', y = pxY(V.Y(k.level));
+      const xa = Math.max(0, pxX(V.X(M(k.p1.start)))), xb = Math.min(V.plot.w, pxX(V.X(edge)));
+      if (y < -6 || y > V.plot.h + 6 || xb <= xa) continue;
+      const a = pulse ? 0.35 + 0.65 * wave : 0.9, w = bold ? 3 : 1.5;
+      if (pulse) { c.strokeStyle = rgba(col, 0.18 * wave); c.lineWidth = w + 6; c.beginPath(); c.moveTo(xa, y); c.lineTo(xb, y); c.stroke(); }
+      c.strokeStyle = rgba(col, a); c.lineWidth = w; c.beginPath(); c.moveTo(xa, y); c.lineTo(xb, y); c.stroke();
+    }
+    if (HH_LIVE && document.visibilityState === 'visible') HH_RAF = requestAnimationFrame(hhPaint);
+  }
+  const hhKick = () => { if (!HH_RAF) HH_RAF = requestAnimationFrame(hhPaint); };
+  document.addEventListener('visibilitychange', hhKick);
+  // the chart calls this on every render (pan, zoom, new data): the layer follows it
+  function hhDraw() { hhKick(); }
   // ---------- the right panel: design 22's place and manner (percentages only, every line a link to the chart) ----------
   // What it holds (spec §10.3): the family and its slice; the chosen event and its unknown mass; the DR outcome of the
   // family (one 100 %); the selected area; the pinned level; the pinned history session. In «Путь семьи»: the family's
