@@ -688,7 +688,7 @@
       if (x1 < B.x || x0 > B.x + B.w || wd < 4) continue;
       const draw = () => {
       const on = w === P.w, hov = !!(h && (h.k === 'tpwin' || h.k === 'tpzone') && h.id === w), side = w === 'BEFORE' || w === 'LATE', r = Math.pow((p.pct || 0) / capMax, 0.7);
-      const hit = tpWindowVisit(F, ctx, w), cc = tpWindowColor(F, ctx, w, hit);
+      const hit = tpWindowVisit(F, ctx, w), cc = tpWindowColor(F, ctx, w);
       c.save(); c.globalAlpha = on || hov ? 1 : 0.8;
       c.fillStyle = rgba(cc, Math.min(1, ((on ? 0.3 : 0.1 + 0.16 * r) * (side ? 0.6 : 1) + (hov ? 0.08 : 0)) * cfg.capA / 100)); roundRect(c, x0, y0, wd, LH, LH / 2); c.fill();
       if (on || hov) { c.strokeStyle = rgba(cc, on ? 0.75 : 0.5); c.lineWidth = 1; roundRect(c, x0 + 0.5, y0 + 0.5, wd - 1, LH - 1, LH / 2); c.stroke(); }
@@ -763,9 +763,28 @@
     }
     return first;
   }
-  function tpWindowColor(F, ctx, w, hit = tpWindowVisit(F, ctx, w)) {
-    const W = F._tp.clock.windows[w];
-    return hit ? cfg.workedC : F.f + 15 * W[1] <= sliceOf(ctx) ? cfg.projDoneC : cfg.okC;
+  // operator 07.12 (night): «чтобы я постоянно понимал, какой сценарий валиден … когда они активные, они зеленые … V1 и
+  // V2 уже не просто серыми быть, а как-то красными». A window's state follows R itself — the deepest point against the
+  // move before the top — read on today's candles so far (tpToday):
+  //   ACTIVE  the window holds today's deepest pullback so far: its scenario works now (green);
+  //   OVER    an earlier window: price later went deeper than its pullback, the scenario moved on (red);
+  //   MISSED  its time is over and price never went deeper there (red);
+  //   NOW     its time runs: it takes over if price goes deeper than the active pullback (neutral);
+  //   AHEAD   its time has not come (neutral).
+  // The ✓ of a visited place stays a separate fact (tpWindowVisit); the colour is only this state.
+  function tpWindowState(F, ctx, w) {
+    const W = F._tp.clock.windows[w], tdy = F._tp.today, sl = sliceOf(ctx);
+    if (!W) return null;
+    const t0 = F.f + 15 * W[0], t1 = F.f + 15 * W[1], i = TP_WINDOWS.indexOf(w);
+    if (tdy && tdy.w === w) return { state: 'ACTIVE', at: tdy.t, lo: tdy.lo };
+    if (tdy && tdy.w && i < TP_WINDOWS.indexOf(tdy.w)) return { state: 'OVER', by: tdy.w, at: tdy.t };
+    if (t1 <= Math.min(sl, F.end)) return { state: 'MISSED' };
+    return { state: t0 <= sl ? 'NOW' : 'AHEAD' };
+  }
+  const TP_STATE_C = () => ({ ACTIVE: cfg.okC, OVER: cfg.missC, MISSED: cfg.missC, NOW: '#9AA3B2', AHEAD: '#7C8594' });
+  function tpWindowColor(F, ctx, w) {
+    const S = tpWindowState(F, ctx, w);
+    return S ? TP_STATE_C()[S.state] : cfg.projDoneC;
   }
   // The candles provide ordered evidence for a visit and a separate extension.
   function tpScenario(ctx) {
@@ -891,7 +910,13 @@
     if (!W) return '';
     const p = tpShare(F, W[0], W[1]), on = P.w === h.id, G = ctx ? tpSnap(ctx.D, ctx.s, h.id, P.T) : null, set = 'сессий окна ' + TP_NAME[h.id];
     const seen = ctx && tpWindowVisit(F, ctx, h.id);
-    let when = seen ? '<div class="il" style="color:' + cfg.visitC + '">Посещено место ' + esc(seen.z.label) + ' · ' + clk(seen.t) + '</div>' : '';
+    const S = tpWindowState(F, ctx || V.ctx, h.id), ST = TP_STATE_C();
+    const stTxt = !S ? '' : S.state === 'ACTIVE' ? 'Действует: здесь самый глубокий откат сегодня — ' + clk(S.at) + '. Перестанет, если цена уйдёт глубже.'
+      : S.state === 'OVER' ? 'Перебито: цена ушла глубже его отката — откат теперь в ' + TP_NAME[S.by] + ' (' + clk(S.at) + ').'
+      : S.state === 'MISSED' ? 'Не случилось: время окна прошло, глубже действующего отката цена не зашла.'
+      : S.state === 'NOW' ? 'Идёт: станет действующим, если цена уйдёт глубже нынешнего отката.' : 'Впереди: время окна ещё не началось.';
+    let when = (stTxt ? '<div class="il" style="color:' + ST[S.state] + '">' + stTxt + '</div>' : '') +
+      (seen ? '<div class="il" style="color:' + cfg.visitC + '">Посещено место ' + esc(seen.z.label) + ' · ' + clk(seen.t) + '</div>' : '');
     const pk = tpWinPeak(F, h.id);
     if (G && pk) {
       const n = G.ev.R.T.get(pk.b) || 0, pP = evPass(G, 'R', 'time_cell', null, [pk.t0, pk.t1], n);
