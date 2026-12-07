@@ -571,8 +571,9 @@
   const NET_MS = 20000;
   const getJ = url => fetch(url, { signal: AbortSignal.timeout(NET_MS) });
   const forget = (map, key, v) => setTimeout(() => { if (map.get(key) === v) { map.delete(key); redraw(true); } }, 3000);
-  function requestFamily(fk, s, view) {
-    if (ICFG.enabled) { requestScene(); return; }
+  function requestFamily(fk, s, view, direct) {
+    // direct: a family besides the scene's own (tp235.js::tpKeep, the confirmation family on the M5 before the break)
+    if (ICFG.enabled && !direct) { requestScene(); return; }
     if (A.pending.has(fk)) return;
     A.pending.add(fk);
     const at = s.live ? Math.floor(NOW / 5) * 5 : s.obs;
@@ -601,10 +602,11 @@
     }
     return null;
   }
-  function snapOf(D, s) {
+  function snapOf(D, s, keep) {
     if (!s.conf || !['confirmed', 'broken', 'done'].includes(s.status) || D.d === 'none') return null;
-    const view = wantView(s), fk = famKey(D, s, view), r = A.fams.get(fk);
-    if (!r) { requestFamily(fk, s, view); return null; }
+    // keep (tp235.js::tpKeep): asked on its own, under a key of its own, so it never stands in for the scene's family
+    const view = wantView(s), fk = famKey(D, s, view) + (keep ? '|keep' + s.obs : ''), r = A.fams.get(fk);
+    if (!r) { requestFamily(fk, s, view, keep); return null; }
     if (r.status !== 'ok' || r.view !== view || (r.key.scope || 'weekday') !== st.scope || r.key.r_event !== 'R_BEFORE_X' || r.key.zone_rule !== 'TABLE_CELLS' || !r.today || r.today.c0 !== s.conf || r.today.side !== s.side) return null;
     // DR-LAB-SC-1.1: a family without its envelope or from another registry is refused (no statistic, the reason in the
     // panel); one the server published with a violation (a withheld zone) is shown and the violation surfaced
@@ -1139,7 +1141,9 @@
     LBLC1.on = !!tp;
     const F = tp ? tpView(D, s, F0, { live, obs }) : mxView(F0);
     LBLC1.on = !!(F && F._tp);
-    return { D, obs, live, s, F };
+    // operator 07.12 (later): after the DR break the 70 % / 50 % of before the break stay to the session end (tp235.js::tpKeep)
+    const keep = F0 && F0.brk ? tpKeep(D, s) : null;
+    return { D, obs, live, s, F, keep };
   }
   // the right edge of the time axis is anchored at the session end + rightPad minutes (12; was 45 until 2026-10-06) (design 22's wheel; operator 2026-10-06:
   // for every gesture): only the left edge moves, from the «↺» view (box start .. session end) to the previous day's RDR (leftMost())
@@ -1367,8 +1371,11 @@
     if (F && !continuationMode() && !ancOn()) drawZones(c, cloudCtx, 'under');
     if (F && F._tp && !continuationMode() && !ancOn()) tpGhosts(c, cloudCtx, 'under');      // TP: the pullback places of the other windows (tp235.js)
     if (F && F._tp && st.mode === 'bounds' && V.projW && !continuationMode() && !ancOn()) tpReachLines(c, F, ctx);   // TP-2.0 Ч12: 70 % and 50 % across the chart (tp235.js)
+    // operator 07.12 (later): after the break the same lines as they stood before it, to the session end (tp235.js::tpKeep)
+    if (F && !F._tp && ctx.keep && st.mode === 'bounds' && !continuationMode() && !ancOn()) tpReachLines(c, ctx.keep.G, ctx);
     if (F && V.lk && V.lk.row && V.lk.k0 != null) drawBandProfile(c, ctx, V.lk, 'body');
     if (F && ancOn()) ancChart(c, ctx);   // «От этой свечи» (anc235.js, operator 25.11): instead of the places and windows
+    if (F && anqOn() && !ancOn() && !continuationMode()) anqChart(c, ctx);   // the quiet layer over the main map (PROTOTYPE 07.12)
     tpFocusPlot(c);
     ntDraw(c);                                                       // a notification clicked in «Сводка» (notify235.js), under the candles
     // operator 03.12 (evening): the stars are a background, the candles in front of them («свечи были перед ними»)
@@ -1554,9 +1561,11 @@
     const h = hv(), f = cfg.prevA / 46;
     for (const E of prevEdges(ctx)) {
       const P = E.P, sty = styOf(P.k), x0 = Math.max(0, V.X(P.k === 'PREV' ? P.s.start : SESS[P.k].start));
-      const x1 = E.alive ? V.plot.w : Math.min(V.plot.w, V.X(prevEnd(P)));
-      if (x1 <= x0) continue;
       const on = h && h.k === 'prev' && h.id === P.k && (Math.abs(h.p - E.dr) < 1e-6 || Math.abs(h.p - E.idr) < 1e-6);
+      // operator 07.12 (NQ: the ADR low under the cursor stopped at its own end, yesterday's RDR ran on): a level under the
+      // cursor goes on to the right edge, whatever its resting length — «чтобы эта линия продолжалась»
+      const x1 = E.alive || on ? V.plot.w : Math.min(V.plot.w, V.X(prevEnd(P)));
+      if (x1 <= x0) continue;
       const ya = V.Y(E.dr), yb = V.Y(E.idr), y = pxY(ya);
       // the band fades from the DR edge toward the IDR edge (the wick part of the box hour); operator 02.12 (fourth round):
       // about 15 % brighter, so the place where the IDR began is seen
@@ -1567,7 +1576,8 @@
       c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke();
       // operator 02.12: where the band ends — the IDR edge — over the box hour only; fourth round: white, in the long dash
       // of the PDH / PWH lines, so it is seen
-      const xb1 = Math.min(V.plot.w, V.X(P.s.formed)), yi = pxY(yb);
+      // operator 07.12: the IDR edge under the cursor goes on to the right edge too
+      const xb1 = on && Math.abs(h.p - E.idr) < 1e-6 ? V.plot.w : Math.min(V.plot.w, V.X(P.s.formed)), yi = pxY(yb);
       if (xb1 > x0) {
         c.strokeStyle = rgba('#E6E9EE', on ? 1 : LA(0.72)); c.lineWidth = LW(1.2); c.setLineDash([12, 5]);
         c.beginPath(); c.moveTo(x0, yi); c.lineTo(xb1, yi); c.stroke(); c.setLineDash([]);
@@ -1636,10 +1646,12 @@
     c.save(); c.textAlign = 'right'; c.textBaseline = 'middle';
     for (const q of pastStd(ctx)) {
       const s = q.P.s, pinned = q.P.k === 'PREV' && pin, y = pxY(V.Y(q.p));
-      const x0 = pinned ? pin.x0 : V.X(s.start), x1 = pinned ? pin.x1 : Math.min(V.plot.w, V.X(s.formed));
+      const on = h && h.k === 'pstd' && Math.abs(h.p - q.p) < 1e-9;
+      // operator 07.12: a step under the cursor goes on to the right edge (at rest it spans its own box)
+      const x0 = pinned ? pin.x0 : V.X(s.start), x1 = on ? V.plot.w : pinned ? pin.x1 : Math.min(V.plot.w, V.X(s.formed));
       if (x1 <= 0 || x0 >= V.plot.w || y < 0 || y > V.plot.h) continue;
       if (pinned) pinShown++;
-      const sty = styOf(q.P.k), on = h && h.k === 'pstd' && Math.abs(h.p - q.p) < 1e-9, K = KM.get(q.P.k + '|' + q.dir + '|' + q.j);
+      const sty = styOf(q.P.k), K = KM.get(q.P.k + '|' + q.dir + '|' + q.j);
       c.strokeStyle = rgba(sty.col, on ? 1 : LA(0.3 + 0.2 * sty.a)); c.lineWidth = on ? 1.6 : LW(1); c.setLineDash([]);
       c.beginPath(); c.moveTo(Math.max(0, x0), y); c.lineTo(x1, y); c.stroke();
       // the step at the left of the box, small, on a dark plate; all of them while the steps stand ≥ 11 px apart, else
@@ -1673,7 +1685,7 @@
   }
   // operator 02.12: the STD levels of ADR, ODR, today's RDR and yesterday's RDR stay after their session, but only where
   // levels of two or more sessions meet within a couple of points (CF_TOL): such a knot is a place the price may come
-  // to. Each session's grid on its side in play (the box colour's before a confirmation, the break's after a break),
+  // to. Each session's grid on both sides (since 07.12; before, the side in play of the session on screen only),
   // steps 0,5 … 4 and 10 of its IDR from its IDR edge, as the STD grid of the screen. A knot the price has reached
   // after it formed ends there.
   // operator 03.12: a knot is named in a fixed order — RDR, yesterday's RDR, ODR, ADR — one entry per session
@@ -1686,8 +1698,10 @@
       const w = s.idrH - s.idrL, edge = side > 0 ? s.idrH : s.idrL;
       for (const j of STD_STEPS) lv.push({ k, j, side, start: s.start, p: edge + side * j * w / 2, name: (k === 'PREV' ? 'RDR вчера' : k) + ' ' + stepName(j, side > 0), from });
     };
-    // operator 02.12 (fourth round): every grid on both sides; only the session on screen, once confirmed, keeps its side
-    // in play (the levels against it are not drawn, so they make no knot)
+    // operator 02.12 (fourth round): every grid on both sides. Operator 07.12 (ES: «ODR +3 · ADR +0,5» vanished when the
+    // long ODR broke short): «они должны всегда целый день, если они не достигнуты, оставаться зелёными» — the knots no
+    // longer follow the side in play of the session on screen: both sides of every grid, as lab/knots235.py records them
+    // (the STD lines themselves still show only the side in play)
     if (PREV) for (const d of [1, -1]) add('PREV', PREV, d, PREV.formed);
     for (const k of ORDER) {
       const s = sess(ctx.D, k, ctx.obs, ctx.live);
@@ -1696,8 +1710,7 @@
       // as reached only from the box's end, as a formed one's
       const early = k === ctx.s.k && s.status === 'forming' && s.drH != null && !stdEarly(s);
       if (!early && (!s.complete || s.drH == null)) continue;
-      const p = k === ctx.s.k ? playSide(s) : 0;
-      for (const d of p ? [p] : [1, -1]) add(k, s, d, s.formed);
+      for (const d of [1, -1]) add(k, s, d, s.formed);
     }
     lv.sort((a, b) => a.p - b.p);
     const out = [], bars = closedBars(ctx);
@@ -2902,24 +2915,10 @@
   }
   // how far the time band may rise above its own strip into the chart: up to just under the lowest thing the trader reads
   // there (the lowest candle in view, today's DR low, the lowest edge of a zone still ahead), at most 30 % of the chart
-  function bandOverlay(ctx) {
-    const F = ctx.F, s = ctx.s;
-    let yLow = 0;
-    for (const b of ctx.D.bars) if (b.t + 5 >= st.v0 && b.t <= st.v1) yLow = Math.max(yLow, V.Y(b.l));
-    if (s.drL != null) yLow = Math.max(yLow, V.Y(s.drL), V.Y(s.drH));
-    for (const ev of ['R', 'X']) {
-      const Zm = F.zones[ev], S = Zm ? zoneStatus(F, ctx, ev) : [];
-      if (Zm) Zm.zones.forEach((z, i) => {
-        if (expiredLook(S[i])) return;
-        const ks = z.cell_mask.map(q => q[0]);
-        yLow = Math.max(yLow, V.Y(F.u2p(Math.min(...ks) / 10)), V.Y(F.u2p((Math.max(...ks) + 1) / 10)));
-      });
-    }
-    // operator 03.12: dragging the price down frees room under the candles, and the band's columns rose into all of it
-    // (≈ 2–3 times their usual height, covering the chart). The rise is capped at 1.45 band heights: with the usual
-    // rise of ≈ 0.9 band heights the band grows at most ≈ 1.3 times when the price is dragged.
-    return Math.round(clamp(V.plot.h - yLow - 10, 0, Math.min(V.plot.h * cfg.bandRise / 100 * (V.far ? 0.5 : 1), 1.45 * (V.band ? V.band.h : 0))));
-  }
+  // the band's rise into the free height above it (operator 2026-10-06; capped 03.12 at 1,45 band heights) is gone:
+  // operator 07.12 (NQ after the break, 3 windows): «они не должны вытягиваться, они должны оставаться на таком же самом
+  // расстоянии» — the band keeps its own height whatever room the price drag frees
+  function bandOverlay() { return 0; }
   function drawBand(c, ctx) {
     if (ctx.F && ancOn()) return ancBand(c, ctx);                 // «От этой свечи» (anc235.js): 5-minute columns
     if (ctx.F && ctx.F._tp) return tpBand(c, ctx);                 // TP-1.1: the clock of T and its windows (tp235.js)
@@ -3046,11 +3045,7 @@
     const xs = pxX(V.X(sl));
     if (xs > B.x && xs < B.x + B.w) { c.strokeStyle = 'rgba(209,212,220,.35)'; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(xs, B.y + 1); c.lineTo(xs, B.y + B.h); c.stroke(); c.setLineDash([]); }
     c.font = '700 11px ' + FONT; c.textBaseline = 'middle';
-    if (xF - 60 > B.x) {
-      c.font = '700 10px ' + FONT;
-      c.fillStyle = cfg.X; c.fillText('X ' + F.names.X.toLowerCase(), Math.max(B.x + 6, xF - 110), cy + dir.X * 9);
-      c.fillStyle = cfg.R; c.fillText('R ' + F.names.R.toLowerCase(), Math.max(B.x + 6, xF - 110), cy + dir.R * 9);
-    }
+    // operator 07.12: «убери вот эти надписи „Откат против слома“» — the band's event names (X / R) are not drawn
     V.stripUnk = null;
     const uX = F.ev.X.unknown + F.ev.X.none, uR = F.ev.R.unknown + F.ev.R.none;
     if (uX + uR) {
@@ -3199,10 +3194,20 @@
   // Speed (operator 07.12: «лаги … дёргается»): the other windows draw it on their own transparent layer over the chart
   // (#xov), never re-rendering the chart; the sender posts on every mouse move, the receiver paints once per frame.
   let XT = null, XZ = null, XS = '', XRAF = 0;
+  // operator 07.12 (two monitors: a 23.5 tab with 2 windows on one, a duplicated tab with 1 on the other): the cursor and a
+  // clicked notification go to every 23.5 window of every tab of this browser — one BroadcastChannel; the sender never
+  // hears itself, the windows of its own tab hear it like any other
+  const XBC = (() => { try { return new BroadcastChannel('drlab235'); } catch (e) { return null; } })();
+  if (XBC) XBC.onmessage = e => {
+    const m = e.data;
+    if (!m) return;
+    if (m.drlab235 === 'xhair') { XT = Number.isFinite(m.t) ? m.t : null; XZ = Number.isFinite(m.z) ? m.z : null; xovPaint(); }
+    else if (m.drlab235 === 'nt' && m.q && m.q.instrument === A.inst) ntShow(m.q);
+  };
   const ownCross = () => st.mx >= 0 && st.my >= 0 && st.mx <= V.plot.w && st.my <= V.plot.h;
   const idrZ = s => s && s.idrH != null && s.idrL != null && s.idrH > s.idrL ? s : null;
   function xhairTell() {
-    if (!WIN || !V || !V.plot) return;
+    if ((!WIN && !XBC) || !V || !V.plot) return;
     let m = { drlab235: 'xhair', win: WIN, t: null, z: null };
     if (ownCross() && (!st.drag || st.drag.area)) {
       const s = idrZ(V.ctx && V.ctx.s);
@@ -3211,7 +3216,8 @@
     }
     const k = m.t + '|' + (m.z == null ? '' : m.z.toFixed(4));
     if (k === XS) return;
-    XS = k; winTell(m);
+    XS = k;
+    if (XBC) XBC.postMessage(m); else winTell(m);
   }
   const xov = (() => { const o = document.createElement('canvas'); o.id = 'xov'; o.setAttribute('aria-hidden', 'true'); o.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none'; cv.after(o); return o; })(), xg = xov.getContext('2d');
   // the «+» left of the cursor's price on the scale: a click sets a price alert there (as in TradingView); its box is
@@ -3683,7 +3689,9 @@
     // pinned stretch at the left edge (seventh round)
     const pin = prevPin(ctx);
     for (const q of pastStd(ctx)) {
-      const pinned = q.P.k === 'PREV' && pin, x0 = pinned ? pin.x0 : V.X(q.P.s.start), x1 = pinned ? pin.x1 : V.X(q.P.s.formed);
+      // operator 07.12: the step already under the cursor is drawn to the right edge, so it stays hovered along all of it
+      const held = st.hover && st.hover.k === 'pstd' && Math.abs(st.hover.p - q.p) < 1e-9;
+      const pinned = q.P.k === 'PREV' && pin, x0 = pinned ? pin.x0 : V.X(q.P.s.start), x1 = held ? V.plot.w : pinned ? pin.x1 : V.X(q.P.s.formed);
       if (x >= x0 - 26 && x <= x1 && Math.abs(V.Y(q.p) - y) <= 3) return { k: 'pstd', id: q.P.k, p: q.p, q };
     }
     return null;
@@ -4905,7 +4913,7 @@
   const alHotId = () => { const q = (V.alHit || []).find(a => Math.abs(st.my - a.y) <= 6 && Math.abs(st.mx - a.x) <= 12); return q ? q.id : ''; };
   const alNear = (x, y) => (V.alHit || []).find(q => Math.abs(q.y - y) <= 6 && x <= V.plot.w);
   const alPlusAt = (x, y) => V.alPlus && x >= V.alPlus[0] && x <= V.alPlus[0] + V.alPlus[2] && y >= V.alPlus[1] && y <= V.alPlus[1] + V.alPlus[3];
-  window.__d24 = { st, A, render, mxZoneCell, alerts: () => ALERTS, alAdd, alCheck, stdKnots, prevEdges, refLevels, pastStd, sd10Rays, levels, stdState, nowOf, phaseOf, reachOf, zoneLook, zoneClock, visitState, visitPaint, zonePaint, bandPaint, markerPaint, targetMarker, colorBindings: COLOR235, cur, hit: (x, y) => hit(x, y), get V() { return V; }, passports: () => P24.list.slice(), links: () => P24.links.slice(), openHist, openLive, filmOf, levelQuery, areaInfo, areaCount, zonesOf, zoneStatus,
+  window.__d24 = { st, A, render, tpKeep: (D, s) => tpKeep(D, s), mxZoneCell, alerts: () => ALERTS, alAdd, alCheck, stdKnots, prevEdges, refLevels, pastStd, sd10Rays, levels, stdState, nowOf, phaseOf, reachOf, zoneLook, zoneClock, visitState, visitPaint, zonePaint, bandPaint, markerPaint, targetMarker, colorBindings: COLOR235, cur, hit: (x, y) => hit(x, y), get V() { return V; }, passports: () => P24.list.slice(), links: () => P24.links.slice(), openHist, openLive, filmOf, levelQuery, areaInfo, areaCount, zonesOf, zoneStatus,
     timeSd:()=>({data:tsData(cur()),trace:TS_TRACE.slice(),profile:'DR-LAB-TIME-SD-1.0'}),emphOf,
     preOf, arriveOf, arriveBundle, candidateSelection, integration: () => ({ enabled: ICFG.enabled, trials: {...TRIAL}, ...IS, packet: scenePacket() }), setTrial,
     continuations:()=>({...CS,packet:continuationPacket(cur())}),pinContinuation,verifyContinuation,

@@ -18,6 +18,9 @@
   //   rectangle at its two SD bounds from the left edge up to it and one label at that edge; the place's block is not
   //   drawn (its rows stay in the price column). The rules for agents: spec/ekran-24/19-ot-etoj-svechi-23-5.md.
   const ANC = { on: /(?:^|[#&])anc=1(?:&|$)/.test(location.hash), lib: {}, load: {}, Hs: [6, 12, 0], hi: 1, memo: null };
+  // the quiet layer (PROTOTYPE 07.12): squares only, over the main map, which stays whole; localStorage drlab.anq = '1'
+  ANC.quiet = (() => { try { return localStorage.getItem('drlab.anq') === '1'; } catch (e) { return false; } })();
+  const anqOn = () => ANC.quiet;
   const ANC_MIN = 20, ANC_STEP = 0.1;   // the price cell: 0,1 SD of the DR grid, as TP-2.0 (operator 25.11: «уровни, которые относятся к DR»)
   window.__anc = ANC;   // for checks from the console
   const ancOn = () => ANC.on;
@@ -103,6 +106,22 @@
       }).filter(z => z.n >= need).sort((a, b2) => a.k0 - b2.k0);
       E.places.forEach((z, i) => { z.name = e + (i + 1); });
       E.out = E.pts.length - E.places.reduce((x, z) => x + z.n, 0);
+      // operator 07.12 (the quiet layer, PROTOTYPE): the squares are the layer's OWN cells — of each place its one 5 min ×
+      // 0,1 SD cell with the most ends (as ancChart draws it; operator 07.12: «5-минутные … не больше, чем 1 шаг SD …
+      // самый сок»); the number inside = the share of ALL M similar sessions whose price WAS in that cell (their M5 at
+      // that column crossed its 0,1 SD row), one denominator for X and R
+      E.sq = [];
+      for (const z of E.places) {
+        if (!z.top) continue;
+        const c = (z.top.t - T) / 5, k = z.top.k;
+        let was = 0;
+        for (const { s } of MS) { const q = s.p[j + 1 + c]; if (q && q[1] / s.w / ANC_STEP >= k && q[0] / s.w / ANC_STEP < k + 1) was++; }
+        E.sq.push({ e, k0: k, k1: k + 1, c0: c, c1: c, was: was / M, n: z.top.n, name: z.name });
+      }
+      // operator 07.12 (later): «таких максимум может быть 3 кластера на каждую линию» — at most three per side, the
+      // densest cells first (most session ends in their 5 min × 0,1 SD), then the larger share
+      E.sq.sort((a, b) => b.n - a.n || b.was - a.was);
+      E.sq = E.sq.slice(0, 3);
     }
     ANC.memo = { key, T, j, g1, L, c0, h0, l0, u0, tol, M, need, pool: cand.length, ev, t1: lib.grid[g1], H };
     return ANC.memo;
@@ -244,6 +263,30 @@
       c.fillText(r('X') + ' · ' + r('R'), A_.x + 6, A_.h - 8);
     }
     V.ancFoot = [A_.x, A_.h - 52, A_.x + A_.w, A_.h];
+    c.restore();
+  }
+  // the quiet layer: the squares under the candles; the number inside when it fits; reached today — dashed and dimmer;
+  // its time over and never reached — faint
+  function anqChart(c, ctx) {
+    const F = ctx.F, a = ancNow(ctx);
+    if (!F || a.why || !a.M) return;
+    const bars = ctx.D.bars || [], now = ctx.live ? NOW : sliceOf(ctx);
+    c.save();
+    for (const e of ['R', 'X']) for (const q of a.ev[e].sq || []) {
+      const tA = a.T + 5 * q.c0, tB = a.T + 5 * (q.c1 + 1), x0 = V.X(tA), x1 = V.X(tB);
+      if (x1 < 0 || x0 > V.plot.w) continue;
+      const ya = ancY(F, q.k0 * ANC_STEP), yb = ancY(F, q.k1 * ANC_STEP), y0 = Math.min(ya, yb), h = Math.max(3, Math.abs(yb - ya));
+      const pa = F.u2p(q.k0 * ANC_STEP), pb = F.u2p(q.k1 * ANC_STEP), lo = Math.min(pa, pb), hi = Math.max(pa, pb);
+      const hit = bars.some(b => b.t >= tA && b.t < tB && b.h >= lo && b.l <= hi), over = !hit && now >= tB, col = cfg[e];
+      c.fillStyle = rgba(col, hit ? 0.06 : over ? 0.035 : 0.08 + 0.22 * q.was); c.fillRect(x0, y0, x1 - x0, h);
+      c.strokeStyle = rgba(col, hit ? 0.6 : over ? 0.22 : 0.8); c.lineWidth = 1; c.setLineDash(hit ? [4, 3] : []);
+      c.strokeRect(pxX(x0), pxY(y0), Math.max(1, Math.round(x1 - x0) - 1), Math.max(1, Math.round(h) - 1)); c.setLineDash([]);
+      // the number inside when it fits, else small right beside the square (operator 07.12: «в самом квадратике … 41»)
+      const num = String(Math.round(q.was * 100)), ins = x1 - x0 >= 20 && h >= 12;
+      c.font = (ins ? '700 10.5px ' : '700 9.5px ') + FONT; c.textAlign = ins ? 'center' : 'left'; c.textBaseline = 'middle';
+      c.fillStyle = rgba(mixW(col, 0.25), hit ? 0.6 : over ? 0.3 : 0.95);
+      c.fillText(num, ins ? (x0 + x1) / 2 : x1 + 2, y0 + h / 2 + 0.5);
+    }
     c.restore();
   }
   // a click on the chart's header or the column's footer: the next horizon (30 / 60 min / to the block end)

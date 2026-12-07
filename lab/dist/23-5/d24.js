@@ -572,8 +572,9 @@
   const NET_MS = 20000;
   const getJ = url => fetch(url, { signal: AbortSignal.timeout(NET_MS) });
   const forget = (map, key, v) => setTimeout(() => { if (map.get(key) === v) { map.delete(key); redraw(true); } }, 3000);
-  function requestFamily(fk, s, view) {
-    if (ICFG.enabled) { requestScene(); return; }
+  function requestFamily(fk, s, view, direct) {
+    // direct: a family besides the scene's own (tp235.js::tpKeep, the confirmation family on the M5 before the break)
+    if (ICFG.enabled && !direct) { requestScene(); return; }
     if (A.pending.has(fk)) return;
     A.pending.add(fk);
     const at = s.live ? Math.floor(NOW / 5) * 5 : s.obs;
@@ -602,10 +603,11 @@
     }
     return null;
   }
-  function snapOf(D, s) {
+  function snapOf(D, s, keep) {
     if (!s.conf || !['confirmed', 'broken', 'done'].includes(s.status) || D.d === 'none') return null;
-    const view = wantView(s), fk = famKey(D, s, view), r = A.fams.get(fk);
-    if (!r) { requestFamily(fk, s, view); return null; }
+    // keep (tp235.js::tpKeep): asked on its own, under a key of its own, so it never stands in for the scene's family
+    const view = wantView(s), fk = famKey(D, s, view) + (keep ? '|keep' + s.obs : ''), r = A.fams.get(fk);
+    if (!r) { requestFamily(fk, s, view, keep); return null; }
     if (r.status !== 'ok' || r.view !== view || (r.key.scope || 'weekday') !== st.scope || r.key.r_event !== 'R_BEFORE_X' || r.key.zone_rule !== 'TABLE_CELLS' || !r.today || r.today.c0 !== s.conf || r.today.side !== s.side) return null;
     // DR-LAB-SC-1.1: a family without its envelope or from another registry is refused (no statistic, the reason in the
     // panel); one the server published with a violation (a withheld zone) is shown and the violation surfaced
@@ -4182,7 +4184,9 @@
     LBLC1.on = !!tp;
     const F = tp ? tpView(D, s, F0, { live, obs }) : mxView(F0);
     LBLC1.on = !!(F && F._tp);
-    return { D, obs, live, s, F };
+    // operator 07.12 (later): after the DR break the 70 % / 50 % of before the break stay to the session end (tp235.js::tpKeep)
+    const keep = F0 && F0.brk ? tpKeep(D, s) : null;
+    return { D, obs, live, s, F, keep };
   }
   // the right edge of the time axis is anchored at the session end + rightPad minutes (12; was 45 until 2026-10-06) (design 22's wheel; operator 2026-10-06:
   // for every gesture): only the left edge moves, from the «↺» view (box start .. session end) to the previous day's RDR (leftMost())
@@ -4410,8 +4414,11 @@
     if (F && !continuationMode() && !ancOn()) drawZones(c, cloudCtx, 'under');
     if (F && F._tp && !continuationMode() && !ancOn()) tpGhosts(c, cloudCtx, 'under');      // TP: the pullback places of the other windows (tp235.js)
     if (F && F._tp && st.mode === 'bounds' && V.projW && !continuationMode() && !ancOn()) tpReachLines(c, F, ctx);   // TP-2.0 Ч12: 70 % and 50 % across the chart (tp235.js)
+    // operator 07.12 (later): after the break the same lines as they stood before it, to the session end (tp235.js::tpKeep)
+    if (F && !F._tp && ctx.keep && st.mode === 'bounds' && !continuationMode() && !ancOn()) tpReachLines(c, ctx.keep.G, ctx);
     if (F && V.lk && V.lk.row && V.lk.k0 != null) drawBandProfile(c, ctx, V.lk, 'body');
     if (F && ancOn()) ancChart(c, ctx);   // «От этой свечи» (anc235.js, operator 25.11): instead of the places and windows
+    if (F && anqOn() && !ancOn() && !continuationMode()) anqChart(c, ctx);   // the quiet layer over the main map (PROTOTYPE 07.12)
     tpFocusPlot(c);
     ntDraw(c);                                                       // a notification clicked in «Сводка» (notify235.js), under the candles
     // operator 03.12 (evening): the stars are a background, the candles in front of them («свечи были перед ними»)
@@ -4597,9 +4604,11 @@
     const h = hv(), f = cfg.prevA / 46;
     for (const E of prevEdges(ctx)) {
       const P = E.P, sty = styOf(P.k), x0 = Math.max(0, V.X(P.k === 'PREV' ? P.s.start : SESS[P.k].start));
-      const x1 = E.alive ? V.plot.w : Math.min(V.plot.w, V.X(prevEnd(P)));
-      if (x1 <= x0) continue;
       const on = h && h.k === 'prev' && h.id === P.k && (Math.abs(h.p - E.dr) < 1e-6 || Math.abs(h.p - E.idr) < 1e-6);
+      // operator 07.12 (NQ: the ADR low under the cursor stopped at its own end, yesterday's RDR ran on): a level under the
+      // cursor goes on to the right edge, whatever its resting length — «чтобы эта линия продолжалась»
+      const x1 = E.alive || on ? V.plot.w : Math.min(V.plot.w, V.X(prevEnd(P)));
+      if (x1 <= x0) continue;
       const ya = V.Y(E.dr), yb = V.Y(E.idr), y = pxY(ya);
       // the band fades from the DR edge toward the IDR edge (the wick part of the box hour); operator 02.12 (fourth round):
       // about 15 % brighter, so the place where the IDR began is seen
@@ -4610,7 +4619,8 @@
       c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke();
       // operator 02.12: where the band ends — the IDR edge — over the box hour only; fourth round: white, in the long dash
       // of the PDH / PWH lines, so it is seen
-      const xb1 = Math.min(V.plot.w, V.X(P.s.formed)), yi = pxY(yb);
+      // operator 07.12: the IDR edge under the cursor goes on to the right edge too
+      const xb1 = on && Math.abs(h.p - E.idr) < 1e-6 ? V.plot.w : Math.min(V.plot.w, V.X(P.s.formed)), yi = pxY(yb);
       if (xb1 > x0) {
         c.strokeStyle = rgba('#E6E9EE', on ? 1 : LA(0.72)); c.lineWidth = LW(1.2); c.setLineDash([12, 5]);
         c.beginPath(); c.moveTo(x0, yi); c.lineTo(xb1, yi); c.stroke(); c.setLineDash([]);
@@ -4679,10 +4689,12 @@
     c.save(); c.textAlign = 'right'; c.textBaseline = 'middle';
     for (const q of pastStd(ctx)) {
       const s = q.P.s, pinned = q.P.k === 'PREV' && pin, y = pxY(V.Y(q.p));
-      const x0 = pinned ? pin.x0 : V.X(s.start), x1 = pinned ? pin.x1 : Math.min(V.plot.w, V.X(s.formed));
+      const on = h && h.k === 'pstd' && Math.abs(h.p - q.p) < 1e-9;
+      // operator 07.12: a step under the cursor goes on to the right edge (at rest it spans its own box)
+      const x0 = pinned ? pin.x0 : V.X(s.start), x1 = on ? V.plot.w : pinned ? pin.x1 : Math.min(V.plot.w, V.X(s.formed));
       if (x1 <= 0 || x0 >= V.plot.w || y < 0 || y > V.plot.h) continue;
       if (pinned) pinShown++;
-      const sty = styOf(q.P.k), on = h && h.k === 'pstd' && Math.abs(h.p - q.p) < 1e-9, K = KM.get(q.P.k + '|' + q.dir + '|' + q.j);
+      const sty = styOf(q.P.k), K = KM.get(q.P.k + '|' + q.dir + '|' + q.j);
       c.strokeStyle = rgba(sty.col, on ? 1 : LA(0.3 + 0.2 * sty.a)); c.lineWidth = on ? 1.6 : LW(1); c.setLineDash([]);
       c.beginPath(); c.moveTo(Math.max(0, x0), y); c.lineTo(x1, y); c.stroke();
       // the step at the left of the box, small, on a dark plate; all of them while the steps stand ≥ 11 px apart, else
@@ -4716,7 +4728,7 @@
   }
   // operator 02.12: the STD levels of ADR, ODR, today's RDR and yesterday's RDR stay after their session, but only where
   // levels of two or more sessions meet within a couple of points (CF_TOL): such a knot is a place the price may come
-  // to. Each session's grid on its side in play (the box colour's before a confirmation, the break's after a break),
+  // to. Each session's grid on both sides (since 07.12; before, the side in play of the session on screen only),
   // steps 0,5 … 4 and 10 of its IDR from its IDR edge, as the STD grid of the screen. A knot the price has reached
   // after it formed ends there.
   // operator 03.12: a knot is named in a fixed order — RDR, yesterday's RDR, ODR, ADR — one entry per session
@@ -4729,8 +4741,10 @@
       const w = s.idrH - s.idrL, edge = side > 0 ? s.idrH : s.idrL;
       for (const j of STD_STEPS) lv.push({ k, j, side, start: s.start, p: edge + side * j * w / 2, name: (k === 'PREV' ? 'RDR вчера' : k) + ' ' + stepName(j, side > 0), from });
     };
-    // operator 02.12 (fourth round): every grid on both sides; only the session on screen, once confirmed, keeps its side
-    // in play (the levels against it are not drawn, so they make no knot)
+    // operator 02.12 (fourth round): every grid on both sides. Operator 07.12 (ES: «ODR +3 · ADR +0,5» vanished when the
+    // long ODR broke short): «они должны всегда целый день, если они не достигнуты, оставаться зелёными» — the knots no
+    // longer follow the side in play of the session on screen: both sides of every grid, as lab/knots235.py records them
+    // (the STD lines themselves still show only the side in play)
     if (PREV) for (const d of [1, -1]) add('PREV', PREV, d, PREV.formed);
     for (const k of ORDER) {
       const s = sess(ctx.D, k, ctx.obs, ctx.live);
@@ -4739,8 +4753,7 @@
       // as reached only from the box's end, as a formed one's
       const early = k === ctx.s.k && s.status === 'forming' && s.drH != null && !stdEarly(s);
       if (!early && (!s.complete || s.drH == null)) continue;
-      const p = k === ctx.s.k ? playSide(s) : 0;
-      for (const d of p ? [p] : [1, -1]) add(k, s, d, s.formed);
+      for (const d of [1, -1]) add(k, s, d, s.formed);
     }
     lv.sort((a, b) => a.p - b.p);
     const out = [], bars = closedBars(ctx);
@@ -5945,24 +5958,10 @@
   }
   // how far the time band may rise above its own strip into the chart: up to just under the lowest thing the trader reads
   // there (the lowest candle in view, today's DR low, the lowest edge of a zone still ahead), at most 30 % of the chart
-  function bandOverlay(ctx) {
-    const F = ctx.F, s = ctx.s;
-    let yLow = 0;
-    for (const b of ctx.D.bars) if (b.t + 5 >= st.v0 && b.t <= st.v1) yLow = Math.max(yLow, V.Y(b.l));
-    if (s.drL != null) yLow = Math.max(yLow, V.Y(s.drL), V.Y(s.drH));
-    for (const ev of ['R', 'X']) {
-      const Zm = F.zones[ev], S = Zm ? zoneStatus(F, ctx, ev) : [];
-      if (Zm) Zm.zones.forEach((z, i) => {
-        if (expiredLook(S[i])) return;
-        const ks = z.cell_mask.map(q => q[0]);
-        yLow = Math.max(yLow, V.Y(F.u2p(Math.min(...ks) / 10)), V.Y(F.u2p((Math.max(...ks) + 1) / 10)));
-      });
-    }
-    // operator 03.12: dragging the price down frees room under the candles, and the band's columns rose into all of it
-    // (≈ 2–3 times their usual height, covering the chart). The rise is capped at 1.45 band heights: with the usual
-    // rise of ≈ 0.9 band heights the band grows at most ≈ 1.3 times when the price is dragged.
-    return Math.round(clamp(V.plot.h - yLow - 10, 0, Math.min(V.plot.h * cfg.bandRise / 100 * (V.far ? 0.5 : 1), 1.45 * (V.band ? V.band.h : 0))));
-  }
+  // the band's rise into the free height above it (operator 2026-10-06; capped 03.12 at 1,45 band heights) is gone:
+  // operator 07.12 (NQ after the break, 3 windows): «они не должны вытягиваться, они должны оставаться на таком же самом
+  // расстоянии» — the band keeps its own height whatever room the price drag frees
+  function bandOverlay() { return 0; }
   function drawBand(c, ctx) {
     if (ctx.F && ancOn()) return ancBand(c, ctx);                 // «От этой свечи» (anc235.js): 5-minute columns
     if (ctx.F && ctx.F._tp) return tpBand(c, ctx);                 // TP-1.1: the clock of T and its windows (tp235.js)
@@ -6089,11 +6088,7 @@
     const xs = pxX(V.X(sl));
     if (xs > B.x && xs < B.x + B.w) { c.strokeStyle = 'rgba(209,212,220,.35)'; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(xs, B.y + 1); c.lineTo(xs, B.y + B.h); c.stroke(); c.setLineDash([]); }
     c.font = '700 11px ' + FONT; c.textBaseline = 'middle';
-    if (xF - 60 > B.x) {
-      c.font = '700 10px ' + FONT;
-      c.fillStyle = cfg.X; c.fillText('X ' + F.names.X.toLowerCase(), Math.max(B.x + 6, xF - 110), cy + dir.X * 9);
-      c.fillStyle = cfg.R; c.fillText('R ' + F.names.R.toLowerCase(), Math.max(B.x + 6, xF - 110), cy + dir.R * 9);
-    }
+    // operator 07.12: «убери вот эти надписи „Откат против слома“» — the band's event names (X / R) are not drawn
     V.stripUnk = null;
     const uX = F.ev.X.unknown + F.ev.X.none, uR = F.ev.R.unknown + F.ev.R.none;
     if (uX + uR) {
@@ -6242,10 +6237,20 @@
   // Speed (operator 07.12: «лаги … дёргается»): the other windows draw it on their own transparent layer over the chart
   // (#xov), never re-rendering the chart; the sender posts on every mouse move, the receiver paints once per frame.
   let XT = null, XZ = null, XS = '', XRAF = 0;
+  // operator 07.12 (two monitors: a 23.5 tab with 2 windows on one, a duplicated tab with 1 on the other): the cursor and a
+  // clicked notification go to every 23.5 window of every tab of this browser — one BroadcastChannel; the sender never
+  // hears itself, the windows of its own tab hear it like any other
+  const XBC = (() => { try { return new BroadcastChannel('drlab235'); } catch (e) { return null; } })();
+  if (XBC) XBC.onmessage = e => {
+    const m = e.data;
+    if (!m) return;
+    if (m.drlab235 === 'xhair') { XT = Number.isFinite(m.t) ? m.t : null; XZ = Number.isFinite(m.z) ? m.z : null; xovPaint(); }
+    else if (m.drlab235 === 'nt' && m.q && m.q.instrument === A.inst) ntShow(m.q);
+  };
   const ownCross = () => st.mx >= 0 && st.my >= 0 && st.mx <= V.plot.w && st.my <= V.plot.h;
   const idrZ = s => s && s.idrH != null && s.idrL != null && s.idrH > s.idrL ? s : null;
   function xhairTell() {
-    if (!WIN || !V || !V.plot) return;
+    if ((!WIN && !XBC) || !V || !V.plot) return;
     let m = { drlab235: 'xhair', win: WIN, t: null, z: null };
     if (ownCross() && (!st.drag || st.drag.area)) {
       const s = idrZ(V.ctx && V.ctx.s);
@@ -6254,7 +6259,8 @@
     }
     const k = m.t + '|' + (m.z == null ? '' : m.z.toFixed(4));
     if (k === XS) return;
-    XS = k; winTell(m);
+    XS = k;
+    if (XBC) XBC.postMessage(m); else winTell(m);
   }
   const xov = (() => { const o = document.createElement('canvas'); o.id = 'xov'; o.setAttribute('aria-hidden', 'true'); o.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none'; cv.after(o); return o; })(), xg = xov.getContext('2d');
   // the «+» left of the cursor's price on the scale: a click sets a price alert there (as in TradingView); its box is
@@ -6726,7 +6732,9 @@
     // pinned stretch at the left edge (seventh round)
     const pin = prevPin(ctx);
     for (const q of pastStd(ctx)) {
-      const pinned = q.P.k === 'PREV' && pin, x0 = pinned ? pin.x0 : V.X(q.P.s.start), x1 = pinned ? pin.x1 : V.X(q.P.s.formed);
+      // operator 07.12: the step already under the cursor is drawn to the right edge, so it stays hovered along all of it
+      const held = st.hover && st.hover.k === 'pstd' && Math.abs(st.hover.p - q.p) < 1e-9;
+      const pinned = q.P.k === 'PREV' && pin, x0 = pinned ? pin.x0 : V.X(q.P.s.start), x1 = held ? V.plot.w : pinned ? pin.x1 : V.X(q.P.s.formed);
       if (x >= x0 - 26 && x <= x1 && Math.abs(V.Y(q.p) - y) <= 3) return { k: 'pstd', id: q.P.k, p: q.p, q };
     }
     return null;
@@ -9151,17 +9159,14 @@
   // (lab/dr_voice.py; a level reached before it was handed over is not said)
   let TP_VOICE = { sig: null, t: 0 };
   function tpVoice(ctx) {
-    const F = ctx.F;
+    let F = ctx.F;
     if (!F || A.src !== 'live' || st.rp != null || !ctx.s) return;
-    // operator 07.12 (TradingView BASE): after the DR break the screen drops the lines, so the page hands over none — the
-    // bridge then removes them on TradingView too (the voice already stops counting at the break, lab/dr_voice.py)
-    if (F.brk && (F.side === 1 || F.side === -1) && F.w0 > 0) {
-      const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels: [], w1: null }), t = Date.now();
-      if (body === TP_VOICE.sig && t - TP_VOICE.t < 60000) return;
-      TP_VOICE = { sig: body, t };
-      fetch('/api/voice/levels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch(() => {});
-      return;
-    }
+    // operator 07.12 (later): «50-70 не удаляется, даже если DR сломан … остаются до конца временного окна» — after the
+    // break the page hands over the lines kept from before it (tpKeep), so TradingView keeps them too until the session
+    // end (lab/tv_bridge.py removes them then); the voice still stops counting at the break (lab/dr_voice.py). A page on
+    // «Исходная» after the break hands over nothing (the break-view pages and the hidden voice page do), and while the
+    // kept family is still loading nothing is sent, so TradingView keeps what it has.
+    if (ctx.s.failed) { if (!F.brk) return; F = ctx.keep && ctx.keep.G; if (!F) return; }
     if (!F._tp || !F._tp.w || F.brk) return;
     // operator 04.12: the voice says the 70 % / 50 % of the window at rest (today's window, else W1) whoever looks: a hovered
     // or pinned window is the operator's look, not the voice's, so every page (his and the hidden voice page,
@@ -9210,6 +9215,25 @@
   // operator 07.12: «цена коснулась, но не отображается» (NQ: touched at 04:20 in W1, then today's deepest point fell into
   // W2 and the touch, before W2's start, was dropped) — a touch counts from the session start, whatever window is shown
   function tpBorn(F) { return F.f; }
+  // operator 07.12 (later): «когда ломается DR … удаляются 50-70 … Нет, не удаляем, они остаются до конца временного окна
+  // … своей сессии» — after the break the screen shows the break family, which has no 70 % / 50 %; the lines of the
+  // confirmation family stay as they stood on the last M5 before the breaking one (its window at rest, as the voice hands
+  // them over: no pin, no hover), across the chart, solid until price trades at them, dashed after — until the session
+  // ends. Read on the session's own family (one per session, famKey), so nothing new is asked of the server once the
+  // page has seen the session confirmed.
+  function tpKeep(D, s) {
+    if (!s || !s.failed || !tpOn()) return null;
+    const obs = s.failed - 5, s1 = sess(D, s.k, obs, false);
+    if (!s1 || s1.failed || !s1.conf || s1.side !== s.side) return null;
+    const last = TP.last, pin = st.pin, tpin = TP.pin, lc = LBLC1.on;
+    let G = null;
+    try {
+      TP.pin = null; LBLC1.on = true;
+      const F1 = snapOf(D, s1, true);
+      G = F1 && !F1.brk ? tpView(D, s1, F1, { live: false, obs }) : null;
+    } finally { TP.last = last; st.pin = pin; TP.pin = tpin; LBLC1.on = lc; }
+    return G && G._tp && G._tp.w ? { G } : null;
+  }
   const tpLvlHit = (F, ctx, L) => reachT(ctx, F.u2p(L.k / 10), tpBorn(F));
   function tpReachLines(c, F, ctx) {
     for (const L of tpLevels(F)) {
@@ -10113,6 +10137,9 @@
   //   rectangle at its two SD bounds from the left edge up to it and one label at that edge; the place's block is not
   //   drawn (its rows stay in the price column). The rules for agents: spec/ekran-24/19-ot-etoj-svechi-23-5.md.
   const ANC = { on: /(?:^|[#&])anc=1(?:&|$)/.test(location.hash), lib: {}, load: {}, Hs: [6, 12, 0], hi: 1, memo: null };
+  // the quiet layer (PROTOTYPE 07.12): squares only, over the main map, which stays whole; localStorage drlab.anq = '1'
+  ANC.quiet = (() => { try { return localStorage.getItem('drlab.anq') === '1'; } catch (e) { return false; } })();
+  const anqOn = () => ANC.quiet;
   const ANC_MIN = 20, ANC_STEP = 0.1;   // the price cell: 0,1 SD of the DR grid, as TP-2.0 (operator 25.11: «уровни, которые относятся к DR»)
   window.__anc = ANC;   // for checks from the console
   const ancOn = () => ANC.on;
@@ -10198,6 +10225,22 @@
       }).filter(z => z.n >= need).sort((a, b2) => a.k0 - b2.k0);
       E.places.forEach((z, i) => { z.name = e + (i + 1); });
       E.out = E.pts.length - E.places.reduce((x, z) => x + z.n, 0);
+      // operator 07.12 (the quiet layer, PROTOTYPE): the squares are the layer's OWN cells — of each place its one 5 min ×
+      // 0,1 SD cell with the most ends (as ancChart draws it; operator 07.12: «5-минутные … не больше, чем 1 шаг SD …
+      // самый сок»); the number inside = the share of ALL M similar sessions whose price WAS in that cell (their M5 at
+      // that column crossed its 0,1 SD row), one denominator for X and R
+      E.sq = [];
+      for (const z of E.places) {
+        if (!z.top) continue;
+        const c = (z.top.t - T) / 5, k = z.top.k;
+        let was = 0;
+        for (const { s } of MS) { const q = s.p[j + 1 + c]; if (q && q[1] / s.w / ANC_STEP >= k && q[0] / s.w / ANC_STEP < k + 1) was++; }
+        E.sq.push({ e, k0: k, k1: k + 1, c0: c, c1: c, was: was / M, n: z.top.n, name: z.name });
+      }
+      // operator 07.12 (later): «таких максимум может быть 3 кластера на каждую линию» — at most three per side, the
+      // densest cells first (most session ends in their 5 min × 0,1 SD), then the larger share
+      E.sq.sort((a, b) => b.n - a.n || b.was - a.was);
+      E.sq = E.sq.slice(0, 3);
     }
     ANC.memo = { key, T, j, g1, L, c0, h0, l0, u0, tol, M, need, pool: cand.length, ev, t1: lib.grid[g1], H };
     return ANC.memo;
@@ -10339,6 +10382,30 @@
       c.fillText(r('X') + ' · ' + r('R'), A_.x + 6, A_.h - 8);
     }
     V.ancFoot = [A_.x, A_.h - 52, A_.x + A_.w, A_.h];
+    c.restore();
+  }
+  // the quiet layer: the squares under the candles; the number inside when it fits; reached today — dashed and dimmer;
+  // its time over and never reached — faint
+  function anqChart(c, ctx) {
+    const F = ctx.F, a = ancNow(ctx);
+    if (!F || a.why || !a.M) return;
+    const bars = ctx.D.bars || [], now = ctx.live ? NOW : sliceOf(ctx);
+    c.save();
+    for (const e of ['R', 'X']) for (const q of a.ev[e].sq || []) {
+      const tA = a.T + 5 * q.c0, tB = a.T + 5 * (q.c1 + 1), x0 = V.X(tA), x1 = V.X(tB);
+      if (x1 < 0 || x0 > V.plot.w) continue;
+      const ya = ancY(F, q.k0 * ANC_STEP), yb = ancY(F, q.k1 * ANC_STEP), y0 = Math.min(ya, yb), h = Math.max(3, Math.abs(yb - ya));
+      const pa = F.u2p(q.k0 * ANC_STEP), pb = F.u2p(q.k1 * ANC_STEP), lo = Math.min(pa, pb), hi = Math.max(pa, pb);
+      const hit = bars.some(b => b.t >= tA && b.t < tB && b.h >= lo && b.l <= hi), over = !hit && now >= tB, col = cfg[e];
+      c.fillStyle = rgba(col, hit ? 0.06 : over ? 0.035 : 0.08 + 0.22 * q.was); c.fillRect(x0, y0, x1 - x0, h);
+      c.strokeStyle = rgba(col, hit ? 0.6 : over ? 0.22 : 0.8); c.lineWidth = 1; c.setLineDash(hit ? [4, 3] : []);
+      c.strokeRect(pxX(x0), pxY(y0), Math.max(1, Math.round(x1 - x0) - 1), Math.max(1, Math.round(h) - 1)); c.setLineDash([]);
+      // the number inside when it fits, else small right beside the square (operator 07.12: «в самом квадратике … 41»)
+      const num = String(Math.round(q.was * 100)), ins = x1 - x0 >= 20 && h >= 12;
+      c.font = (ins ? '700 10.5px ' : '700 9.5px ') + FONT; c.textAlign = ins ? 'center' : 'left'; c.textBaseline = 'middle';
+      c.fillStyle = rgba(mixW(col, 0.25), hit ? 0.6 : over ? 0.3 : 0.95);
+      c.fillText(num, ins ? (x0 + x1) / 2 : x1 + 2, y0 + h / 2 + 0.5);
+    }
     c.restore();
   }
   // a click on the chart's header or the column's footer: the next horizon (30 / 60 min / to the block end)
@@ -10585,7 +10652,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '00dcc126ebe4';
+  const BUILD235 = '41251679d0b4';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -11379,7 +11446,8 @@
   }
   function ntShow(q) {
     // three windows: the window of that instrument shows it (the top page passes it on)
-    if (CMP() && q.instrument !== A.inst) { winTell({ drlab235: 'nt', q }); return; }
+    // operator 07.12: and the windows of the other 23.5 tabs (two monitors) through the shared channel (app.js XBC)
+    if (CMP() && q.instrument !== A.inst) { if (typeof XBC !== 'undefined' && XBC) XBC.postMessage({ drlab235: 'nt', q }); else winTell({ drlab235: 'nt', q }); return; }
     st.nt = q;
     if (q.instrument !== A.inst) { const b = document.querySelector('#inst button[data-i="' + q.instrument + '"]'); if (b) b.click(); }
     if (q.session && q.session !== st.session && ['ADR', 'ODR', 'RDR'].includes(q.session)) { st.userSession = true; selSession(q.session); }
@@ -12975,7 +13043,7 @@
   const alHotId = () => { const q = (V.alHit || []).find(a => Math.abs(st.my - a.y) <= 6 && Math.abs(st.mx - a.x) <= 12); return q ? q.id : ''; };
   const alNear = (x, y) => (V.alHit || []).find(q => Math.abs(q.y - y) <= 6 && x <= V.plot.w);
   const alPlusAt = (x, y) => V.alPlus && x >= V.alPlus[0] && x <= V.alPlus[0] + V.alPlus[2] && y >= V.alPlus[1] && y <= V.alPlus[1] + V.alPlus[3];
-  window.__d24 = { st, A, render, mxZoneCell, alerts: () => ALERTS, alAdd, alCheck, stdKnots, prevEdges, refLevels, pastStd, sd10Rays, levels, stdState, nowOf, phaseOf, reachOf, zoneLook, zoneClock, visitState, visitPaint, zonePaint, bandPaint, markerPaint, targetMarker, colorBindings: COLOR235, cur, hit: (x, y) => hit(x, y), get V() { return V; }, passports: () => P24.list.slice(), links: () => P24.links.slice(), openHist, openLive, filmOf, levelQuery, areaInfo, areaCount, zonesOf, zoneStatus,
+  window.__d24 = { st, A, render, tpKeep: (D, s) => tpKeep(D, s), mxZoneCell, alerts: () => ALERTS, alAdd, alCheck, stdKnots, prevEdges, refLevels, pastStd, sd10Rays, levels, stdState, nowOf, phaseOf, reachOf, zoneLook, zoneClock, visitState, visitPaint, zonePaint, bandPaint, markerPaint, targetMarker, colorBindings: COLOR235, cur, hit: (x, y) => hit(x, y), get V() { return V; }, passports: () => P24.list.slice(), links: () => P24.links.slice(), openHist, openLive, filmOf, levelQuery, areaInfo, areaCount, zonesOf, zoneStatus,
     timeSd:()=>({data:tsData(cur()),trace:TS_TRACE.slice(),profile:'DR-LAB-TIME-SD-1.0'}),emphOf,
     preOf, arriveOf, arriveBundle, candidateSelection, integration: () => ({ enabled: ICFG.enabled, trials: {...TRIAL}, ...IS, packet: scenePacket() }), setTrial,
     continuations:()=>({...CS,packet:continuationPacket(cur())}),pinContinuation,verifyContinuation,

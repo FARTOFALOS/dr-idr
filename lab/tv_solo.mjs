@@ -5,8 +5,11 @@
 //   its eye turned on  -> the other indicators of that pane that are visible now get their eye off; their ids are kept
 //                         (in the page and in its localStorage, so a restart of this watcher loses nothing);
 //   its eye turned off -> exactly those indicators get their eye back; the ones the operator had hidden stay hidden.
-// Only the eye (the study's visibility) is touched — never inputs, never the study list. The state seen first is taken as
-// it is (nothing is done at start). Single instance: it holds 127.0.0.1:8749. Started by start-dr-lab-23-5.ps1.
+// Operator 07.12: «оставь только ту часть 90, которая рисует уровни DR/IDR с их логикой, все SD и зелёные узлы» — a visible
+// «90» that has the input «Только DR/IDR, SD и узлы …» (v123 on) is not hidden: that one input is turned on, and off
+// again with the eye (only if it was off before). A 90 without it is hidden as any other study.
+// Otherwise only the eye (the study's visibility) is touched — never other inputs, never the study list. The state seen
+// first is taken as it is (nothing is done at start). Single instance: it holds 127.0.0.1:8749. Started by start-dr-lab-23-5.ps1.
 // Actions are written to lab/.runtime/tv_solo.log.
 import fs from 'node:fs';
 import net from 'node:net';
@@ -27,16 +30,32 @@ export const PAGE = `(() => {
     if (!cl) continue;
     const api = ch.getStudyById(cl.id), vis = api.isVisible();
     const key = a.layoutId() + '|' + p + '|' + cl.id, ls = 'drSolo|' + key;
-    const st = S[key] || (S[key] = { prev: vis, hidden: JSON.parse(localStorage.getItem(ls) || '[]') });
+    // kept: an array of hidden ids (before 07.12) or { hidden, solo: [{ id, in }] }
+    const load = () => { const v = JSON.parse(localStorage.getItem(ls) || '[]'); return Array.isArray(v) ? { hidden: v, solo: [] } : { hidden: v.hidden || [], solo: v.solo || [] }; };
+    const st = S[key] || (S[key] = Object.assign({ prev: vis }, load()));
+    if (!st.solo) st.solo = [];
     if (vis && !st.prev) {
-      const hidden = [];
-      for (const s of studies) { if (s.id === cl.id) continue; const x = ch.getStudyById(s.id); if (x.isVisible()) { x.setVisible(false); hidden.push(s.id); } }
-      st.hidden = hidden; localStorage.setItem(ls, JSON.stringify(hidden));
-      did.push(ch.symbol() + ': кластеры включены, скрыто ' + hidden.length + ' (' + studies.filter(s => hidden.includes(s.id)).map(s => s.name.slice(0, 24)).join(' · ') + ')');
+      const hidden = [], solo = [];
+      for (const s of studies) {
+        if (s.id === cl.id) continue;
+        const x = ch.getStudyById(s.id);
+        if (!x.isVisible()) continue;
+        const sw = /^90min/.test(s.name) ? x.getInputsInfo().find(i => /^Только DR\\/IDR, SD и узлы/.test(i.name)) : null;
+        if (sw) {
+          const now = x.getInputValues().find(v => v.id === sw.id);
+          if (!now || now.value !== true) { x.setInputValues([{ id: sw.id, value: true }]); solo.push({ id: s.id, in: sw.id }); }
+          continue;
+        }
+        x.setVisible(false); hidden.push(s.id);
+      }
+      st.hidden = hidden; st.solo = solo; localStorage.setItem(ls, JSON.stringify({ hidden, solo }));
+      did.push(ch.symbol() + ': кластеры включены, скрыто ' + hidden.length + ' (' + studies.filter(s => hidden.includes(s.id)).map(s => s.name.slice(0, 24)).join(' · ') + ')' +
+        (solo.length ? ', 90: только DR/IDR, SD и узлы' : ''));
     } else if (!vis && st.prev) {
       let n = 0; for (const id of st.hidden) { try { ch.getStudyById(id).setVisible(true); n++; } catch (e) {} }
-      did.push(ch.symbol() + ': кластеры выключены, возвращено ' + n);
-      st.hidden = []; localStorage.removeItem(ls);
+      let m = 0; for (const o of st.solo) { try { ch.getStudyById(o.id).setInputValues([{ id: o.in, value: false }]); m++; } catch (e) {} }
+      did.push(ch.symbol() + ': кластеры выключены, возвращено ' + n + (m ? ', 90 снова целиком' : ''));
+      st.hidden = []; st.solo = []; localStorage.removeItem(ls);
     }
     st.prev = vis;
   }

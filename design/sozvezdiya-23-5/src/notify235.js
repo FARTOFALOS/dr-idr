@@ -50,7 +50,8 @@
   }
   function ntShow(q) {
     // three windows: the window of that instrument shows it (the top page passes it on)
-    if (CMP() && q.instrument !== A.inst) { winTell({ drlab235: 'nt', q }); return; }
+    // operator 07.12: and the windows of the other 23.5 tabs (two monitors) through the shared channel (app.js XBC)
+    if (CMP() && q.instrument !== A.inst) { if (typeof XBC !== 'undefined' && XBC) XBC.postMessage({ drlab235: 'nt', q }); else winTell({ drlab235: 'nt', q }); return; }
     st.nt = q;
     if (q.instrument !== A.inst) { const b = document.querySelector('#inst button[data-i="' + q.instrument + '"]'); if (b) b.click(); }
     if (q.session && q.session !== st.session && ['ADR', 'ODR', 'RDR'].includes(q.session)) { st.userSession = true; selSession(q.session); }

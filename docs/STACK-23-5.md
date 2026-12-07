@@ -284,7 +284,7 @@ not built.
 | `matrix235.js` | the 27.10 time × SD table, now only `#tp=0` and the «Клетки» layer |
 | `sweeps235.js` | «Съёмы лоу» SW-0.1, off by default |
 | `time_sd235.js` | retired 26.10 view, route kept |
-| `anc235.js`, `ant235.js` | «От этой свечи» (`#anc=1`), «Слой от Anthropic» (`#ant=1`) |
+| `anc235.js`, `ant235.js` | «От этой свечи» (`#anc=1`), «Слой от Anthropic» (`#ant=1`); PROTOTYPE 07.12 behind `localStorage drlab.anq = '1'`: the quiet layer of «От этой свечи» over the main map (`anqChart`) — of each place its one 5 min × 0.1 SD cell with the most ends, at most 3 per side (densest first), the number = share of all M similar sessions whose M5 crossed that cell; not on the button until the operator accepts |
 | `continuations.js`, `pullbacks.js`, `integration.js` | candidate trials (PB-0.1 off) |
 | `panel.js` | «Сводка»: DR outcome of the whole family (+ «день недели / все дни») and the notifications; the inspector details |
 
@@ -304,7 +304,10 @@ not built.
   by a new frame of the same instrument (`alive`, `onLoad` in the top-page block of `app.js`).
 - **Shared cursor** (07.12, operator: compare one stretch across instruments). The window under the mouse posts
   `{drlab235:'xhair', win, t, z}` to the top page on every mouse move (`xhairTell`, only when the value changes; `t:null`
-  on leave), the top page forwards `{t, z}` to the other frames. `t` = the M5 under the cursor, ET minutes of the trading
+  on leave), the top page forwards `{t, z}` to the other frames. Since 07.12 (later; operator: two monitors, the same
+  23.5 duplicated in browser tabs) the cursor and a notification click go over `BroadcastChannel('drlab235')` (`XBC` in
+  `app.js`, `notify235.js`): every 23.5 page and frame of the browser hears them, in any tab or window, and the single
+  screen posts its cursor too; `postMessage` through the top page stays only where BroadcastChannel is missing. `t` = the M5 under the cursor, ET minutes of the trading
   day, candle middle (`snapT`). `z` = the cursor's price in IDR units of the session on that window's screen:
   `z = (P − IDR low) / (IDR high − IDR low)` — 0 = IDR low, 1 = IDR high, `1 + k` = +k SD, `−k` = −k SD (the SD grid of
   23.5 steps by the IDR width from the IDR edges, `levels()`); `null` while that session has no IDR. A receiving window
@@ -364,6 +367,14 @@ not built.
   since the window's start, dashed `[6,4]` and dimmer after** (03.12 rule, restored 04.12 after the executor had dropped
   it in a081999); never touched = solid to the edge. In the column: words «70% · +1,2» 11.5 px (10 px in a narrow column),
   dashed once touched.
+- **After the DR break the lines stay** to the session end (operator 07.12: «50-70 не удаляется, даже если DR сломан …
+  остаются до конца временного окна»). The break view (the break family) has no TP; `tpKeep` (`tp235.js`) builds the
+  confirmation family's view on the last M5 before the breaking one (`sess(…, failed − 5)`, its window at rest, no pin)
+  and `render` draws its levels with `tpReachLines` (touch counted from the session start, so dashed once traded at).
+  That family is asked on its own (`snapOf(D, s, true)` → `requestFamily(…, direct)`, key `…|keep<min>`), beside the
+  integration scene, which carries only the view on screen.
+- The time band keeps its own height whatever room a price drag frees (`bandOverlay() = 0`, 07.12) and carries no
+  «X продолжение слома» / «R откат против слома» words.
 - `tpVoice` (`tp235.js:301`) posts the window at rest (never a hovered or pinned one) to `POST /api/voice/levels`:
   `{instrument, session, side, edge, width, levels:[{q, price}], w1:[start, end] (day minutes) | null}`, the same body
   at most once a minute; live only, not in replay, not after a break. See 5.3.
@@ -374,7 +385,12 @@ not built.
   only refines it (`AGENTS.md:52-55`); past grids (yesterday's RDR, ADR, ODR) across their own box; ±10 rays.
 - STD knots: steps of ≥ 2 sessions within ES 0.25 / NQ 1 / YM 2 points; green `#4CBF86`, 3+ `#7DF0AE`, reached grey;
   names RDR · RDR вчера · ODR · ADR. Rings only on knots (03.12). Forming box: no IDR fractions, STD from start + 30 min,
-  recomputed each M5.
+  recomputed each M5. Since 07.12 every grid makes knots on BOTH sides, whatever side the newest session took or broke
+  (operator: «они должны всегда целый день, если не достигнуты, оставаться зелёными»; ES ODR +3,0 · ADR +0,5 vanished
+  when ODR broke short); a member's ring only on a step its grid shows. Script 90 v122 does the same.
+- A hovered past level (an ADR / ODR / yesterday's RDR edge, DR or IDR, or a past SD step) runs to the right edge while
+  under the cursor and keeps being hovered along all of it; at rest it keeps its own length (07.12, `drawPrev`,
+  `drawPastStd`, `pstdHit`).
 - Reference levels PDH/PDL, PWH/PWL, PMH/PML (from script 90), 8:30 / 9:30 opens; `stateLine` = solid until touched,
   dashed after. ±10 and the 00:00 NY line as in TradingView, gone at 17:00 NY.
 - «Сводка»: the DR outcome of the whole family and the day's notifications (`ntText` by kind; the 04.12 voice
@@ -477,8 +493,9 @@ body ≤ 10 kB, `lab/server.py:250`) at most once a minute per change:
 Only the window «at rest» is sent (today's window, else W1); a window under the mouse or pinned is the operator's look,
 not the voice's (`F._tp.hover`, `why === 'pin'`). `dr_voice.set_levels` keeps them in memory with the time each price was
 first seen; a level already reached before it was handed over is not said. The same levels also go to TradingView
-«Dark» and BASE through `lab/tv_bridge.py` (off unless configured), each with its touched flag; after the DR break the page
-hands over an empty list (the screen drops the lines, so TradingView does too).
+«Dark» and BASE through `lab/tv_bridge.py` (off unless configured), each with its touched flag. After the DR break the
+page hands over the levels kept from before it (`tpKeep`, same side / edge / width as before), so TradingView keeps them
+to the session end; a page on «Исходная» after the break hands over nothing. The voice still stops counting at the break.
 
 ### 5.4 The hidden voice page (always on)
 
@@ -526,7 +543,8 @@ BLUE, «RIZ v9.8 · dark»). Every BASE change keeps a snapshot first (`tv-sd10/
 
 ### 6.3 Script «90» (90min Cycle Extremes)
 
-On BASE (all 4 panes: YM, ES, NQ M5, NQ M1) since 03.12 RDR: **v121**. Draws the DR/IDR grid of ADR/ODR/RDR with STD
+On BASE (all 4 panes: YM M5, ES, NQ M5, NQ M1) since 07.12 **v123** (v122: knots on both sides of every grid all
+day; v123: the «Кластеры DR» solo input, 6.4); before that v121 since 03.12 RDR. Draws the DR/IDR grid of ADR/ODR/RDR with STD
 steps by box colour (the same rule as 23.5), ±10 IDR rays symmetric from each IDR edge, the 00:00 NY line and open,
 90-min SMT boxes (only on 1–15 min), SYNC and 3-6-9 circles (1–5 min), NDOG/NWOG captions, PDH…PML / 8:30 / 9:30 labels,
 and the STD knots of 23.5 (≥ 2 sessions within ES 0.25 / NQ 1 / YM 2; green, grey once reached). **Source of truth:**
@@ -551,14 +569,20 @@ cluster break is NOT voiced yet (his decision, 04.12).
 **Solo eye — `lab/tv_solo.mjs`** (04.12). Once a second, in every chart page and every pane holding a study named
 `^Кластеры DR`: the eye turned ON → every other study visible at that moment is hidden, their ids kept in
 `window.__drSolo` and `localStorage drSolo|<layout>|<pane>|<studyId>`; the eye turned OFF → exactly those come back
-(the ones he had hidden himself stay hidden). The first state seen is taken as is. Touches only visibility, never
-inputs or the study list. Single instance on 8749; log `lab/.runtime/tv_solo.log`.
+(the ones he had hidden himself stay hidden). The first state seen is taken as is. Since 07.12 (operator: keep 90's
+DR/IDR with their logic, all SD and the green knots) a visible «90» with the input «Только DR/IDR, SD и узлы (глаз
+«Кластеры DR»)» (v123, `in_142`, declared last) is not hidden: that input is turned on, and off again with the eye (only
+if it was off before); kept as `{hidden, solo:[{id, in}]}` (an old plain array still reads). v123 computes everything as
+before and, on the last bar, makes transparent all that is not DR/IDR (both modules), their SD, the SD10 rays or the
+knots: 90-min boxes, SMT, bridge markers, SYNC, target, 3-6-9, RTH gap, sessions, NDOG/NWOG, PDH…, opens, 00:00. Touches
+only visibility and that one input, never the study list. Single instance on 8749; log `lab/.runtime/tv_solo.log`.
 
 ### 6.5 Bridge 23.5 → «Dark» and BASE
 
 `lab/tv_bridge.py` inside the server: on `POST /api/voice/levels` it queues the 70 % / 50 % and runs the private
 receiver `tv-palette/tools/push-levels.mjs` (stdin JSON) only when levels appear, change, get touched or the session
-changes; cleared at the session end and after the DR break (the page then sends `levels: []`); retried at most every
+changes; cleared only at the session end (07.12 later: a DR break leaves them, and an empty list within the session is
+ignored — a page built before that day still sends one after the break); retried at most every
 5 min if no target layout is open. Config `lab/.runtime/tv_bridge.json`: `layout_ids` (since 07.12 `["JQAY3Tb6",
 "kUwtVNuo"]` = «Dark» and BASE, operator 07.12 «сделай в бейс»), `color` `#2F8CFF` (TP_BLUE). The receiver never writes
 Unnamed. Look = 23.5 (`tpReachLines`): rays from the session start, width 2, solid while ahead, the whole line dashed

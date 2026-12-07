@@ -2,7 +2,8 @@
 
 The page 23.5 is the initiator, TradingView is passive. dr_voice.set_levels (POST /api/voice/levels from
 tp235.js::tpVoice) calls on_levels; the levels 70 % / 50 % are sent to TradingView only when they appeared, changed, or
-the instrument's session changed, or price touched one (then the whole line turns dashed, as on 23.5). At the session end (SESS end of app.js) one timer removes them. Nothing polls TV.
+the instrument's session changed, or price touched one (then the whole line turns dashed, as on 23.5). At the session end (SESS end of app.js) one timer removes them; nothing else does — a DR break
+and an empty list within the session leave them (operator 07.12). Nothing polls TV.
 The receiver is tv-palette/tools/push-levels.mjs (node, CDP 9222): it writes only into windows of the configured layouts.
 
 Off unless lab/.runtime/tv_bridge.json has "enabled": true or DR_TV_BRIDGE=1. Config keys: enabled, node, script,
@@ -92,6 +93,15 @@ def on_levels(inst, session, side, edge, width, levels, hits=None):
         start, end = _session_bounds(session)
         if time.time() >= end:
             levels = []     # operator 02.12: after the session's end its lines go, even if the page still shows them
+        elif not levels:
+            # operator 07.12 (later): «50-70 не удаляется, даже если DR сломан … остаются до конца временного окна» — within
+            # the session an empty list never takes lines down (a page built before that day still sends one after the
+            # break); only the session end does (_session_ended)
+            with _lock:
+                prev = _sent.get(inst)
+            if prev and prev[0] == session and prev[1]:
+                _log(f'{inst} {session}: empty list within the session, lines stay to its end')
+                return
         sig = (session, tuple(sorted((int(q), round(float(p), 2), hit(q, p)) for q, p, _ in levels)))
         with _lock:
             if _sent.get(inst) == sig:

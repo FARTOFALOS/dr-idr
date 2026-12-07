@@ -289,17 +289,14 @@
   // (lab/dr_voice.py; a level reached before it was handed over is not said)
   let TP_VOICE = { sig: null, t: 0 };
   function tpVoice(ctx) {
-    const F = ctx.F;
+    let F = ctx.F;
     if (!F || A.src !== 'live' || st.rp != null || !ctx.s) return;
-    // operator 07.12 (TradingView BASE): after the DR break the screen drops the lines, so the page hands over none — the
-    // bridge then removes them on TradingView too (the voice already stops counting at the break, lab/dr_voice.py)
-    if (F.brk && (F.side === 1 || F.side === -1) && F.w0 > 0) {
-      const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels: [], w1: null }), t = Date.now();
-      if (body === TP_VOICE.sig && t - TP_VOICE.t < 60000) return;
-      TP_VOICE = { sig: body, t };
-      fetch('/api/voice/levels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch(() => {});
-      return;
-    }
+    // operator 07.12 (later): «50-70 не удаляется, даже если DR сломан … остаются до конца временного окна» — after the
+    // break the page hands over the lines kept from before it (tpKeep), so TradingView keeps them too until the session
+    // end (lab/tv_bridge.py removes them then); the voice still stops counting at the break (lab/dr_voice.py). A page on
+    // «Исходная» after the break hands over nothing (the break-view pages and the hidden voice page do), and while the
+    // kept family is still loading nothing is sent, so TradingView keeps what it has.
+    if (ctx.s.failed) { if (!F.brk) return; F = ctx.keep && ctx.keep.G; if (!F) return; }
     if (!F._tp || !F._tp.w || F.brk) return;
     // operator 04.12: the voice says the 70 % / 50 % of the window at rest (today's window, else W1) whoever looks: a hovered
     // or pinned window is the operator's look, not the voice's, so every page (his and the hidden voice page,
@@ -348,6 +345,25 @@
   // operator 07.12: «цена коснулась, но не отображается» (NQ: touched at 04:20 in W1, then today's deepest point fell into
   // W2 and the touch, before W2's start, was dropped) — a touch counts from the session start, whatever window is shown
   function tpBorn(F) { return F.f; }
+  // operator 07.12 (later): «когда ломается DR … удаляются 50-70 … Нет, не удаляем, они остаются до конца временного окна
+  // … своей сессии» — after the break the screen shows the break family, which has no 70 % / 50 %; the lines of the
+  // confirmation family stay as they stood on the last M5 before the breaking one (its window at rest, as the voice hands
+  // them over: no pin, no hover), across the chart, solid until price trades at them, dashed after — until the session
+  // ends. Read on the session's own family (one per session, famKey), so nothing new is asked of the server once the
+  // page has seen the session confirmed.
+  function tpKeep(D, s) {
+    if (!s || !s.failed || !tpOn()) return null;
+    const obs = s.failed - 5, s1 = sess(D, s.k, obs, false);
+    if (!s1 || s1.failed || !s1.conf || s1.side !== s.side) return null;
+    const last = TP.last, pin = st.pin, tpin = TP.pin, lc = LBLC1.on;
+    let G = null;
+    try {
+      TP.pin = null; LBLC1.on = true;
+      const F1 = snapOf(D, s1, true);
+      G = F1 && !F1.brk ? tpView(D, s1, F1, { live: false, obs }) : null;
+    } finally { TP.last = last; st.pin = pin; TP.pin = tpin; LBLC1.on = lc; }
+    return G && G._tp && G._tp.w ? { G } : null;
+  }
   const tpLvlHit = (F, ctx, L) => reachT(ctx, F.u2p(L.k / 10), tpBorn(F));
   function tpReachLines(c, F, ctx) {
     for (const L of tpLevels(F)) {
