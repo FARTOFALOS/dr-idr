@@ -314,6 +314,15 @@ not built.
   re-rendering the chart: same-origin frames share one main thread, and a full render is ~75 ms (NQ, 07.12), so the
   old way (a full render of each other window on every new M5 under the cursor) made the screen stutter. Delivery
   measured 3–6 ms.
+- **The cursor layer `#xov` also carries the window's own cursor** (07.12, operator: «плавно, нативно, отдача
+  моментальная, не проигрывая в остальном»). `render` no longer draws the crosshair, the cursor's price tag, the alert
+  «+» or the cursor's time tag; `drawOwnCross` draws them on `#xov` with the same look and rules (no time tag while a TP
+  window's tag is shown, `V.tCurTag`; the plain time labels within 42 px of the cursor are covered, `V.tLab`; `V.alPlus`
+  is set on every move by `alPlusBox`). A mouse move renders the chart only when something on it changes: the hover
+  object (`hoverKey`, as before), the lit × of an alert (`alHotId`), or — while a TP focus tag stands on the time axis —
+  the M5 under the cursor (`drawTimeAxis` moves that tag out of the cursor's way). Otherwise only `#xov` is repainted
+  (≈1 ms instead of a 60–100 ms render, measured 07.12). `render` keeps `V.fastKey`, the state it was drawn with.
+  Anything new on the chart that depends on the cursor must either go on `#xov` or into that key.
 
 ### 4.4 View, zoom, «− + ↺»
 

@@ -4441,13 +4441,13 @@
     if (!continuationMode()) profChart(c, ctx);   // «Профиль дня»: the lines that define the chosen profile (prof235.js)
     drawAlerts(c);
     drawAnnotations235(c, ctx);
-    drawCross(c);
     c.restore();
     if (F && V.stripOn) { c.save(); c.globalAlpha = cfg.bandA / 100; drawBand(c, mapCtx); c.restore(); }   // full zone events, never the compact cloud's display nodes
     drawPriceAxis(c, ctx);
     if (F && V.projW) drawProj(c, pbProjectionContext(mapCtx));
     drawTimeAxis(c, ctx);
     drawLegend(c, ctx);
+    V.fastKey = alHotId() + '|' + (V.tpFocus?.shown && !V.win && st.mx >= 0 ? snapT(V.T(st.mx)) : '');
     drawXov();
     tpPulse(ctx);
     PB.paint = false;
@@ -6257,12 +6257,49 @@
     XS = k; winTell(m);
   }
   const xov = (() => { const o = document.createElement('canvas'); o.id = 'xov'; o.setAttribute('aria-hidden', 'true'); o.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none'; cv.after(o); return o; })(), xg = xov.getContext('2d');
+  // the «+» left of the cursor's price on the scale: a click sets a price alert there (as in TradingView); its box is
+  // known at once on every move (alPlusAt), the drawing is on the cursor layer
+  function alPlusBox() {
+    V.alPlus = null;
+    if (V.plot && st.mx >= 0 && st.my >= 8 && st.my < V.plot.h - 8 && st.mx < V.plot.w + V.axisW && !st.drag) V.alPlus = [V.plot.w - 18, st.my - 8, 16, 16];
+  }
+  // the time tag on the time axis, as drawTimeAxis's tags; the plain labels within 42 px of it are covered first (as
+  // drawTimeAxis kept them out of the cursor's way before 07.12)
+  function xTimeTag(c, t) {
+    const ty = V.taxisY, x = V.X(t), text = clk(t);
+    c.fillStyle = C.axis;
+    for (const [lx, lw] of V.tLab || []) if (Math.abs(lx - x) < 42) c.fillRect(lx - lw / 2 - 2, ty + 1, lw + 4, V.timeH - 1);
+    c.font = '600 11px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const w = c.measureText(text).width + 12;
+    c.fillStyle = '#363A45'; roundRect(c, x - w / 2, ty + 4, w, 20, 3); c.fill(); c.fillStyle = '#fff'; c.fillText(text, x, ty + 14.5); c.textAlign = 'left';
+  }
+  // operator 07.12: «чтобы максимально это было плавно … отдача моментальная». The window's own cursor (the crosshair,
+  // its price and time tags, the alert «+») is drawn here, not by render: a move of the mouse that changes nothing else
+  // on the chart repaints only this layer (~1 ms instead of a 60–100 ms render)
+  function drawOwnCross(c) {
+    if (st.mx < 0 || st.my < 0 || !V.plot) return;
+    const W = V.plot.w, H = V.plot.h;
+    if (!(st.drag && !st.drag.area) && st.mx <= W && st.my <= H) {
+      c.strokeStyle = 'rgba(150,160,175,.55)'; c.lineWidth = 1; c.setLineDash([4, 4]);
+      const x = pxX(V.X(snapT(V.T(st.mx)))), y = pxY(st.my);
+      c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); c.setLineDash([]);
+    }
+    if (st.my < H && st.mx < W) axisTag(c, st.my, px(V.P(st.my)), '#363A45', '#fff', true);
+    if (V.alPlus) {
+      const [bx, by] = V.alPlus, on = alPlusAt(st.mx, st.my);
+      c.fillStyle = on ? cfg.alC : '#262B35'; roundRect(c, bx, by, 16, 16, 3); c.fill();
+      c.strokeStyle = on ? '#0B0C10' : '#C9CDD4'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(bx + 4, by + 8); c.lineTo(bx + 12, by + 8); c.moveTo(bx + 8, by + 4); c.lineTo(bx + 8, by + 12); c.stroke();
+    }
+    if (V.tCurTag && st.mx < W && st.my < H && V.taxisY != null) xTimeTag(c, snapT(V.T(st.mx)) - 2.5);
+  }
   function drawXov() {
     XRAF = 0;
     if (xov.width !== cv.width || xov.height !== cv.height) { xov.width = cv.width; xov.height = cv.height; }
     xg.setTransform(1, 0, 0, 1, 0, 0); xg.clearRect(0, 0, xov.width, xov.height);
-    if (XT == null || !V || !V.plot || ownCross()) return;
+    if (!V || !V.plot) return;
     const c = xg; c.setTransform(PX.x, 0, 0, PX.y, 0, 0);
+    if (st.mx >= 0 && st.my >= 0) { drawOwnCross(c); return; }
+    if (XT == null) return;
     c.strokeStyle = 'rgba(150,160,175,.55)'; c.lineWidth = 1; c.setLineDash([4, 4]); c.beginPath();
     const x = pxX(V.X(XT)), s = idrZ(V.ctx && V.ctx.s), p = s && XZ != null ? s.idrL + XZ * (s.idrH - s.idrL) : null, y = p == null ? null : pxY(V.Y(p));
     const xin = x >= 0 && x <= V.plot.w, yin = y != null && y >= 0 && y <= V.plot.h;
@@ -6270,19 +6307,9 @@
     if (yin) { c.moveTo(0, y); c.lineTo(V.plot.w, y); }
     c.stroke(); c.setLineDash([]);
     if (yin) axisTag(c, y, px(p), '#363A45', '#fff', true);
-    if (xin && V.taxisY != null) {
-      const text = clk(XT - 2.5); c.font = '600 11px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
-      const w = c.measureText(text).width + 12, ty = V.taxisY;
-      c.fillStyle = '#363A45'; roundRect(c, x - w / 2, ty + 4, w, 20, 3); c.fill(); c.fillStyle = '#fff'; c.fillText(text, x, ty + 14.5); c.textAlign = 'left';
-    }
+    if (xin && V.taxisY != null && V.tCurTag) xTimeTag(c, XT - 2.5);
   }
   const xovPaint = () => { if (!XRAF) XRAF = requestAnimationFrame(drawXov); };
-  function drawCross(c) {
-    if (st.mx < 0 || (st.drag && !st.drag.area) || st.mx > V.plot.w || st.my > V.plot.h) return;
-    c.strokeStyle = 'rgba(150,160,175,.55)'; c.lineWidth = 1; c.setLineDash([4, 4]);
-    const x = pxX(V.X(snapT(V.T(st.mx)))), y = pxY(st.my);
-    c.beginPath(); c.moveTo(x, 0); c.lineTo(x, V.plot.h); c.moveTo(0, y); c.lineTo(V.plot.w, y); c.stroke(); c.setLineDash([]);
-  }
   const snapT = t => Math.floor(t / 5) * 5 + 2.5;
   function niceStep(span, pxs, minPx, list) { for (const s of list) if (s * pxs / span >= minPx) return s; return list[list.length - 1]; }
   // the narrow scale of a window: a price too long for it (27498,75) is drawn a size smaller and tighter, never cut
@@ -6344,16 +6371,8 @@
       }
     }
     for (const a of alList()) { const y = V.Y(a.p); if (y > 0 && y < H) axisTag(c, y, px(a.p), a.fired ? '#5A606B' : cfg.alC, '#0B0C10'); }
-    if (st.mx >= 0 && st.my >= 0 && st.my < H && st.mx < V.plot.w) axisTag(c, st.my, px(V.P(st.my)), '#363A45', '#fff', true);
-    // the «+» left of the cursor's price on the scale: a click sets a price alert there (as in TradingView)
-    V.alPlus = null;
-    if (st.mx >= 0 && st.my >= 8 && st.my < H - 8 && st.mx < V.plot.w + V.axisW && !st.drag) {
-      const bx = V.plot.w - 18, by = st.my - 8;
-      V.alPlus = [bx, by, 16, 16];
-      const on = alPlusAt(st.mx, st.my);
-      c.fillStyle = on ? cfg.alC : '#262B35'; roundRect(c, bx, by, 16, 16, 3); c.fill();
-      c.strokeStyle = on ? '#0B0C10' : '#C9CDD4'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(bx + 4, by + 8); c.lineTo(bx + 12, by + 8); c.moveTo(bx + 8, by + 4); c.lineTo(bx + 8, by + 12); c.stroke();
-    }
+    // the cursor's price tag and the alert «+» are drawn on the cursor layer #xov (drawXov, operator 07.12: speed)
+    alPlusBox();
     if (!st.auto) { c.fillStyle = '#262B35'; roundRect(c, x + V.axisW - 24, H - 22, 18, 16, 3); c.fill(); c.fillStyle = C.text2; c.font = '600 10px ' + FONT; c.fillText('A', x + V.axisW - 19, H - 13.5); }
   }
   // the column right of the price scale: the chosen event's price histogram P_E(k) by 0.1 SD (bounds), or the family's
@@ -6601,15 +6620,15 @@
       }
     }
     if (wn && wn.t0 != null) busy.push(wn.t0, wn.t1);
-    if (st.mx >= 0 && st.mx < W && st.my < V.plot.h) busy.push(snapT(V.T(st.mx)) - 2.5);
+    // the labels near the cursor are hidden by the cursor layer (drawXov), which needs where they stand: V.tLab
     c.font = '11.5px ' + FONT; c.fillStyle = C.text2; c.textBaseline = 'middle'; c.textAlign = 'center';
-    for (let t = Math.ceil(st.v0 / step) * step; t <= st.v1; t += step) { const x = V.X(t); if (x > 20 && x < W - 20 && !busy.some(b => Math.abs(V.X(b) - x) < 42)) c.fillText(t % 1440 === 0 ? ctx.D.dm : clk(t), x, y + V.timeH / 2); }
+    V.tLab = []; V.tCurTag = !(wn && wn.t0 != null);
+    for (let t = Math.ceil(st.v0 / step) * step; t <= st.v1; t += step) { const x = V.X(t); if (x > 20 && x < W - 20 && !busy.some(b => Math.abs(V.X(b) - x) < 42)) { const txt = t % 1440 === 0 ? ctx.D.dm : clk(t); c.fillText(txt, x, y + V.timeH / 2); V.tLab.push([x, c.measureText(txt).width]); } }
     const tag = (t, bg, fg, txt) => { const x = V.X(t), text = txt || clk(t); c.font = '600 11px ' + FONT; const w = c.measureText(text).width + 12; c.fillStyle = bg; roundRect(c, x - w / 2, y + 4, w, 20, 3); c.fill(); c.fillStyle = fg; c.fillText(text, x, y + 14.5); };
     if (focusAt != null) tag(focusAt, rgba(tpFocusColor(focus), focus.active ? .86 : .26), focus.active ? '#0B0C10' : '#D7DBE2', clk(focus.t0) + '–' + clk(focus.t1));
     // operator 2026-10-06: the hovered cluster's time window is what the trader looks for, so it is drawn last, over the
     // slice tag; the cursor's own time tag is left out while a window is shown
     tag(ctx.obs, ctx.live && !ctx.D.hist ? '#2A2F38' : ctx.D.hist ? C.hist : C.replay, ctx.live && !ctx.D.hist ? '#fff' : '#0B0C10');
-    if (!(wn && wn.t0 != null) && st.mx >= 0 && st.mx < W && st.my < V.plot.h) tag(snapT(V.T(st.mx)) - 2.5, '#363A45', '#fff');
     if (wn && wn.t0 != null && wn.peak) {
       // a window of TP (operator 05.11): its edges quiet, its peak 15 minutes in its colour, on top
       const xp = V.X((wn.peak[0] + wn.peak[1]) / 2), clear = t => Math.abs(V.X(t) - xp) >= 76;
@@ -10555,7 +10574,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '973073ba9c9a';
+  const BUILD235 = '327a6c279598';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -12491,7 +12510,12 @@
     else { const al = alNear(x, y); if (al) cv.style.cursor = Math.abs(x - al.x) <= 8 ? 'pointer' : 'ns-resize'; }
     { const ac = annotationHover235(x, y); if (ac) cv.style.cursor = ac; }   // drawings: handles and body (TradingView)
     showTip(st.hover);
-    if (key(st.hover) !== was) { animStrip(); redraw(true); } else redraw();
+    if (key(st.hover) !== was) { animStrip(); redraw(true); return; }
+    // operator 07.12 (speed): only the cursor moved — the chart is the same unless an alert's × lights up or goes out
+    // (drawAlerts) or a focus tag stands on the time axis (drawTimeAxis keeps it out of the cursor's way); then a render
+    alPlusBox();
+    const fk = alHotId() + '|' + (V.tpFocus?.shown && !V.win ? snapT(V.T(st.mx)) : '');
+    if (fk !== V.fastKey || raf) redraw(); else xovPaint();
   });
   cv.addEventListener('mouseleave', () => { st.mx = -1; st.my = -1; xhairTell(); clearTimeout(steady.timer); steady.rest = steady.next = null; if (!st.drag) { st.hover = null; tip.hidden = true; animStrip(); } redraw(true); });
   // operator 02.12: a right click on an alert line removes it
@@ -12936,6 +12960,8 @@
       V.alHit.push({ id: a.id, y, x: xx });
     }
   }
+  // the alert whose × is under the cursor (drawAlerts lights it): a change needs a render
+  const alHotId = () => { const q = (V.alHit || []).find(a => Math.abs(st.my - a.y) <= 6 && Math.abs(st.mx - a.x) <= 12); return q ? q.id : ''; };
   const alNear = (x, y) => (V.alHit || []).find(q => Math.abs(q.y - y) <= 6 && x <= V.plot.w);
   const alPlusAt = (x, y) => V.alPlus && x >= V.alPlus[0] && x <= V.alPlus[0] + V.alPlus[2] && y >= V.alPlus[1] && y <= V.alPlus[1] + V.alPlus[3];
   window.__d24 = { st, A, render, mxZoneCell, alerts: () => ALERTS, alAdd, alCheck, stdKnots, prevEdges, refLevels, pastStd, sd10Rays, levels, stdState, nowOf, phaseOf, reachOf, zoneLook, zoneClock, visitState, visitPaint, zonePaint, bandPaint, markerPaint, targetMarker, colorBindings: COLOR235, cur, hit: (x, y) => hit(x, y), get V() { return V; }, passports: () => P24.list.slice(), links: () => P24.links.slice(), openHist, openLive, filmOf, levelQuery, areaInfo, areaCount, zonesOf, zoneStatus,
