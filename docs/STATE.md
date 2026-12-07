@@ -71,7 +71,7 @@ result back as a commit on `main`.
    03.12 added `draw235_page.mjs` (drawing tools as in TradingView) and `dblwin235_page.mjs` (double click: windows ↔ one).
    Later on 03.12: `notify235_page.mjs` (the notifications of the day in «Сводка»: the voice journal `GET /api/voice/events`,
    lab/dr_voice.py; «Сводка» of 23.5 holds only the DR outcome and the notifications).
-9. Script «90» in TradingView (BASE, all 4 panes) is v125 since 07.12 evening (v125: knot names in the order of time) (v122: knots on both sides all day; v123: the
+9. Script «90» in TradingView (BASE, all 4 panes) is v126 since 07.12 evening (v125: knot names in the order of time; v126: the forming box in the knots, as 23.5) (v122: knots on both sides all day; v123: the
    «Кластеры DR» solo input, docs/STACK-23-5.md 6.4; v124: thicker knots, both rings named, coloured names, white knots); v121 (03.12 RDR): reached knots grey; v120: ±10 symmetric (v118) and the STD knots of DR Lab
    23.5 (same sessions, steps, tolerance; meaning/13, entry 03.12 morning). Its own repository is the private
    `FARTOFALOS/TRADING` (`90.pine` = v120, all 120 TradingView versions in `history/tradingview/`, CHANGELOG v82–v120).

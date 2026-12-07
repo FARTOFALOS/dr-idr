@@ -563,7 +563,7 @@ BLUE, «RIZ v9.8 · dark»). Every BASE change keeps a snapshot first (`tv-sd10/
 
 ### 6.3 Script «90» (90min Cycle Extremes)
 
-On BASE (all 4 panes: YM M5, ES, NQ M5, NQ M1) since 07.12 evening **v125** (v125: knot names in the order of time) (v122: knots on both sides of every grid all
+On BASE (all 4 panes: YM M5, ES, NQ M5, NQ M1) since 07.12 evening **v126** (v125: knot names in the order of time; v126: the forming box joins the knots from its 30th minute — ODR 03:30, RDR 10:00 — both sides, re-read with each M5, as 23.5; a forming ADR is left out) (v122: knots on both sides of every grid all
 day; v123: the «Кластеры DR» solo input, 6.4; v124: knot line 3 px (three sessions 4), every member ringed with its
 session and step «ODR +3,0», the name in tokens coloured as 23.5 — RDR white, ODR yellow, ADR light green — one label
 per token at the same point in a monospaced font shifted by no-break spaces; white knots SD × DR/IDR edge, for which the
