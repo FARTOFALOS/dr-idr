@@ -4568,6 +4568,9 @@
   // timeframes (PDH … PML) — bold capitals on a filled tag.
   const SESS_STY = { ADR: { col: '#8E86C0', a: 0.5, w: 1.1, fs: 9.5 }, ODR: { col: '#C483A8', a: 0.62, w: 1.4, fs: 10 }, RDR: { col: '#8B9DB6', a: 0.75, w: 1.9, fs: 10.5 } };
   const styOf = k => SESS_STY[k === 'PREV' ? 'RDR' : k] || SESS_STY.RDR;
+  // operator 08.12: DR / IDR levels and their names white for every session (line, dashed IDR, name), RDR thickest;
+  // the opacity of a past session's DR edge by session (it was 0.5 / 0.62 / 0.75 in the session's colour: «не видно»)
+  const DR_W = '#FFFFFF', DR_I = '#E6E9EE', DR_T = '#EEF1F5', DR_A = { ADR: 0.7, ODR: 0.78, RDR: 0.9 };
   // operator 03.12: PDH / PWH are very important levels — brighter, thicker, a larger tag of their own shape (a flag that
   // points at its line), and never in the blue of the 70 % / 50 % levels (cfg.X): PDH hot pink, PWH bright magenta,
   // brighter than the soft pink of ODR and the lavender of ADR
@@ -4651,10 +4654,13 @@
       const ya = V.Y(E.dr), yb = V.Y(E.idr), y = pxY(ya);
       // the band fades from the DR edge toward the IDR edge (the wick part of the box hour); operator 02.12 (fourth round):
       // about 15 % brighter, so the place where the IDR began is seen
-      const g = c.createLinearGradient(0, ya, 0, yb), ba = Math.min(1, on ? 0.38 : (E.alive ? 0.104 : 0.063) * f);
-      g.addColorStop(0, rgba(sty.col, ba)); g.addColorStop(1, rgba(sty.col, ba * 0.4));
+      // operator 08.12: «уровни DR, IDR белыми … не делай их в цветах, как ты закрашиваешь … надписи … все делай белыми.
+      // Просто что RDR жирнее … на 23,5 вообще не видно»: the band, the DR edge, its notch and its name are white for
+      // every session; the session shows in the width only (ADR thinnest, RDR thickest)
+      const g = c.createLinearGradient(0, ya, 0, yb), ba = Math.min(1, on ? 0.3 : (E.alive ? 0.085 : 0.05) * f);
+      g.addColorStop(0, rgba(DR_W, ba)); g.addColorStop(1, rgba(DR_W, ba * 0.4));
       c.fillStyle = g; c.fillRect(x0, Math.min(ya, yb), x1 - x0, Math.max(1, Math.abs(yb - ya)));
-      c.strokeStyle = rgba(on ? mixW(sty.col, 0.25) : sty.col, on ? 1 : LA(Math.min(1, sty.a * (E.alive ? 1 : 0.7) * f))); c.lineWidth = on ? sty.w + 0.8 : LW(sty.w); c.setLineDash([]);
+      c.strokeStyle = rgba(DR_W, on ? 1 : LA(Math.min(1, DR_A[P.k === 'PREV' ? 'RDR' : P.k] * (E.alive ? 1 : 0.7) * f))); c.lineWidth = on ? sty.w + 0.8 : LW(sty.w); c.setLineDash([]);
       c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke();
       // operator 02.12: where the band ends — the IDR edge — over the box hour only; fourth round: white, in the long dash
       // of the PDH / PWH lines, so it is seen
@@ -4665,7 +4671,7 @@
         c.beginPath(); c.moveTo(x0, yi); c.lineTo(xb1, yi); c.stroke(); c.setLineDash([]);
       }
       // where the level earned its length: a small notch at the touch the price turned from
-      if (E.rx != null && !on) { const xr = V.X(E.rx + 2.5); if (xr > x0 && xr < V.plot.w) { c.fillStyle = rgba(sty.col, 0.9); c.fillRect(Math.round(xr) - 1, y - 3.5, 2, 7); } }
+      if (E.rx != null && !on) { const xr = V.X(E.rx + 2.5); if (xr > x0 && xr < V.plot.w) { c.fillStyle = rgba(DR_W, 0.9); c.fillRect(Math.round(xr) - 1, y - 3.5, 2, 7); } }
     }
   }
   // TradingView's script 90 on today's screen: PDH / PDL (our own M5, the futures' previous day 18:00–17:00 ET),
@@ -4763,7 +4769,7 @@
       const P = prevList(ctx).find(P => P.k === 'PREV'), ym = V.Y((P.s.idrH + P.s.idrL) / 2);
       if (ym > 12 && ym < V.plot.h - 6) {
         c.textAlign = 'left'; c.font = '500 9.5px ' + FONT;
-        c.fillStyle = rgba(mixHex(styOf('PREV').col, '#8C95A3', 0.35), 0.85); c.fillText('RDR вчера', 6, ym);
+        c.fillStyle = rgba(DR_T, 0.85); c.fillText('RDR вчера', 6, ym);
       }
     }
     c.restore();
@@ -5083,8 +5089,10 @@
         else if (ss === 'next') line(l.p, mixW(C.stdOn, 0.35), on ? 1 : Math.min(1, 1.25 * cfg.stdA / 100), 1.8, []);
         else if (ss === 'far') line(l.p, C.std, on ? 1 : 0.85 * cfg.stdA / 100, 1.3, []);
         else line(l.p, C.std, on ? 1 : (inPlay ? cfg.stdA : cfg.stdOffA) / 100, 1.3, []);
-      } else if (l.type === 'dr') line(l.p, s.k === 'RDR' ? '#FFFFFF' : mixHex(styOf(s.k).col, sideCol(s, C.dr), 0.3), on ? 1 : cfg.drA / 100, s.k === 'RDR' ? Math.max(2.2, +cfg.drW) - 1 : styOf(s.k).w + 0.3, []);   // RDR: 1.2 px (operator 03.12: one less, «чересчур жирная»)
-      else if (l.type === 'idr') line(l.p, s.k === 'RDR' ? '#E6E9EE' : mixHex(styOf(s.k).col, sideCol(s, C.idr), 0.3), on ? 1 : cfg.idrA / 100, s.k === 'RDR' ? Math.max(1.6, +cfg.idrW) : styOf(s.k).w, DASH[cfg.idrDash] || []);
+      // operator 08.12: DR / IDR white for every session, not in the session's or the side's colour; RDR the thickest
+      // (1.8 px: thicker than ODR 1.4 / ADR 1.1, below the 2.2 of 03.12 that was «чересчур жирная»)
+      } else if (l.type === 'dr') line(l.p, DR_W, on ? 1 : cfg.drA / 100, s.k === 'RDR' ? 1.8 : styOf(s.k).w, []);
+      else if (l.type === 'idr') line(l.p, DR_I, on ? 1 : cfg.idrA / 100, s.k === 'RDR' ? Math.max(1.6, +cfg.idrW) : styOf(s.k).w, DASH[cfg.idrDash] || []);
       // fifth round: the IDR midpoint was too weak — a solid line, a little stronger, with its «0,5» tag (drawTags)
       else if (l.type === 'mid') line(l.p, C.mid, on ? 1 : Math.max(0.85, cfg.midA / 100), 1.4, []);
       // opens are round dots (line grammar 02.12); the RDR open is script 90's 9:30 line (drawRefs), not drawn twice
@@ -6262,7 +6270,7 @@
         if (l.type === 'std' && !stdShown(s, l)) continue;   // every drawn line is named (operator 2026-10-06)
         // today's DR / IDR named on their own lines, not as wide tags on the price scale (operator 2026-10-06)
         // operator 2026-10-06: the price stays on the price scale; the line ends with its name only
-        if (l.type === 'dr' || l.type === 'idr') { items.push({ y: V.Y(l.p), text: l.type === 'dr' ? 'DR' : 'IDR', col: sideCol(s, l.type === 'dr' ? '#E9ECF1' : '#AEB6C4'), pr: 3, big: 1 }); continue; }
+        if (l.type === 'dr' || l.type === 'idr') { items.push({ y: V.Y(l.p), text: l.type === 'dr' ? 'DR' : 'IDR', col: l.type === 'dr' ? DR_T : DR_I, pr: 3, big: 1 }); continue; }
         if (l.type === 'open' && s.k === 'RDR') continue;                 // the 9:30 line names it
         // operator 02.12 (fifth round): the IDR midpoint was too weak — a small filled square tag «0,5»
         if (l.type === 'mid') { items.push({ y: V.Y(l.p), text: '0,5', col: C.mid, pr: 2, shape: 'rect', fs: 9.5, font: '700 9.5px ' + FONT }); continue; }
@@ -6282,7 +6290,7 @@
     // operator 02.12: a past session is named at the right only while its line is carried forward (it earned its length
     // or the price is at it), in its own colour; no date
     // sessions: plain sans, a little quieter than the line, size by the session's weight
-    if (st.L.prev) for (const E of prevEdges(ctx)) if (E.alive) { const sy = styOf(E.P.k); items.push({ y: V.Y(E.dr), text: E.name, col: mixHex(sy.col, '#8C95A3', 0.3), pr: 2, font: '500 ' + sy.fs + 'px ' + FONT }); }
+    if (st.L.prev) for (const E of prevEdges(ctx)) if (E.alive) { const sy = styOf(E.P.k); items.push({ y: V.Y(E.dr), text: E.name, col: DR_T, pr: 2, font: '500 ' + sy.fs + 'px ' + FONT }); }
     // script 90's levels: a filled tag; the times in monospaced figures, the higher timeframes in bold capitals; size by
     // importance (REF_W)
     // sixth round (operator 02.12: «мне больше нравилось, как было предыдущим разом»; the hexagons and hollow frames of
@@ -6515,7 +6523,7 @@
     // of their lines inside the chart (drawTags)
     const s = ctx.s, tags = [];
     if (s.drH != null) {
-      const dbg = sideCol(s, '#E9ECF1'), ibg = playSide(s) && cfg.sideA ? mixHex('#39414E', playSide(s) > 0 ? C.up : C.dn, 0.55 * cfg.sideA / 100) : '#39414E';
+      const dbg = '#E9ECF1', ibg = '#39414E';   // operator 08.12: white, not the side's colour
       tags.push([V.Y(s.drH), px(s.drH), dbg, '#0B0C10'], [V.Y(s.drL), px(s.drL), dbg, '#0B0C10']);
       tags.push([V.Y(s.idrH), px(s.idrH), ibg, '#E6EAF0'], [V.Y(s.idrL), px(s.idrL), ibg, '#E6EAF0']);
     }
@@ -10912,7 +10920,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = 'ca5cceb96468';
+  const BUILD235 = '1bf49cb32ccf';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
