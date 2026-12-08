@@ -1553,7 +1553,9 @@
   function stateLine(c, p, x0, hitT, col, w, a, ra = 0.55, rw = 0.8) {
     const y = pxY(V.Y(p)), xa = Math.max(0, x0);
     if (y < 0 || y > V.plot.h || xa >= V.plot.w) return;
-    const xh = hitT == null ? V.plot.w : Math.min(V.plot.w, Math.max(xa, V.X(hitT + 2.5)));
+    // operator 08.12: «если он был снятый, то пунктиром по всей длине, а не по половине … если уже сняли, то пунктир
+    // везде» — a reached level is dashed from its start, not solid up to the touch
+    const xh = hitT == null ? V.plot.w : xa;
     w = LW(w); a = LA(a);
     c.setLineDash([]); c.lineWidth = w; c.strokeStyle = rgba(col, a);
     if (xh > xa) { c.beginPath(); c.moveTo(xa, y); c.lineTo(xh, y); c.stroke(); }
