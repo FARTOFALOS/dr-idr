@@ -34,11 +34,17 @@ bars.** If his bars start at other hours, only `bar_key` / `bar_span` in `lab/hh
     not said («И говорится 1 hour. Нет … так она говорит»). Several timeframes lit by the same minute on one side make one
     phrase. The notification reads «1HH 1H · 2H · шорт · A — смотрим».
   - **TradingView** (BASE and «Dark», every pane of the instrument; one of two panes that share drawings is skipped): a
-    **bold line** (width 4), red or green, labelled «1HH 1H». It runs from the first bar's start to the current minute
+    line of width 2 in a muted red or green («попроще … не такие яркие, жирные», 08.12 later), labelled «1HH 1H». It runs from the first bar's start to the current minute
     + 15 min, and its right end moves every minute («не в бесконечность … до торгующегося момента … плюс … 15»). It stays
     until the third bar ends, then it is removed.
-  - **23.5:** the same line on the chart of that instrument, bold and **pulsing** («мигай вот этой линией … пульсирующее
-    внимание»). After ✕ in «Сводка» it stops pulsing and stays steady until its bar ends.
+  - **23.5:** the same line on the chart of that instrument, **thin (1 px), steady and faint**, named «1HH 1H» at its right
+    end. It does not pulse by itself.
+- **Attention is the operator's switch** (08.12 later: «не хочу, чтобы они постоянно мигали … пускай они мигают, когда я
+  нажимаю … могу одновременно нажать все кружки … и буду смотреть, где они»): a click on a table cell lights it (●); its
+  level pulses softly on the chart (2 px, alpha 0.35–0.8, 1.6 s), named at the right end («должна быть подписана … 1 HH или
+  4 HH с правой стороны»); a second click, or ✕ in its row under the table, puts it out. Any number may be lit; they are
+  kept in this browser (`localStorage drlab.d235.hhon`, key `<inst>|<tf>`) and shared by every 23.5 window and tab. A lit
+  cell stays lit across setups until he puts it out. The switches change only 23.5, not the voice or TradingView.
 - **B** (signal): the voice says «one H H, Y M, red, signal», a notification «… · сигнал B», and the table cell turns full
   colour with the time and the entry.
 - **«Сводка» table** YM · ES · NQ × 1H 2H 4H 7H D:
@@ -48,8 +54,7 @@ bars.** If his bars start at other hours, only `bar_key` / `bar_span` in `lab/hh
   - full colour «▼ время · вход»: the signal;
   - «·» not enough bars known.
 
-  A click opens a row with the level, entry, stop, «свинг пробит» and the bar end, and pulses that level on the chart.
-  ✕ marks it seen. The DR plate above the table is **not** changed («Сам DR … ты не изменяй»).
+  Each lit cell has a row under the table with the level, entry, stop, «свинг пробит», the bar end and ✕. The DR plate above the table is **not** changed («Сам DR … ты не изменяй»).
 
 ## 3. Where it lives
 

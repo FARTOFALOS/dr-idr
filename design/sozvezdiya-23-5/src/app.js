@@ -124,7 +124,6 @@
       if (m.drlab235 === 'inst' && INSTS.includes(m.inst) && m.win >= 1 && m.win <= 3) { L2.insts[m.win - 1] = m.inst; layoutSet(L2); document.title = 'DR Lab · 23.5 · ' + L2.insts.slice(0, L2.n).join(' · '); }
       // operator 07.12: the cursor's time in one window is shown in the others (a vertical dashed line and the time tag)
       if (m.drlab235 === 'xhair') [...box.children].forEach((f, i) => { if (i + 1 !== m.win) try { f.contentWindow.postMessage({ drlab235: 'xhair', t: m.t, z: m.z, k: m.k }, location.origin); } catch (x) { /* loading */ } });
-      if (m.drlab235 === 'hh' && m.q) [...box.children].forEach(f => { try { f.contentWindow.postMessage({ drlab235: 'hh', q: m.q }, location.origin); } catch (x) { /* loading */ } });
       if (m.drlab235 === 'nt' && m.q) [...box.children].forEach(f => { try { f.contentWindow.postMessage({ drlab235: 'nt', q: m.q }, location.origin); } catch (x) { /* loading */ } });
       if (m.drlab235 === 'focus' && m.win >= 1 && m.win <= 3) focus(+box.dataset.focus === m.win ? 0 : m.win);
       if (m.drlab235 === 'layout' && [1, 2, 3].includes(m.n)) {
@@ -160,7 +159,6 @@
     }
     // a notification clicked in another window (notify235.js): the window of its instrument shows it
     if (e.origin === location.origin && m && m.drlab235 === 'nt' && m.q && m.q.instrument === A.inst) { ntShow(m.q); return; }
-    if (e.origin === location.origin && m && m.drlab235 === 'hh' && m.q) { st.hh = m.q; redraw(true); return; }
     if (e.origin === location.origin && m && m.drlab235 === 'xhair') { xRecv(m); return; }
     if (e.origin !== location.origin || !m || m.drlab235 !== 'focus') return;
     const b = document.getElementById('focb'); if (!b) return;
@@ -3354,7 +3352,6 @@
     if (!m) return;
     if (m.drlab235 === 'xhair') xRecv(m);
     else if (m.drlab235 === 'nt' && m.q && m.q.instrument === A.inst) ntShow(m.q);
-    else if (m.drlab235 === 'hh' && m.q) { st.hh = m.q; redraw(true); }
   };
   function xRecv(m) {
     XT = Number.isFinite(m.t) ? m.t : null; XZ = Number.isFinite(m.z) ? m.z : null; XK = m.k || null;
