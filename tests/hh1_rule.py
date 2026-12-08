@@ -91,7 +91,7 @@ with tempfile.TemporaryDirectory() as d:
     check('state 1H short level', c['side'] == -1 and c['level'] == 97.5)
     check('state 1H signal', c['stage'] == 'signal' and c['signals'][0]['b'] == T('2026-12-07T10:03'))
     ev = hh1.events('NQ', T('2026-12-07T10:04'))
-    check('voice at the first A', [e['kind'] for e in ev] == ['hh1a', 'hh1'] and ev[0]['say'] == 'one H H, N Q, red, start looking.'
+    check('voice at the first A', [e['kind'] for e in ev] == ['hh1a', 'hh1'] and ev[0]['say'] == 'one H H, 1 hour, N Q, red, start looking.'
           and ev[0]['closed_at'] == T('2026-12-07T10:03'))
     tv = hh1.tv_lines('NQ', T('2026-12-07T10:04:20'))
     check('TradingView line from the first bar to now + 15 min', [(x['tf'], x['level'], x['start'], x['end']) for x in tv]

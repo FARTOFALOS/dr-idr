@@ -200,12 +200,20 @@ def _for_page(now):
 
 
 COLOUR = {-1: 'red', 1: 'green'}
+SAY_TF = {'1H': '1 hour', '2H': '2 hour', '4H': '4 hour', '7H': '7 hour', 'D': 'daily'}
+
+
+def say_tfs(tfs):
+    """The timeframes as spoken: «7 hour», «4 hour and 7 hour»."""
+    words = [SAY_TF.get(tf, tf) for tf in tfs]
+    return ' and '.join(words) if len(words) < 3 else ', '.join(words[:-1]) + ' and ' + words[-1]
 
 
 def events(inst, now=None):
     """Voice and notification events (dr_voice says each once).
     Operator 08.12: the voice and the lines come at the first A of the third bar — «YM, one H H, red, start looking»
-    (red = short, green = long; the timeframe is not said: «И говорится 1 hour. Нет … так она говорит»). Several
+    (red = short, green = long). Operator 08.12 evening: the timeframe IS said, before the instrument — «OneHH 7 hour, YM»
+    («чтобы добавлял туда, на каком часу это все разворачивается»; replaces the earlier «timeframe not said»). Several
     timeframes lit by the same minute on one side are one event. The signal B stays a notification and says «… signal»."""
     out, lit, sig = [], {}, {}
     for tf, cell in state(inst, now).items():
@@ -218,14 +226,14 @@ def events(inst, now=None):
         tfs = [tf for tf, _ in cells]
         out.append(dict(instrument=inst, session=None, id=f"{inst}:hh1a:{int(t)}:{side}", kind='hh1a', closed_at=t + 60,
                         live=False, side=side, price=cells[0][1]['level'], tf=' '.join(tfs), raw=True,
-                        say=f"one H H, {' '.join(inst)}, {COLOUR[side]}, start looking.",
+                        say=f"one H H, {say_tfs(tfs)}, {' '.join(inst)}, {COLOUR[side]}, start looking.",
                         text=f"1HH {' · '.join(tfs)} · {word(side)} · A — смотрим"))
     for (t, side), cells in sorted(sig.items()):
         tfs = [tf for tf, _, _ in cells]
         out.append(dict(instrument=inst, session=None, id=f"{inst}:hh1:{int(t)}:{side}", kind='hh1', closed_at=t + 60,
                         # operator 08.12: «мне не нужна цена входа … мне нужно … эта линия» — the level, not the entry
                         live=False, side=side, price=cells[0][1]['level'], tf=' '.join(tfs), raw=True,
-                        say=f"one H H, {' '.join(inst)}, {COLOUR[side]}, signal.",
+                        say=f"one H H, {say_tfs(tfs)}, {' '.join(inst)}, {COLOUR[side]}, signal.",
                         text=f"1HH {' · '.join(tfs)} · {word(side)} · сигнал B"))
     return out
 

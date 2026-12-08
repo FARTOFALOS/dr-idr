@@ -30,9 +30,9 @@ bars.** If his bars start at other hours, only `bar_key` / `bar_span` in `lab/hh
 
 - **The moment A closes** (first A of the third bar; operator 08.12: «в тот момент, когда … А-свеча делает … закрытие
   телом … тогда прорисовывается на графике, и везде появляется»):
-  - **Voice:** «one H H, Y M, red, start looking» (green = long). The phrase is in his word order, and the timeframe is
-    not said («И говорится 1 hour. Нет … так она говорит»). Several timeframes lit by the same minute on one side make one
-    phrase. The notification reads «1HH 1H · 2H · шорт · A — смотрим».
+  - **Voice:** «one H H, 7 hour, Y M, red, start looking» (green = long). Since 08.12 evening the timeframe is said after
+    «one H H» («чтобы добавлял туда, на каком часу это все разворачивается»; before that it was not said). Several
+    timeframes lit by the same minute on one side make one phrase: «one H H, 4 hour and 7 hour, Y M, …»; D is «daily». The notification reads «1HH 1H · 2H · шорт · A — смотрим».
   - **TradingView** (BASE and «Dark», every pane of the instrument; one of two panes that share drawings is skipped): a
     line of width 2 in a muted red or green («попроще … не такие яркие, жирные», 08.12 later), labelled «1HH 1H». It runs from the first bar's start to the current minute
     + 15 min, and its right end moves every minute («не в бесконечность … до торгующегося момента … плюс … 15»). It stays
@@ -45,7 +45,7 @@ bars.** If his bars start at other hours, only `bar_key` / `bar_span` in `lab/hh
   4 HH с правой стороны»); a second click, or ✕ in its row under the table, puts it out. Any number may be lit; they are
   kept in this browser (`localStorage drlab.d235.hhon`, key `<inst>|<tf>`) and shared by every 23.5 window and tab. A lit
   cell stays lit across setups until he puts it out. The switches change only 23.5, not the voice or TradingView.
-- **B** (signal): the voice says «one H H, Y M, red, signal», a notification «… · сигнал B» with the level, and the table
+- **B** (signal): the voice says «one H H, 7 hour, Y M, red, signal», a notification «… · сигнал B» with the level, and the table
   cell turns full colour with the time and the level. No entry and no stop anywhere (operator 08.12: «мне не нужна цена
   входа … мне нужно конкретно, чтобы была эта линия … я с ценой входа сам разберусь»).
 - **«Сводка» table** YM · ES · NQ × 1H 2H 4H 7H D:
