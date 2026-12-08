@@ -558,9 +558,10 @@
     const [top, bot] = cellY(V.ctx.F, q.k, q.k + 1), x0 = V.X(q.t0), x1 = V.X(q.t1);
     const col = tpFocusColor(q);
     c.save();
-    c.fillStyle = rgba(col, q.active ? 0.10 : 0.035);
-    c.strokeStyle = rgba(col, q.active ? 0.88 : 0.35);
-    c.lineWidth = q.active ? 1.5 : 1;
+    // operator 08.12: «1 из 65 дошел … рамка очень яркая … перебивает все свечи»: a thin quiet frame (was 1,5 px, 88 %)
+    c.fillStyle = rgba(col, q.active ? 0.05 : 0.025);
+    c.strokeStyle = rgba(col, q.active ? 0.42 : 0.22);
+    c.lineWidth = 1;
     if (!q.active) c.setLineDash([3, 3]);
     c.fillRect(x0, top, x1 - x0, bot - top);
     c.strokeRect(x0, top, x1 - x0, bot - top);
@@ -573,11 +574,11 @@
     const text = q.count + '/' + q.pass.N, fs = Math.min(9, bot - top - 4);
     if (fs < 7) return;
     c.save();
-    c.font = '500 ' + fs + 'px ' + FONT;
+    c.font = '400 ' + fs + 'px ' + FONT;
     const tw = c.measureText(text).width, w = Math.min(tw, x1 - x0 - 4);
     if (w >= tw * 0.8) {
       const x = (x0 + x1) / 2, y = (top + bot) / 2;
-      c.fillStyle = q.active ? 'rgba(255,255,255,.76)' : 'rgba(255,255,255,.50)';
+      c.fillStyle = q.active ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.32)';   // operator 08.12: quieter (.76 / .50)
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText(text, x, y, w);
       V.tpFocusCountLabel = text;

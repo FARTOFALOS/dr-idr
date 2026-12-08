@@ -1822,7 +1822,8 @@
   // once per frame (the frame's ctx is a new object each render): knotMap, drawKnots and the names asked it 5–6 times
   const KNOTS_OF = new WeakMap();
   const allKnots = ctx => { let r = KNOTS_OF.get(ctx); if (!r) KNOTS_OF.set(ctx, r = stdKnots(ctx).concat(drKnots(ctx))); return r; };
-  const KNOT_NAME_C = { RDR: '#FFFFFF', ODR: '#F2D24B', ADR: '#B8F07A' };
+  // operator 08.12: names of DR levels white («даже и надписи … все делай белыми»), soft so they do not take the eye
+  const KNOT_NAME_C = { RDR: 'rgba(238,241,245,.78)', ODR: 'rgba(238,241,245,.7)', ADR: 'rgba(238,241,245,.7)' };
   function knotMap(ctx) {
     const m = new Map();
     // a step in a green knot and at a DR edge too keeps the green (the knots of the grids came first)
@@ -1857,10 +1858,12 @@
       if (K.hit != null) continue;
       const y = Math.round(V.Y(K.p)), x0 = Math.max(0, V.X(K.from)), x1 = V.plot.w - 80;
       if (y < 14 || y > V.plot.h - 4 || x1 - x0 < 80) continue;
-      c.font = (K.n >= 3 ? '600 10px ' : '9.5px ') + FONT;
+      // operator 08.12: «ADR шрифты плюс 1.5 ODR … не такими жирными. Я их и так прекрасно вижу, они … отнимают очень много
+      // места»: regular weight, smaller, a little dimmer (was 600 10px for three sessions)
+      c.font = '9px ' + FONT;
       // operator 03.12: the session names in their own colours — RDR white, ODR yellow, ADR a light green; «вчера», the
       // steps and the dots in the knot's green
-      const kc = rgba(knotCol(K), K.n >= 3 ? 0.95 : 0.8), toks = [];
+      const kc = rgba(knotCol(K), K.n >= 3 ? 0.75 : 0.62), toks = [];
       (K.segs || []).forEach((q, i) => {
         const nm = q.k === 'PREV' ? 'RDR' : q.k;
         if (i) toks.push([' · ', kc]);

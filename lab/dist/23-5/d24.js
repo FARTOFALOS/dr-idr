@@ -4865,7 +4865,8 @@
   // once per frame (the frame's ctx is a new object each render): knotMap, drawKnots and the names asked it 5–6 times
   const KNOTS_OF = new WeakMap();
   const allKnots = ctx => { let r = KNOTS_OF.get(ctx); if (!r) KNOTS_OF.set(ctx, r = stdKnots(ctx).concat(drKnots(ctx))); return r; };
-  const KNOT_NAME_C = { RDR: '#FFFFFF', ODR: '#F2D24B', ADR: '#B8F07A' };
+  // operator 08.12: names of DR levels white («даже и надписи … все делай белыми»), soft so they do not take the eye
+  const KNOT_NAME_C = { RDR: 'rgba(238,241,245,.78)', ODR: 'rgba(238,241,245,.7)', ADR: 'rgba(238,241,245,.7)' };
   function knotMap(ctx) {
     const m = new Map();
     // a step in a green knot and at a DR edge too keeps the green (the knots of the grids came first)
@@ -4900,10 +4901,12 @@
       if (K.hit != null) continue;
       const y = Math.round(V.Y(K.p)), x0 = Math.max(0, V.X(K.from)), x1 = V.plot.w - 80;
       if (y < 14 || y > V.plot.h - 4 || x1 - x0 < 80) continue;
-      c.font = (K.n >= 3 ? '600 10px ' : '9.5px ') + FONT;
+      // operator 08.12: «ADR шрифты плюс 1.5 ODR … не такими жирными. Я их и так прекрасно вижу, они … отнимают очень много
+      // места»: regular weight, smaller, a little dimmer (was 600 10px for three sessions)
+      c.font = '9px ' + FONT;
       // operator 03.12: the session names in their own colours — RDR white, ODR yellow, ADR a light green; «вчера», the
       // steps and the dots in the knot's green
-      const kc = rgba(knotCol(K), K.n >= 3 ? 0.95 : 0.8), toks = [];
+      const kc = rgba(knotCol(K), K.n >= 3 ? 0.75 : 0.62), toks = [];
       (K.segs || []).forEach((q, i) => {
         const nm = q.k === 'PREV' ? 'RDR' : q.k;
         if (i) toks.push([' · ', kc]);
@@ -9606,9 +9609,10 @@
     const [top, bot] = cellY(V.ctx.F, q.k, q.k + 1), x0 = V.X(q.t0), x1 = V.X(q.t1);
     const col = tpFocusColor(q);
     c.save();
-    c.fillStyle = rgba(col, q.active ? 0.10 : 0.035);
-    c.strokeStyle = rgba(col, q.active ? 0.88 : 0.35);
-    c.lineWidth = q.active ? 1.5 : 1;
+    // operator 08.12: «1 из 65 дошел … рамка очень яркая … перебивает все свечи»: a thin quiet frame (was 1,5 px, 88 %)
+    c.fillStyle = rgba(col, q.active ? 0.05 : 0.025);
+    c.strokeStyle = rgba(col, q.active ? 0.42 : 0.22);
+    c.lineWidth = 1;
     if (!q.active) c.setLineDash([3, 3]);
     c.fillRect(x0, top, x1 - x0, bot - top);
     c.strokeRect(x0, top, x1 - x0, bot - top);
@@ -9621,11 +9625,11 @@
     const text = q.count + '/' + q.pass.N, fs = Math.min(9, bot - top - 4);
     if (fs < 7) return;
     c.save();
-    c.font = '500 ' + fs + 'px ' + FONT;
+    c.font = '400 ' + fs + 'px ' + FONT;
     const tw = c.measureText(text).width, w = Math.min(tw, x1 - x0 - 4);
     if (w >= tw * 0.8) {
       const x = (x0 + x1) / 2, y = (top + bot) / 2;
-      c.fillStyle = q.active ? 'rgba(255,255,255,.76)' : 'rgba(255,255,255,.50)';
+      c.fillStyle = q.active ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.32)';   // operator 08.12: quieter (.76 / .50)
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText(text, x, y, w);
       V.tpFocusCountLabel = text;
@@ -10420,19 +10424,24 @@
       .then(j => { ANC.lib[key] = j || { err: 1 }; ANC.memo = null; render(true); }).catch(() => { ANC.lib[key] = { err: 1 }; render(true); });
     return null;
   }
-  function ancNow(ctx) {
+  // operator 08.12: the squares of every earlier anchor are kept (anqChart), so each anchor's result is cached by its own
+  // key (a closed M5 never changes); T0 = the anchor's slice (default: the last closed M5)
+  ANC.cache = new Map();
+  function ancNow(ctx, T0) {
     const F = ctx.F;
     if (!F || !ctx.s.conf) return { why: 'Нет подтверждения — не от чего считать' };
     if (ctx.s.failed) return { why: 'DR сегодня сломан — этот режим считает только для целого DR' };
     const lib = ancLib(A.inst + '_' + ctx.s.k);
     if (!lib) return { why: 'Загружаю историю сессий…' };
     if (lib.err) return { why: 'Нет файла истории: запустите python -B lab/anchor235_build.py' };
-    const T = sliceOf(ctx), j = lib.grid.indexOf(T), b = ctx.D.bars.find(q => q.t + 5 === T);
+    const T = T0 != null ? T0 : sliceOf(ctx), j = lib.grid.indexOf(T), b = ctx.D.bars.find(q => q.t + 5 === T);
     if (j < 0 || !b) return { why: 'Срез вне часов сессии' };
     const dir = p => F.d0 * (tk(p) - F.e0t), c0 = dir(b.c), h0 = Math.max(dir(b.h), dir(b.l)), l0 = Math.min(dir(b.h), dir(b.l));
     const u0 = c0 / F.w0t, iso = ctx.D.iso || '9999', H = ANC.Hs[ANC.hi];
     const key = [A.inst, ctx.s.k, T, c0, h0, l0, iso, H, F.d0].join('|');
     if (ANC.memo && ANC.memo.key === key) return ANC.memo;
+    const cached = ANC.cache.get(key);
+    if (cached) return T0 != null ? cached : (ANC.memo = cached);
     const g1 = H ? Math.min(lib.grid.length - 1, j + H) : lib.grid.length - 1, L = g1 - j, cand = [];
     if (L < 2) return { why: 'До конца блока меньше двух M5' };
     for (const s of lib.sessions) {
@@ -10510,8 +10519,11 @@
       E.sq.sort((a, b) => b.n - a.n || b.was - a.was);
       E.sq = E.sq.slice(0, 3);
     }
-    ANC.memo = { key, T, j, g1, L, c0, h0, l0, u0, tol, M, need, pool: cand.length, ev, t1: lib.grid[g1], H };
-    return ANC.memo;
+    const res = { key, T, j, g1, L, c0, h0, l0, u0, tol, M, need, pool: cand.length, ev, t1: lib.grid[g1], H };
+    if (ANC.cache.size > 3000) ANC.cache.clear();
+    ANC.cache.set(key, res);
+    if (T0 == null) ANC.memo = res;
+    return res;
   }
   // a level u of the DR grid (directed SD from today's IDR edge) on today's chart
   const ancY = (F, u) => V.Y(F.u2p(u));
@@ -10652,26 +10664,59 @@
     V.ancFoot = [A_.x, A_.h - 52, A_.x + A_.w, A_.h];
     c.restore();
   }
-  // the quiet layer: the squares under the candles; the number inside when it fits; reached today — dashed and dimmer;
-  // its time over and never reached — faint
+  // the quiet layer: the squares under the candles.
+  // operator 08.12: «квадратики … не такими яркими … жирные границы, и цифры тоже … чтобы они не перебивали свечи … если я
+  // включаю на 5-минутку, я вижу одни квадратики, потом … другая 5-минутка … совсем другие квадратики … я даже не помню,
+  // где были предыдущие … хочу понимать, как отрабатывали эти квадратики … статически держать, пока валидно … Те, которые
+  // отработали, пускай они отработают». The life of a square:
+  // - born: a closed M5 (the anchor) gives it among its ≤ 3 per side; every closed M5 since the confirmation is an anchor;
+  // - now: the last anchor gives it — thin solid frame, a light fill by its share, the number inside;
+  // - earlier: an earlier anchor gave it, the last one does not, its 5 minutes still ahead — kept, thinner, no fill, its
+  //   last number dim: the trader still sees where the price was expected before;
+  // - a later anchor that gives the same cell (same 5 min, same 0,1 SD row) renews it: its number is the latest share and
+  //   «×N» is not written — the square simply stays «now»;
+  // - reached (the price traded in it during its 5 minutes): dash-dot, dim, the number dim, kept to the end of the session;
+  // - missed (its 5 minutes over, never reached): a faint dotted frame without number, kept to the end of the session.
   function anqChart(c, ctx) {
     const F = ctx.F, a = ancNow(ctx);
     if (!F || a.why || !a.M) return;
-    const bars = ctx.D.bars || [], now = ctx.live ? NOW : sliceOf(ctx);
+    const bars = ctx.D.bars || [], now = ctx.live ? NOW : sliceOf(ctx), cells = new Map();
+    const T1 = a.T, Tc = Math.ceil(((ctx.s.conf || 0) + 5) / 5) * 5;
+    for (let T = Math.min(Tc, T1); T <= T1; T += 5) {
+      const b = T === T1 ? a : ancNow(ctx, T);
+      if (!b || b.why || !b.M) continue;
+      for (const e of ['R', 'X']) for (const q of b.ev[e].sq || []) {
+        const tA = b.T + 5 * q.c0, key = e + '|' + tA + '|' + q.k0;
+        const o = cells.get(key) || { e, tA, tB: b.T + 5 * (q.c1 + 1), k0: q.k0, k1: q.k1 };
+        o.was = q.was; o.last = T; cells.set(key, o);
+      }
+    }
+    const list = [...cells.values()];
+    for (const o of list) {
+      const pa = F.u2p(o.k0 * ANC_STEP), pb = F.u2p(o.k1 * ANC_STEP), lo = Math.min(pa, pb), hi = Math.max(pa, pb);
+      o.hit = bars.some(b => b.t >= o.tA && b.t < o.tB && b.h >= lo && b.l <= hi);
+      o.over = !o.hit && now >= o.tB;
+      o.cur = o.last === T1 && !o.hit && !o.over;
+      o.z = o.over ? 0 : o.hit ? 1 : o.cur ? 3 : 2;
+    }
+    list.sort((p, q) => p.z - q.z);
+    // read-only carrier for checks: what the layer draws now (anchor, state, share)
+    window.__anq = { T1, anchors: (T1 - Math.min(Tc, T1)) / 5 + 1, cells: list.map(o => ({ e: o.e, t: o.tA, k: o.k0, was: Math.round(o.was * 100), last: o.last, st: o.over ? 'missed' : o.hit ? 'reached' : o.cur ? 'now' : 'earlier' })) };
     c.save();
-    for (const e of ['R', 'X']) for (const q of a.ev[e].sq || []) {
-      const tA = a.T + 5 * q.c0, tB = a.T + 5 * (q.c1 + 1), x0 = V.X(tA), x1 = V.X(tB);
+    for (const o of list) {
+      const x0 = V.X(o.tA), x1 = V.X(o.tB);
       if (x1 < 0 || x0 > V.plot.w) continue;
-      const ya = ancY(F, q.k0 * ANC_STEP), yb = ancY(F, q.k1 * ANC_STEP), y0 = Math.min(ya, yb), h = Math.max(3, Math.abs(yb - ya));
-      const pa = F.u2p(q.k0 * ANC_STEP), pb = F.u2p(q.k1 * ANC_STEP), lo = Math.min(pa, pb), hi = Math.max(pa, pb);
-      const hit = bars.some(b => b.t >= tA && b.t < tB && b.h >= lo && b.l <= hi), over = !hit && now >= tB, col = cfg[e];
-      c.fillStyle = rgba(col, hit ? 0.06 : over ? 0.035 : 0.08 + 0.22 * q.was); c.fillRect(x0, y0, x1 - x0, h);
-      c.strokeStyle = rgba(col, hit ? 0.6 : over ? 0.22 : 0.8); c.lineWidth = 1; c.setLineDash(hit ? [4, 3] : []);
+      const ya = ancY(F, o.k0 * ANC_STEP), yb = ancY(F, o.k1 * ANC_STEP), y0 = Math.min(ya, yb), h = Math.max(3, Math.abs(yb - ya)), col = cfg[o.e];
+      if (o.cur) { c.fillStyle = rgba(col, 0.04 + 0.1 * o.was); c.fillRect(x0, y0, x1 - x0, h); }
+      else if (o.hit) { c.fillStyle = rgba(col, 0.03); c.fillRect(x0, y0, x1 - x0, h); }
+      c.strokeStyle = rgba(col, o.cur ? 0.5 : o.hit ? 0.32 : o.over ? 0.13 : 0.28); c.lineWidth = 1;
+      c.setLineDash(o.hit ? [4, 2, 1, 2] : o.over ? [1, 3] : []);
       c.strokeRect(pxX(x0), pxY(y0), Math.max(1, Math.round(x1 - x0) - 1), Math.max(1, Math.round(h) - 1)); c.setLineDash([]);
+      if (o.over) continue;
       // the number inside when it fits, else small right beside the square (operator 07.12: «в самом квадратике … 41»)
-      const num = String(Math.round(q.was * 100)), ins = x1 - x0 >= 20 && h >= 12;
-      c.font = (ins ? '700 10.5px ' : '700 9.5px ') + FONT; c.textAlign = ins ? 'center' : 'left'; c.textBaseline = 'middle';
-      c.fillStyle = rgba(mixW(col, 0.25), hit ? 0.6 : over ? 0.3 : 0.95);
+      const num = String(Math.round(o.was * 100)), ins = x1 - x0 >= 20 && h >= 12;
+      c.font = (ins ? '500 10px ' : '500 9px ') + FONT; c.textAlign = ins ? 'center' : 'left'; c.textBaseline = 'middle';
+      c.fillStyle = rgba(mixW(col, 0.2), o.cur ? 0.7 : o.hit ? 0.38 : 0.36);
       c.fillText(num, ins ? (x0 + x1) / 2 : x1 + 2, y0 + h / 2 + 0.5);
     }
     c.restore();
@@ -10920,7 +10965,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '1bf49cb32ccf';
+  const BUILD235 = 'b6062301761c';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
