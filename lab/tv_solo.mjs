@@ -57,6 +57,18 @@ export const PAGE = `(() => {
       did.push(ch.symbol() + ': кластеры выключены, возвращено ' + n + (m ? ', 90 снова целиком' : ''));
       st.hidden = []; st.solo = []; localStorage.removeItem(ls);
     }
+    // operator 08.12 («на ЕС и ВАЕМ … не показываются 90-минутные циклы, хотя … включен»): the switch stayed on after the
+    // eye went off — «90» had been swapped to a new version (new id, its inputs carried) while the eye was on, and a
+    // switch already on when the eye came on was never recorded. The switch belongs to the eye alone, so while the eye is
+    // off every «90» of the pane with the switch on gets it off (each second, whatever the history)
+    if (!vis) for (const s of studies) {
+      if (!/^90min/.test(s.name)) continue;
+      try {
+        const x = ch.getStudyById(s.id), sw = x.getInputsInfo().find(i => /^Только DR\\/IDR, SD и узлы/.test(i.name));
+        const now = sw && x.getInputValues().find(v => v.id === sw.id);
+        if (now && now.value === true) { x.setInputValues([{ id: sw.id, value: false }]); did.push(ch.symbol() + ': кластеры выключены, а 90 был «только DR/IDR» — 90 снова целиком'); }
+      } catch (e) {}
+    }
     st.prev = vis;
   }
   return did;
