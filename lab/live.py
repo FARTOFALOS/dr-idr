@@ -46,7 +46,8 @@ def start_minute_refresh():
     # every 5 s (1 s after each 5-second mark, so the first read after a minute's close is at :01), not once a minute at
     # :03 — a touch during the minute is said within seconds, a minute's close a second after it. The level tracker
     # (STD knots) keeps its once-a-minute pace.
-    STEP, last_min = 5, {}
+    STEP, last_min, mstat = 5, {}, {}
+    slow = ThreadPoolExecutor(max_workers=1, thread_name_prefix='tv-minute')
     def poll(inst):
         try:
             data = fetch(inst)
@@ -59,6 +60,18 @@ def start_minute_refresh():
             minute = int(time.time() // 60)
             if last_min.get(inst) != minute:
                 last_min[inst] = minute
+                # operator 08.12 («с большим запозданием»): the once-a-minute work (STD knots, the 1HH line pushed to
+                # TradingView, ≈0.5–3 s) runs on its own thread after the voice has its events, so it never holds the
+                # next read of the candles
+                slow.submit(minute_work, inst)
+            return status
+        except Exception as exc:
+            return dict(ok=False, error=str(exc), checked_at=pd.Timestamp.now(tz='UTC').isoformat())
+    def minute_work(inst):
+        status = mstat.setdefault(inst, {})
+        status.clear()
+        if True:
+            if True:
                 try:   # operator 03.12: the profile «Отработка уровней» of the tracker — the STD knots and their touches
                     import knots235, scene21
                     knots235.observe(inst, scene21.day_view(inst))
@@ -69,18 +82,21 @@ def start_minute_refresh():
                     hh1_tv.update(inst)
                 except Exception as exc:
                     status['hh1_tv_error'] = str(exc)
-            return status
-        except Exception as exc:
-            return dict(ok=False, error=str(exc), checked_at=pd.Timestamp.now(tz='UTC').isoformat())
     def run():
         with ThreadPoolExecutor(max_workers=len(SYMBOLS), thread_name_prefix='tv-passive') as pool:
             while not _minute_stop.is_set():
                 status = dict(zip(SYMBOLS, pool.map(poll, SYMBOLS)))
+                for k, v in list(mstat.items()):
+                    if k in status and v: status[k].update(v)
                 LIVE.mkdir(parents=True, exist_ok=True)
                 tmp = LIVE / f'refresh_status.{os.getpid()}.tmp'
                 tmp.write_text(json.dumps(status, ensure_ascii=False), encoding='utf-8')
                 _put(tmp, LIVE / 'refresh_status.json')
-                _minute_stop.wait(max(0.5, STEP + 1 - time.time() % STEP))
+                # operator 08.12: read 0.6 s after each 5-second mark (a minute closes at :00, so its close is read at
+                # :00.6, not :01), and again 1.6 s after the minute for a source that rolled the bar a little late
+                t = time.time()
+                marks = [t - t % STEP + k * STEP + 0.6 for k in (0, 1, 2)] + [t - t % 60 + k * 60 + 1.6 for k in (0, 1)]
+                _minute_stop.wait(max(0.2, min(m for m in marks if m > t + 0.2) - t))
     _minute_thread = threading.Thread(target=run, name='passive-live-minute', daemon=True)
     _minute_thread.start()
 

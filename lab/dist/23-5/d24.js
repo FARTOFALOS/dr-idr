@@ -4000,7 +4000,7 @@
 
   // ---------- passports (spec §13.3, SC-1.1 §12.3): every number shown is made here, with its estimand, parameters and counts ----------
   // the same estimand with the same parameters on one snapshot is one passport (made once, verified once)
-  const P24 = { links: [], list: [], seq: 0, byKey: new Map() };
+  const P24 = { links: [], list: [], seq: 0, byKey: new Map(), again: new Set() };
   function pp(F, o) {
     const key = F.r.snapshot_id + '|' + o.estimand + '|' + JSON.stringify(o.params || {});
     const old = P24.byKey.get(key);
@@ -4151,7 +4151,20 @@
         const byId = new Map(list.map(p => [p.id, p]));
         for (const p of list) p.checked = true;
         if (r.snapshot_id !== sid) { kViolate('the reference recomputed another snapshot (' + r.snapshot_id + ') than the page’s ' + sid, null, sid); continue; }
-        for (const x of r.mismatches || []) kViolate('the reference recomputes another number: ' + x.estimand + ' ' + JSON.stringify(x.params || (byId.get(x.id) || {}).params || {}) + ' — ' + x.error, byId.get(x.id));
+        // operator 08.12 («постоянно горит … исправь»): a passport whose cut is the M5 that just closed is counted by the
+        // page from that candle as it was a moment before its close, by the reference from the closed candle — the one
+        // number may differ for a few seconds (seen: EST:B-CLOCK-PEAK-R at 12:00, page 2, reference 3). A first mismatch
+        // is checked once more 6 s later with fresh candles; only a mismatch that holds is surfaced. Until then the
+        // passport stays unchecked, so its number is not shown as proven.
+        // The stale passport is dropped (its key forgotten), so the next drawing counts it anew from the fresh candles —
+        // not «one passport, two counts»; a key is given this second chance once.
+        const again = [];
+        for (const x of r.mismatches || []) {
+          const p = byId.get(x.id);
+          if (p && A.src === 'live' && !P24.again.has(p.key)) { P24.again.add(p.key); P24.byKey.delete(p.key); P24.list = P24.list.filter(q => q !== p); again.push(p); }
+        }
+        if (again.length) setTimeout(() => redraw(true), 6000);
+        for (const x of (r.mismatches || []).filter(x => !again.includes(byId.get(x.id)))) kViolate('the reference recomputes another number: ' + x.estimand + ' ' + JSON.stringify(x.params || (byId.get(x.id) || {}).params || {}) + ' — ' + x.error, byId.get(x.id));
         VQ.fails = 0; VQ.err = null; vqClear();
       }
     } catch (e) { VQ.fails++; VQ.err = String(e && e.message || e).slice(0, 80) || 'no answer'; }
@@ -10967,7 +10980,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = 'd1b13a0214c0';
+  const BUILD235 = '08a1475ba065';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }

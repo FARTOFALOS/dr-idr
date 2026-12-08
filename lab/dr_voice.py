@@ -393,7 +393,37 @@ def observe(inst, raw):
         else: _keep(event, raw, False)
 
 
+class _Host:
+    """Operator 08.12 («с большим запозданием»): one PowerShell kept open with System.Speech loaded, so a phrase starts
+    without launching powershell.exe and loading the speech assembly each time (≈1 s). Each phrase is one line of script
+    on its stdin: dr_speak.ps1 with the same arguments, then a marker line. If the host is gone, it is started again; if
+    it fails, the phrase falls back to a separate powershell.exe as before."""
+    def __init__(self): self.p = None
+    def _start(self):
+        self.p = subprocess.Popen(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', '-'],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                                  encoding='utf-8', creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        self.p.stdin.write("[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Speech; '##READY'\n"); self.p.stdin.flush()
+        while True:
+            line = self.p.stdout.readline()
+            if not line: raise RuntimeError('speech host did not start')
+            if line.startswith('##READY'): return
+    def say(self, args):
+        if self.p is None or self.p.poll() is not None: self._start()
+        q = lambda a: "'" + str(a).replace("'", "''") + "'"
+        cmd = "try { & " + q(ROOT/'dr_speak.ps1') + ' ' + ' '.join(a if a.startswith('-') else q(a) for a in args) + " *> $null; '##OK' } catch { '##ERR ' + ($_ | Out-String).Replace(\"`n\",' ') }\n"
+        self.p.stdin.write(cmd); self.p.stdin.flush()
+        while True:
+            line = self.p.stdout.readline()
+            if not line: self.p = None; raise RuntimeError('speech host closed')
+            if line.startswith('##OK'): return
+            if line.startswith('##ERR'): raise RuntimeError(line[6:].strip()[:500])
+_host = _Host()
+
+
 def _speak():
+    try: _host._start()                                  # warm: the first phrase starts at once too
+    except Exception: _host.p = None
     while True:
         event = _queue.get()
         try:
@@ -410,11 +440,19 @@ def _speak():
                 args.extend(['-Percent', str(event['q'])])
             elif event['kind'] != 'activation':
                 args.extend(['-Kind', event['kind']])
-            result = subprocess.run(args,
-                                    capture_output=True, timeout=30,
-                                    creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-            if result.returncode: raise RuntimeError(result.stderr.decode('utf-8', errors='replace')[-500:])
-            status = dict(ok=True, event=event)
+            try:
+                _host.say(args[7:])                       # the arguments after «-File dr_speak.ps1»
+                status = dict(ok=True, event=event, via='host', said_at=time.time())
+            except Exception as host_exc:
+                try:
+                    if _host.p: _host.p.kill()
+                except Exception: pass
+                _host.p = None
+                result = subprocess.run(args,
+                                        capture_output=True, timeout=30,
+                                        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                if result.returncode: raise RuntimeError(result.stderr.decode('utf-8', errors='replace')[-500:])
+                status = dict(ok=True, event=event, via='process', host_error=str(host_exc)[:300], said_at=time.time())
         except Exception as exc:
             status = dict(ok=False, event=event, error=str(exc))
         RUNTIME.mkdir(parents=True, exist_ok=True)
