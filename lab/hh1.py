@@ -223,7 +223,8 @@ def events(inst, now=None):
     for (t, side), cells in sorted(sig.items()):
         tfs = [tf for tf, _, _ in cells]
         out.append(dict(instrument=inst, session=None, id=f"{inst}:hh1:{int(t)}:{side}", kind='hh1', closed_at=t + 60,
-                        live=False, side=side, price=cells[0][2]['entry'], tf=' '.join(tfs), raw=True,
+                        # operator 08.12: «мне не нужна цена входа … мне нужно … эта линия» — the level, not the entry
+                        live=False, side=side, price=cells[0][1]['level'], tf=' '.join(tfs), raw=True,
                         say=f"one H H, {' '.join(inst)}, {COLOUR[side]}, signal.",
                         text=f"1HH {' · '.join(tfs)} · {word(side)} · сигнал B"))
     return out

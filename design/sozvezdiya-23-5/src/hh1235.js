@@ -35,8 +35,10 @@
     if (c.stage === 'nodata') return '<td class="hh-0" title="мало свечей этого таймфрейма в памяти сервера">·</td>';
     const on = HH_ON[inst + '|' + c.tf] ? ' on' : '', dir = c.side < 0 ? 'S' : 'L', dot = on ? '● ' : '';
     const head = '<td class="hh-' + c.stage + ' hh' + dir + on + '" data-hh="' + esc(inst) + '|' + esc(c.tf) + '" title="' + (on ? 'Горит: уровень мигает на графике. Нажмите — погасить' : 'Нажмите — зажечь: уровень замигает на графике') + '">';
-    if (c.stage === 'signal') { const s = c.signals[c.signals.length - 1]; return head + '<b>' + dot + hhArrow(c) + ' ' + hhClk(s.b + 60) + '</b><i>' + px(s.entry) + '</i></td>'; }
-    if (c.stage === 'A') return head + '<b>' + dot + hhArrow(c) + ' A ' + hhClk(c.a + 60) + '</b><i>ждём B</i></td>';
+    // operator 08.12: «мне не нужна цена входа … мне нужно конкретно, чтобы была эта линия … я с ценой входа сам
+    // разберусь»: every stage shows the 1HH level (the line), never the entry
+    if (c.stage === 'signal') { const s = c.signals[c.signals.length - 1]; return head + '<b>' + dot + hhArrow(c) + ' ' + hhClk(s.b + 60) + '</b><i>' + px(c.level) + '</i></td>'; }
+    if (c.stage === 'A') return head + '<b>' + dot + hhArrow(c) + ' A ' + hhClk(c.a + 60) + '</b><i>' + px(c.level) + '</i></td>';
     return head + '<b>' + dot + hhArrow(c) + ' ждём A</b><i>' + px(c.level) + '</i></td>';
   }
   function hhRow(inst, tf, c) {
@@ -44,7 +46,7 @@
     const s = c.signals && c.signals.length ? c.signals[c.signals.length - 1] : null, dir = c.side < 0 ? 'шорт' : 'лонг';
     const what = s ? 'сигнал ' + hhClk(s.b + 60) + (c.signals.length > 1 ? ' (' + c.signals.length + '-й)' : '') : c.stage === 'A' ? 'A ' + hhClk(c.a + 60) + ' · ждём B' : 'ждём A';
     return '<div class="hh-det' + (c.side < 0 ? ' S' : ' L') + '"><span class="x" data-hhx="' + esc(inst) + '|' + esc(tf) + '" title="Погасить">✕</span><b>' + esc(inst) + ' ' + esc(tf) + ' ' + hhArrow(c) + ' ' + dir + '</b> · ' + what + ' · до ' + hhClk(c.end) +
-      '<br>уровень <b>' + px(c.level) + '</b>' + (s ? ' · вход <b>' + px(s.entry) + '</b> · стоп <b>' + px(s.stop) + '</b>' + (c.stop_hit ? ' <span class="hh-hit">свинг пробит</span>' : '') : '') +
+      '<br>линия 1HH <b>' + px(c.level) + '</b>' +   // operator 08.12: the line only, no entry or stop
       (c.minutes_ok === false ? '<br><span class="hh-hit">минутки бара не с начала: A могла пройти раньше</span>' : '') + '</div>';
   }
   function hhPanel() {

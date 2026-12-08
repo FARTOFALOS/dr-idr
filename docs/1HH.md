@@ -45,16 +45,17 @@ bars.** If his bars start at other hours, only `bar_key` / `bar_span` in `lab/hh
   4 HH с правой стороны»); a second click, or ✕ in its row under the table, puts it out. Any number may be lit; they are
   kept in this browser (`localStorage drlab.d235.hhon`, key `<inst>|<tf>`) and shared by every 23.5 window and tab. A lit
   cell stays lit across setups until he puts it out. The switches change only 23.5, not the voice or TradingView.
-- **B** (signal): the voice says «one H H, Y M, red, signal», a notification «… · сигнал B», and the table cell turns full
-  colour with the time and the entry.
+- **B** (signal): the voice says «one H H, Y M, red, signal», a notification «… · сигнал B» with the level, and the table
+  cell turns full colour with the time and the level. No entry and no stop anywhere (operator 08.12: «мне не нужна цена
+  входа … мне нужно конкретно, чтобы была эта линия … я с ценой входа сам разберусь»).
 - **«Сводка» table** YM · ES · NQ × 1H 2H 4H 7H D:
   - «—» no setup;
   - dashed «▼ ждём A» + level: the pair formed, the third bar runs;
-  - pale «A чч:мм · ждём B»;
-  - full colour «▼ время · вход»: the signal;
+  - pale «A чч:мм» + level: A seen, waiting for B;
+  - full colour «▼ время» + level: the signal was given, the setup lives until the third bar ends (then «—»);
   - «·» not enough bars known.
 
-  Each lit cell has a row under the table with the level, entry, stop, «свинг пробит», the bar end and ✕. The DR plate above the table is **not** changed («Сам DR … ты не изменяй»).
+  Each lit cell has a row under the table: the stage, the time, the bar end, «линия 1HH» and ✕. The DR plate above the table is **not** changed («Сам DR … ты не изменяй»).
 
 ## 3. Where it lives
 
