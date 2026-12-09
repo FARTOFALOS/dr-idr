@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>1HH в «Сводке» — три варианта</title>
+<style>
+body{margin:0;background:#06070A;font-family:"Segoe UI",Arial,sans-serif;color:#D1D4DC;font-variant-numeric:tabular-nums}
+.wrap{display:flex;gap:26px;padding:18px 20px 10px}
+.col{width:330px}
+.cap{font-size:14px;font-weight:700;color:#E6EAF0;margin:0 0 3px}
+.capd{font-size:11.5px;color:#8F98A6;margin:0 0 10px;line-height:1.35;min-height:46px}
+.p{background:#0B0C10;border:1px solid #1C2027;border-radius:6px;padding:8px 10px;height:760px;display:flex;flex-direction:column;gap:7px;overflow:hidden}
+.h{display:flex;justify-content:space-between;align-items:baseline;font-size:10.5px;font-weight:600;color:#A6AFBC}
+.h span{font-weight:400;color:#6F7582}
+/* compact DR plate */
+.dr{display:flex;align-items:center;gap:8px;font-size:10.5px;color:#8F98A6;padding:3px 6px;border:1px solid #1C2027;border-radius:4px}
+.dr b{color:#D1D4DC;font-weight:600}.dr .g{color:#3FB37F}.dr .r{color:#E0606A}
+.seg{margin-left:auto;display:flex;gap:2px}.seg i{font-style:normal;padding:0 5px;border-radius:3px;background:#161A21;font-size:9.5px;color:#8F98A6}.seg i.on{background:#22324A;color:#CFE0FF}
+/* compact notifications */
+.nt{display:grid;grid-template-columns:34px 22px 28px 1fr auto;gap:0 5px;font-size:10px;line-height:15px;color:#A3A8B3}
+.nt b{color:#D1D4DC;font-weight:600}.nt .m{color:#6F7582;grid-column:1/-1;text-align:right;font-size:9.5px}
+/* compact profile */
+.pf{font-size:10px;line-height:1.35;color:#8F98A6;border-top:1px solid #1C2027;padding-top:5px}
+.pf b{color:#D1D4DC;font-size:11px}.pf .t{float:right;color:#6F7582}
+.sp{flex:1}
+.x{color:#6F7582;font-size:12px;cursor:pointer;margin-left:6px}
+.S{color:#E0606A}.L{color:#3FB37F}.mut{color:#6F7582}
+/* variant A — cards */
+.card{border:1px solid #2A2F38;border-left:3px solid #E0606A;border-radius:5px;padding:6px 8px;background:#101318}
+.card.L{border-left-color:#3FB37F}.card.lat{border-left-color:#4A505B;opacity:.85}
+.card .t1{display:flex;align-items:baseline;gap:6px;font-size:12.5px;font-weight:700}
+.card .tf{padding:0 5px;border-radius:3px;background:#1C2027;color:#CFD6E0;font-size:10.5px;font-weight:600}
+.card .st{margin-left:auto;font-size:10.5px;font-weight:600}
+.card .row{display:flex;gap:10px;font-size:10.5px;color:#8F98A6;margin-top:3px}.card .row b{color:#E6EAF0;font-weight:600}
+.card svg{display:block;margin-top:5px}
+/* variant B — grid */
+table.g{border-collapse:separate;border-spacing:3px;width:100%;font-size:10.5px}
+table.g th{color:#6F7582;font-weight:600;text-align:center}
+table.g td{height:30px;border-radius:4px;background:#12151B;text-align:center;color:#4A505B;font-size:10px;line-height:12px}
+table.g td.lat{background:#1A1D24;color:#A3A8B3;border:1px dashed #4A505B}
+table.g td.mon{background:rgba(224,96,106,.18);color:#F2A0A6;border:1px solid rgba(224,96,106,.6)}
+table.g td.sig{background:#E0606A;color:#fff;font-weight:700}
+table.g td.sigL{background:#2E9E6A;color:#fff;font-weight:700}
+table.g td.monL{background:rgba(63,179,127,.15);color:#8FE0B8;border:1px solid rgba(63,179,127,.55)}
+.det{border:1px solid #2A2F38;border-radius:5px;padding:6px 8px;font-size:10.5px;color:#8F98A6;line-height:1.45}
+.det b{color:#E6EAF0}
+.leg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:9.5px;color:#6F7582}
+.leg i{display:inline-block;width:10px;height:8px;border-radius:2px;margin-right:3px;vertical-align:0}
+/* variant C — strip */
+.film{border:1px solid #2A2F38;border-radius:5px;padding:5px 7px 4px;background:#0E1015}
+.film .t1{display:flex;align-items:baseline;gap:6px;font-size:11.5px;font-weight:700}
+.film .t1 .s2{margin-left:auto;font-size:10px;font-weight:600}
+.film .ft{display:flex;justify-content:space-between;font-size:9.5px;color:#6F7582;margin-top:1px}
+.line1{display:flex;align-items:center;gap:6px;font-size:10.5px;color:#A3A8B3;padding:2px 4px;border-radius:3px}
+.line1 .dot{width:7px;height:7px;border-radius:50%;border:1px solid #6F7582}
+.note{font-size:11.5px;color:#8F98A6;padding:6px 20px 16px;line-height:1.5}
+.note b{color:#D1D4DC}
+</style></head><body>
+<div class="wrap">
+
+<!-- ======================= A ======================= -->
+<div class="col">
+<div class="cap">А · Карточки сетапов</div>
+<div class="capd">Каждый сетап в работе — своя карточка: инструмент, таймфрейм, стадия, уровень, вход, стоп и маленький рисунок трёх баров. Сигнал наверху, «ждём» ниже и тише. ✕ — просмотрено.</div>
+<div class="p">
+ <div class="dr">DR до 16:00 <b class="g">удерж. 100%</b> <b class="r">слом 0%</b><span class="seg"><i class="on">день нед.</i><i>все</i></span></div>
+ <div class="h">1HH <span>в работе 3 · ждём 2</span></div>
+
+ <div class="card">
+  <div class="t1"><span>NQ</span><span class="tf">1H</span><span class="S">ШОРТ</span><span class="st S">сигнал 10:14</span><span class="x">✕</span></div>
+  <div class="row"><span>уровень <b>26 580,75</b></span><span>вход <b>26 563,75</b></span><span>стоп <b>26 679</b></span></div>
+  <svg width="290" height="54" viewBox="0 0 290 54">
+   <line x1="0" x2="290" y1="20" y2="20" stroke="#E0A030" stroke-dasharray="4,3"/>
+   <rect x="8" y="4" width="14" height="15" fill="#D0505A"/><line x1="15" x2="15" y1="2" y2="22" stroke="#D0505A"/>
+   <rect x="32" y="19" width="14" height="26" fill="#D0505A"/><line x1="39" x2="39" y1="14" y2="50" stroke="#D0505A"/>
+   <rect x="56" y="10" width="14" height="40" fill="none" stroke="#4A505B" stroke-dasharray="2,2"/>
+   <text x="80" y="12" fill="#6F7582" font-size="9">M1 10:00 →</text>
+   <g transform="translate(140,0)">
+    <rect x="0" y="28" width="6" height="8" fill="#2E9E6A"/><rect x="10" y="14" width="6" height="12" fill="#2E9E6A"/>
+    <rect x="20" y="16" width="6" height="10" fill="#D0505A"/><rect x="30" y="22" width="6" height="8" fill="#D0505A"/>
+    <rect x="40" y="10" width="6" height="14" fill="#2E9E6A"/><rect x="50" y="2" width="6" height="12" fill="#2E9E6A"/>
+    <rect x="60" y="12" width="6" height="10" fill="#D0505A"/>
+    <rect x="70" y="16" width="6" height="10" fill="#D0505A"/><text x="69" y="38" fill="#E6EAF0" font-size="9">A</text>
+    <rect x="80" y="26" width="6" height="8" fill="#D0505A"/><text x="79" y="46" fill="#E6EAF0" font-size="9">B</text>
+    <path d="M90,30 l8,-4 v8 z" fill="#E0606A"/>
+   </g>
+  </svg>
+ </div>
+
+ <div class="card" style="border-left-color:#E0606A;opacity:.95">
+  <div class="t1"><span>ES</span><span class="tf">2H</span><span class="S">ШОРТ</span><span class="st" style="color:#F2A0A6">A 11:42 · ждём B</span><span class="x">✕</span></div>
+  <div class="row"><span>уровень <b>7 248,25</b></span><span>до сигнала: закрытие M1 &lt; <b>7 244,50</b></span></div>
+ </div>
+
+ <div class="card lat">
+  <div class="t1"><span>YM</span><span class="tf">1H</span><span class="L">ЛОНГ</span><span class="st mut">ждём A · до 05:00</span></div>
+  <div class="row"><span>уровень <b>50 788</b></span><span>цена <b>50 836</b> · +48</span></div>
+ </div>
+ <div class="card lat">
+  <div class="t1"><span>NQ</span><span class="tf">4H</span><span class="S">ШОРТ</span><span class="st mut">ждём A · до 14:00</span></div>
+  <div class="row"><span>уровень <b>26 410,25</b></span><span>цена <b>26 490</b> · +80</span></div>
+ </div>
+
+ <div class="sp"></div>
+ <div class="h">Уведомления <span>ещё 80 ▾</span></div>
+ <div class="nt"><span>14:28</span><b>YM</b><span>RDR</span><span>уровень 50 %</span><b>50 386</b>
+ <span>13:18</span><b>NQ</b><span>RDR</span><span>откат в IDR</span><b>26 484,25</b>
+ <span>13:00</span><b>NQ</b><span>RDR</span><span>окно W1 закончилось</span><span></span></div>
+ <div class="pf"><span class="t">10:30</span><b class="S">Downside</b> · NQ<br>ни одна сессия не закрылась выше high предыдущей · шорты; цель — low предыдущей сессии, затем −1 SD</div>
+</div></div>
+
+<!-- ======================= B ======================= -->
+<div class="col">
+<div class="cap">Б · Таблица «инструмент × таймфрейм»</div>
+<div class="capd">Одна сетка на все сетапы: где пусто, где уровень есть и идёт третий бар, где первая M1 закрылась (A), где сигнал (B). Щелчок по клетке — строка с ценами ниже. Места занимает одинаково, сколько бы сетапов ни было.</div>
+<div class="p">
+ <div class="dr">DR до 16:00 <b class="g">удерж. 100%</b> <b class="r">слом 0%</b><span class="seg"><i class="on">день нед.</i><i>все</i></span></div>
+ <div class="h">1HH <span>сейчас 11:47 ET</span></div>
+ <table class="g">
+  <tr><th></th><th>YM</th><th>ES</th><th>NQ</th></tr>
+  <tr><th>1H</th><td class="lat">▲ ждём A<br>50 788</td><td>—</td><td class="sig">▼ СИГНАЛ<br>10:14</td></tr>
+  <tr><th>2H</th><td>—</td><td class="mon">▼ A 11:42<br>ждём B</td><td>—</td></tr>
+  <tr><th>4H</th><td>—</td><td>—</td><td class="lat">▼ ждём A<br>26 410</td></tr>
+  <tr><th>D</th><td>—</td><td>—</td><td>—</td></tr>
+ </table>
+ <div class="leg"><span><i style="background:#1A1D24;border:1px dashed #4A505B"></i>уровень есть, идёт 3-й бар</span><span><i style="background:rgba(224,96,106,.3)"></i>A закрылась</span><span><i style="background:#E0606A"></i>сигнал (B)</span></div>
+ <div class="det"><b class="S">NQ 1H ▼ шорт</b> · сигнал 10:14 <span class="x" style="float:right">✕</span><br>
+  уровень <b>26 580,75</b> (лоу 08:00) · вход <b>26 563,75</b> · стоп <b>26 679</b><br>
+  <span class="mut">A 10:13 закрылась под уровнем · B 10:14 под фитилём A</span></div>
+ <div class="sp"></div>
+ <div class="h">Уведомления <span>ещё 80 ▾</span></div>
+ <div class="nt"><span>14:28</span><b>YM</b><span>RDR</span><span>уровень 50 %</span><b>50 386</b>
+ <span>13:18</span><b>NQ</b><span>RDR</span><span>откат в IDR</span><b>26 484,25</b>
+ <span>13:00</span><b>NQ</b><span>RDR</span><span>окно W1 закончилось</span><span></span></div>
+ <div class="pf"><span class="t">10:30</span><b class="S">Downside</b> · NQ<br>ни одна сессия не закрылась выше high предыдущей · шорты; цель — low предыдущей сессии, затем −1 SD</div>
+</div></div>
+
+<!-- ======================= C ======================= -->
+<div class="col">
+<div class="cap">В · Плёнка третьего бара</div>
+<div class="capd">Как ваша линия на графике, только в «Сводке»: живой мини-график минуток третьего бара с уровнем, A и B. Видно, где цена сейчас относительно уровня. Остальные сетапы — строкой с кружком стадии.</div>
+<div class="p">
+ <div class="dr">DR до 16:00 <b class="g">удерж. 100%</b> <b class="r">слом 0%</b><span class="seg"><i class="on">день нед.</i><i>все</i></span></div>
+ <div class="h">1HH <span>в работе</span></div>
+ <div class="film">
+  <div class="t1"><span>NQ</span><span class="tf" style="padding:0 5px;border-radius:3px;background:#1C2027;font-size:10px">1H</span><span class="S">▼ шорт</span><span class="s2 S">сигнал 10:14 · 26 563,75</span><span class="x">✕</span></div>
+  <svg width="306" height="92" viewBox="0 0 306 92">
+   <rect x="0" y="0" width="306" height="92" fill="#0B0C10"/>
+   <line x1="0" x2="306" y1="34" y2="34" stroke="#E0A030" stroke-dasharray="5,3"/>
+   <text x="304" y="30" fill="#E0A030" font-size="9" text-anchor="end">26 580,75 лоу 08:00</text>
+   <line x1="150" x2="306" y1="8" y2="8" stroke="#C8606A"/><text x="304" y="17" fill="#C8606A" font-size="9" text-anchor="end">стоп 26 679</text>
+   <g id="m1"></g>
+   <text x="2" y="90" fill="#6F7582" font-size="9">10:00</text><text x="150" y="90" fill="#6F7582" font-size="9">10:14</text><text x="276" y="90" fill="#6F7582" font-size="9">10:47</text>
+  </svg>
+  <div class="ft"><span>A 10:13 · B 10:14</span><span>цена 26 520 · −44 от входа</span></div>
+ </div>
+ <div class="film" style="opacity:.92">
+  <div class="t1"><span>ES</span><span style="padding:0 5px;border-radius:3px;background:#1C2027;font-size:10px">2H</span><span class="S">▼ шорт</span><span class="s2" style="color:#F2A0A6">A 11:42 · ждём B</span></div>
+  <svg width="306" height="46" viewBox="0 0 306 46"><line x1="0" x2="306" y1="18" y2="18" stroke="#E0A030" stroke-dasharray="5,3"/>
+   <g id="m2"></g></svg>
+  <div class="ft"><span>B = закрытие M1 ниже 7 244,50</span><span>уровень 7 248,25</span></div>
+ </div>
+ <div class="line1"><span class="dot"></span><b>YM</b> 1H <span class="L">▲</span> ждём A · уровень 50 788 · +48 <span style="margin-left:auto" class="mut">до 05:00</span></div>
+ <div class="line1"><span class="dot"></span><b>NQ</b> 4H <span class="S">▼</span> ждём A · уровень 26 410 · +80 <span style="margin-left:auto" class="mut">до 14:00</span></div>
+ <div class="sp"></div>
+ <div class="h">Уведомления <span>ещё 80 ▾</span></div>
+ <div class="nt"><span>14:28</span><b>YM</b><span>RDR</span><span>уровень 50 %</span><b>50 386</b>
+ <span>13:18</span><b>NQ</b><span>RDR</span><span>откат в IDR</span><b>26 484,25</b>
+ <span>13:00</span><b>NQ</b><span>RDR</span><span>окно W1 закончилось</span><span></span></div>
+ <div class="pf"><span class="t">10:30</span><b class="S">Downside</b> · NQ<br>ни одна сессия не закрылась выше high предыдущей · шорты; цель — low предыдущей сессии, затем −1 SD</div>
+</div></div>
+</div>
+<div class="note"><b>Общее для всех трёх.</b> DR-плашка в одну строку; уведомления и профиль дня мельче (≈ в 2–3 раза меньше места), без «нажмите — показать на графике». 1HH считается на родном таймфрейме (1H, 2H, 4H, D): два бара → уровень → в третьем баре M1: A — первая минутка, закрывшая тело за уровнем в сторону сделки (до этого цена могла стоять за уровнем и торговаться), B — следующая, закрывшая тело дальше A → сигнал, голос, линия на графике. Сетап висит, пока вы не нажмёте ✕. Цены — с 07.12 (NQ 1H) и условные (остальные).</div>
+<script>
+// NQ 10:00–10:47 schematic M1 path (shape of 07.12), y: 26679→8, 26580.75→34
+const Y=p=>8+(26679-p)*(26/98.25);
+const nq=[[26533.75,26551.5,26508,26533.5],[26533.5,26588,26526.75,26583.75],[26585.25,26591,26560.25,26575.25],[26575.25,26605.75,26570.25,26587.5],[26588.25,26592,26555.75,26570.5],[26570.25,26613.75,26565.25,26604.75],[26604.25,26647.75,26600.25,26644.25],[26643.25,26652.25,26617,26645.25],[26645,26655.75,26606.5,26611],[26610.25,26625.75,26568.5,26568.5],[26569.75,26623,26562.75,26609.75],[26610.75,26679,26610.5,26645.5],[26646,26651.75,26612.5,26621],[26620.75,26622.75,26576.75,26577],[26576.5,26607.5,26558.5,26563.75],[26563.75,26579.25,26547.75,26548.25],[26548.25,26586.75,26545.5,26573.5],[26574,26595.25,26550,26560.5],[26560.25,26582.5,26559.75,26574],[26572.25,26594.25,26565.5,26578.25],[26578.5,26586,26547.25,26552.75]];
+let p=26552.75; for(let i=0;i<27;i++){const o=p,c=o+(Math.sin(i*1.7)*14-4),h=Math.max(o,c)+6,l=Math.min(o,c)-6;nq.push([o,h,l,c]);p=c;}
+const g=document.getElementById('m1');let s='';
+nq.forEach((b,i)=>{const[o,h,l,c]=b,x=4+i*6.1,col=c>o?'#2E9E6A':'#D0505A';
+ s+=`<line x1="${x+2}" x2="${x+2}" y1="${Y(h)}" y2="${Y(l)}" stroke="${col}" stroke-width="1"/><rect x="${x}" y="${Y(Math.max(o,c))}" width="4" height="${Math.max(1,Y(Math.min(o,c))-Y(Math.max(o,c)))}" fill="${col}"/>`;
+ if(i===13)s+=`<text x="${x-1}" y="${Y(l)+10}" fill="#E6EAF0" font-size="9">A</text>`;
+ if(i===14)s+=`<text x="${x}" y="${Y(l)+10}" fill="#E6EAF0" font-size="9">B</text><line x1="${x+2}" x2="306" y1="${Y(c)}" y2="${Y(c)}" stroke="#E0606A" stroke-width="1" opacity=".6"/>`;});
+g.innerHTML=s;
+const g2=document.getElementById('m2');let t='',q=7254;
+for(let i=0;i<42;i++){const o=q,c=i<38?o+Math.sin(i*1.3)*1.6-0.05:o-(i===41?3.5:0.8),h=Math.max(o,c)+0.8,l=Math.min(o,c)-0.8,y=v=>18-(v-7248.25)*3,x=4+i*7,col=c>o?'#2E9E6A':'#D0505A';
+ t+=`<line x1="${x+2}" x2="${x+2}" y1="${y(h)}" y2="${y(l)}" stroke="${col}"/><rect x="${x}" y="${y(Math.max(o,c))}" width="4" height="${Math.max(1,y(Math.min(o,c))-y(Math.max(o,c)))}" fill="${col}"/>`;
+ if(i===41)t+=`<text x="${x+7}" y="${y(l)+3}" fill="#E6EAF0" font-size="9">A</text>`;q=c;}
+g2.innerHTML=t;
+</script>
+</body></html>

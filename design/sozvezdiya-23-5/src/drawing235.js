@@ -43,10 +43,23 @@
       row.append(pick, del); return row;
     }));
   }
+  // operator 09.12: «инструмент линия работает только в том окне, в котором он … горит активным, а не кросс-оконный»:
+  // the chosen drawing tool is one for every 23.5 window and tab (the cursor's channel): picked in ES, it draws in YM
+  // or NQ at once; once a drawing is finished (the tool falls back to «select») it falls back everywhere. The drawings
+  // themselves stay with their own instrument.
+  const annotationTell235 = tool => { try { if (XBC) XBC.postMessage({ drlab235: 'dtool', tool }); } catch (_) { /* optional */ } };
+  if (XBC) XBC.addEventListener('message', e => {
+    const m = e.data;
+    if (!m || m.drlab235 !== 'dtool' || !annotationTools235[m.tool] || annotation235.tool === m.tool) return;
+    if (annotation235.drag) return;   // this window is in the middle of its own drawing
+    annotationMenu235.hidden = true;
+    annotation235.tool = m.tool; annotation235.selected = null; annotationUI235(); redraw();
+  });
   function annotationTool235(tool) {
     annotationMenu235.hidden = true;
     annotation235.tool = tool; annotation235.drag = null; annotation235.selected = null;
     cv.style.cursor = 'crosshair'; annotationUI235(); redraw();
+    annotationTell235(tool);
   }
   for (const [id, symbol] of Object.entries(annotationButtons235)) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = symbol; b.dataset.draw = id;
@@ -296,8 +309,10 @@
   }
   function annotationCommit235(q) {
     const a = annotation235;
+    const was = a.tool;
     a.drag = null; (a.byDay[a.scope] ||= []).push(q); a.selected = q.id; a.tool = 'select';
     annotationUI235(); annotationSave235(); redraw();
+    if (was !== 'select') annotationTell235('select');
   }
   function annotationUp235(x,y,shiftKey) {
     const a = annotation235, d = a.drag;

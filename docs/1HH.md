@@ -37,7 +37,7 @@ bars.** If his bars start at other hours, only `bar_key` / `bar_span` in `lab/hh
     line of width 2 in a muted red or green («попроще … не такие яркие, жирные», 08.12 later), labelled «1HH 1H». It runs from the first bar's start to the current minute
     + 15 min, and its right end moves every minute («не в бесконечность … до торгующегося момента … плюс … 15»). It stays
     until the third bar ends, then it is removed.
-  - **23.5:** the same line on the chart of that instrument, **thin (1 px), steady and faint**, named «1HH 1H» at its right
+  - **23.5:** the same line on the chart of that instrument, **thin (1 px), steady and faint**, named «1H» (the timeframe only; operator 09.12: «не писала 1H в начале, а просто писала 4H») at its right
     end. It does not pulse by itself.
 - **Attention is the operator's switch** (08.12 later: «не хочу, чтобы они постоянно мигали … пускай они мигают, когда я
   нажимаю … могу одновременно нажать все кружки … и буду смотреть, где они»): a click on a table cell lights it (●); its

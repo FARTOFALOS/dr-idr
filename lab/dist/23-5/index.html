@@ -36,6 +36,14 @@ button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer
 #antb[hidden]{display:none}
 #ancb{height:28px;border-radius:6px;background:var(--raised);color:var(--text);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:0 8px;font-size:10.5px;line-height:1.08}
 #ancb:hover{background:var(--hover)}
+/* «Кластеры DR» (clusters235.js, operator 09.12): an eye and the script's name, as the eye of the study on TradingView */
+#clb{height:28px;border-radius:6px;background:var(--raised);color:var(--text);display:flex;align-items:center;gap:5px;padding:0 9px;font-size:11.5px}
+#clb:hover{background:var(--hover)}
+#clb.on{background:rgba(126,87,194,.22);color:#E4D9FA;box-shadow:inset 0 0 0 1px rgba(160,128,220,.7)}
+#clb:disabled{opacity:.45;cursor:default}
+#tvcb{height:28px;border-radius:6px;background:var(--raised);color:var(--text2,var(--text));padding:0 9px;font-size:11.5px}
+#tvcb:hover{background:var(--hover)}
+#tvcb.on{color:var(--text);box-shadow:inset 0 0 0 1px rgba(150,160,175,.55)}
 #ancb.on{background:rgba(114,169,236,.16);color:#DCEBFF;box-shadow:inset 0 0 0 1px rgba(114,169,236,.65)}
 #dayb.hs{color:var(--hist)}
 #cmp22{display:flex;align-items:center;text-decoration:none;color:var(--text2);font-size:12px}
@@ -97,11 +105,16 @@ html:not(.win235) #focb{display:none}
 #tip b{font-weight:600}
 #tip .k{color:var(--text3)}
 #tip .big{font-size:18px;font-weight:700;line-height:1.1}
-#nav{position:absolute;display:flex;gap:2px;padding:2px;border-radius:7px;background:rgba(18,21,27,.55);border:1px solid var(--line2);opacity:0;transition:opacity .15s;z-index:5}
-#nav.show{opacity:.38}
-#nav.show:hover{opacity:1;background:rgba(18,21,27,.92)}
-#nav button{width:24px;height:22px;border-radius:5px;color:var(--text2);font-size:14px}
+#nav{position:absolute;display:flex;gap:2px;padding:2px;border-radius:7px;background:transparent;border:1px solid transparent;transition:background .15s,border-color .15s;z-index:5}
+#nav.show:hover{background:rgba(18,21,27,.92);border-color:var(--line2)}
+#nav button{width:24px;height:22px;border-radius:5px;color:var(--text2);font-size:14px;opacity:0;transition:opacity .15s}
+#nav.show button{opacity:.38}
+#nav.show:hover button{opacity:1}
 #nav button:hover{background:var(--hover);color:#fff}
+/* operator 09.12: «кнопку сбросить вид … более белую всегда … насыщенная, яркая, потому что я ее часто ищу»: ↺ always
+   shown, bright white on its own plate; − and + stay quiet as before */
+#nav button[data-z="0"],#nav.show button[data-z="0"]{opacity:1;color:#fff;font-size:16px;font-weight:700;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.55)}
+#nav button[data-z="0"]:hover{background:rgba(255,255,255,.28)}
 #panel{position:absolute;right:0;top:40px;bottom:0;width:300px;overflow-y:auto;background:var(--panel);border-left:1px solid var(--line);padding:12px 14px 20px}
 #cfgp{position:absolute;top:38px;right:180px;width:360px;max-height:calc(100% - 50px);overflow-y:auto;padding:8px 12px 12px;background:rgba(18,21,27,.62);border:1px solid var(--line2);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.35);z-index:21}
 #cfgp[hidden]{display:none}
@@ -429,6 +442,8 @@ html.win235 .seg button{padding:0 6px}
   <button type="button" id="areab" title="Выбрать область R мышью: цена или цена × время; R/X меняется вместе с текущим фокусом">▭ Область · R</button>
   <div id="draw235-tools" role="toolbar" aria-label="Инструменты графика"></div>
   <button type="button" id="draw235-objects" aria-expanded="false" aria-controls="draw235-object-panel">Объекты</button>
+  <button type="button" id="clb" aria-pressed="false" aria-label="Кластеры DR"><span>Кластеры DR</span></button>
+  <button type="button" id="tvcb" aria-pressed="true" aria-label="Крестик из TradingView" title="Крестик из TradingView: мышь в TradingView ставит крестик 23.5 на то же время и цену (все окна, как своя мышь). Нажмите — выключить.">TV ⌖</button>
   <div class="sp"></div>
   <div id="apibar"></div>
   <button type="button" id="dayb">История</button>

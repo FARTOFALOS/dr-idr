@@ -16,6 +16,17 @@ $lab = Join-Path $root 'lab'
 $runtime = Join-Path $lab '.runtime'
 $base = "http://127.0.0.1:$port"
 
+# Operator 09.12 («сервер часто перестаёт отвечать», nothing kept why): every line this launcher prints is also appended
+# with the time to lab/.runtime/logs/launch.log (autostart, manual shortcut and the watchdog alike), rotated at 2 MB.
+$launchLog = Join-Path $runtime 'logs\launch.log'
+New-Item -ItemType Directory -Force -Path (Split-Path $launchLog) | Out-Null
+if ((Test-Path -LiteralPath $launchLog) -and (Get-Item -LiteralPath $launchLog).Length -gt 2MB) { Move-Item -LiteralPath $launchLog -Destination "$launchLog.1" -Force }
+$launchTag = "$(if ($Autostart) { 'autostart' } elseif ($env:DRLAB_WATCHDOG) { 'watchdog' } else { 'manual' }) pid $PID"
+function Write-Host {
+    param([Parameter(Position = 0)]$Object = '', $ForegroundColor)
+    if ("$Object".Trim()) { try { Add-Content -LiteralPath $launchLog -Encoding utf8 -Value "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') [$launchTag] $("$Object".Trim())" } catch {} }
+    if ($ForegroundColor) { Microsoft.PowerShell.Utility\Write-Host $Object -ForegroundColor $ForegroundColor } else { Microsoft.PowerShell.Utility\Write-Host $Object }
+}
 function Fail($msg) { Write-Host "  [!] $msg" -ForegroundColor Red; if (-not $NoBrowser) { Read-Host '  Enter — закрыть' }; exit 1 }
 
 Write-Host ''
@@ -185,6 +196,9 @@ if ($health) {
     }
     if (@(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.OwningProcess -gt 4 }).Count) { Fail "Порт $port занят, но сервер не ответил" }
     Write-Host '  [..] Запускаю сервер 23.5'
+    # the stderr of the previous run is kept once (Start-Process truncates it); the server's own journal is logs\server-<port>.log
+    $errLog = Join-Path $runtime "server$port.err.log"
+    if ((Test-Path -LiteralPath $errLog) -and (Get-Item -LiteralPath $errLog).Length) { Move-Item -LiteralPath $errLog -Destination (Join-Path $runtime "server$port.err.prev.log") -Force -ErrorAction SilentlyContinue }
     $serverArgs = @('-u', '-B', 'server.py', '--port', "$port", '--integration')
     if (-not $HistoryOnly) { $serverArgs += '--passive-live-refresh' }
     Start-Process -FilePath $python -ArgumentList $serverArgs -WorkingDirectory $lab -WindowStyle Hidden `
@@ -230,6 +244,13 @@ if (-not $HistoryOnly) {
     # one headless Edge on its own profile, one instance on 127.0.0.1:8748)
     try { Start-Process -FilePath 'node' -ArgumentList @('voice_page.mjs') -WorkingDirectory $lab -WindowStyle Hidden }
     catch { Write-Host "  [!] Скрытая страница голоса не запущена: $($_.Exception.Message)" -ForegroundColor Yellow }
+    # the crosshair of TradingView in 23.5 (operator 09.12: «вожу мышкой по TradingView … то же самое … курсором на 23.5»);
+    # tv-palette/tools/cursor-bridge.mjs only reads TradingView, one instance on 127.0.0.1:8747 (a second start exits)
+    $tvCursor = Join-Path (Split-Path $PSScriptRoot -Parent) 'tv-palette\tools\cursor-bridge.mjs'
+    if (Test-Path -LiteralPath $tvCursor) {
+        try { Start-Process -FilePath 'node' -ArgumentList @('tools\cursor-bridge.mjs') -WorkingDirectory (Split-Path (Split-Path $tvCursor -Parent) -Parent) -WindowStyle Hidden }
+        catch { Write-Host "  [!] Крестик из TradingView не запущен: $($_.Exception.Message)" -ForegroundColor Yellow }
+    }
 }
 # 09.12: the end check is whether candles actually come, not whether processes exist
 if (-not $HistoryOnly) {

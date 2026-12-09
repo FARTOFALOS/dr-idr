@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlparse
 import importlib
 import contract   # DR-LAB-SC-1.1: the semantic gate (stdlib; reads contract/build, see lab/contract.py)
 import runtime_identity
+import serverlog   # persistent journal: lab/.runtime/logs/server-<port>.log (operator 09.12)
 START_SOURCE_REVISION=runtime_identity.current()
 START_DATA_REVISION=runtime_identity.data_revision()
 engine = None
@@ -32,6 +33,33 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):
         if len(args)>1 and str(args[1]) not in ('200','304'):
             super().log_message(fmt, *args)
+
+    timeout = 120   # a client that opened a socket and went silent frees its thread after 2 min
+
+    def send_response(self, code, message=None):
+        self._status = code
+        super().send_response(code, message)
+
+    def _traced(self, method, fn):
+        # every request is timed; slow, failed and hung ones land in the journal (lab/serverlog.py)
+        path = urlparse(self.path).path
+        self._status = None
+        serverlog.begin(path)
+        try:
+            fn()
+        except serverlog.DISCONNECT as exc:
+            serverlog.error(path, exc)
+        finally:
+            serverlog.end(path, self._status, method)
+
+    def _fail(self, exc):
+        # the error is written to the journal; the answer 500 is tried once (the client may be gone already)
+        serverlog.error(urlparse(self.path).path, exc)
+        if isinstance(exc, serverlog.DISCONNECT): return
+        try:
+            self.json({'error':'Не удалось выполнить локальный расчёт.'},500)
+        except Exception:
+            pass
 
     def json(self, value, status=200):
         data = json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf-8')
@@ -59,6 +87,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
+        self._traced('GET', self._get)
+
+    def do_POST(self):
+        self._traced('POST', self._post)
+
+    def _get(self):
         url = urlparse(self.path)
         params = {k:v[-1] for k,v in parse_qs(url.query).items()}
         try:
@@ -116,6 +150,10 @@ class Handler(SimpleHTTPRequestHandler):
                 # operator 07.12: the 1HH table of «Сводка» (lab/hh1.py) — YM / ES / NQ × 1H 2H 4H 7H D
                 import hh1
                 return self.json(hh1.for_page())
+            if url.path == '/api/clusters':
+                # operator 09.12: the bands of TradingView's script «Кластеры DR» for the eye of 23.5 (lab/clusters235.py)
+                import clusters235
+                return self.json(clusters235.state(params.get('instrument', 'NQ'), bool(params.get('force'))))
             if url.path == '/api/voice/events':
                 # operator 03.12: the notifications of the day (lab/dr_voice.py::journal) for the feed of 23.5
                 import dr_voice
@@ -222,11 +260,12 @@ class Handler(SimpleHTTPRequestHandler):
             return super().do_GET()
         except (ValueError, TypeError) as exc:
             self.json({'error': str(exc)},400)
-        except Exception:
-            self.json({'error':'Не удалось выполнить локальный расчёт.'},500)
+        except serverlog.DISCONNECT:
             raise
+        except Exception as exc:
+            self._fail(exc)
 
-    def do_POST(self):
+    def _post(self):
         # DR-LAB-SC-1.1: the page's own passports recomputed by the reference definitions (tests/ui_check24.js), the
         # candidate continuations, and the one writing route: the usage journal of 23.5 (lab/.runtime only)
         url = urlparse(self.path)
@@ -287,9 +326,10 @@ class Handler(SimpleHTTPRequestHandler):
             return self.json({'status': 'ok', 'snapshot_id': fam['snapshot_id'], 'checked': len(passports), 'mismatches': bad})
         except (ValueError, TypeError) as exc:
             self.json({'error': str(exc)}, 400)
-        except Exception:
-            self.json({'error': 'Не удалось выполнить локальный расчёт.'}, 500)
+        except serverlog.DISCONNECT:
             raise
+        except Exception as exc:
+            self._fail(exc)
 
 
 if __name__ == '__main__':
@@ -311,6 +351,8 @@ if __name__ == '__main__':
     PASSIVE_LIVE_REFRESH = args.passive_live_refresh
     engine = importlib.import_module('engine' if args.data == 'demo' else 'engine_market')
     DATA_KIND = 'SYNTHETIC' if args.data == 'demo' else 'MARKET'
+    serverlog.setup(args.port, ROOT/'.runtime')
+    serverlog.LOG.info('start pid %d port %d integration=%s passive=%s source %s data %s', __import__('os').getpid(), args.port, INTEGRATION, PASSIVE_LIVE_REFRESH, START_SOURCE_REVISION[:12], START_DATA_REVISION[:12])
     engine.initialize()
     server = ThreadingHTTPServer(('127.0.0.1',args.port),Handler)
     if PASSIVE_LIVE_REFRESH:
@@ -320,10 +362,12 @@ if __name__ == '__main__':
         import circles90
         circles90.start()   # voice + data of script 90's circles from TradingView (operator 27.11.2026)
     print(f'DR Lab ready: http://127.0.0.1:{args.port} · {DATA_KIND}',flush=True)
+    serverlog.LOG.info('ready on %d', args.port)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        serverlog.LOG.info('stop')
         if PASSIVE_LIVE_REFRESH: live.stop_minute_refresh()
         server.server_close()

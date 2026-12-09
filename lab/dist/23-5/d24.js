@@ -297,7 +297,8 @@
     ['cells', 'Клетки: 15 мин × 0,1 SD как есть, без зон (кандидат 30.10)', '#C9B27A'],   // matrix235.js, off by default
     ['proj', 'Гистограммы цены справа', '#EBA06C'], ['strip', 'Лента времени снизу', '#72A9EC'], ['std', 'STD', C.stdOn],
     ['prev', 'DR и IDR прошлых сессий', C.dr], ['pstd', 'STD прошлых сессий: ADR, ODR, вчерашней RDR', '#8E86C0'], ['vib', 'VI (volume imbalance)', C.vib], ['det', 'Шесть окон семьи (снизу)', C.text2],
-    ['sweep', 'Съёмы лоу · локальный слой (кандидат)', '#B89CFF']   // 23.5 only, off by default (operator 2026-10-26; sweeps235.js)
+    ['sweep', 'Съёмы лоу · локальный слой (кандидат)', '#B89CFF'],   // 23.5 only, off by default (operator 2026-10-26; sweeps235.js)
+    ['s90', 'Сессии 90: хаи и лои LONDON · NY AM · NY PM · ASIA', '#2962FF']   // operator 09.12, sess90235.js
   ];
 
   // ---------- small helpers ----------
@@ -4182,7 +4183,7 @@
   const st = {
     session: 'RDR', rp: null, v0: 545, v1: 975, p0: null, p1: null, auto: true,
     // operator 02.12: the lower window «Окна семьи» (opens on hover, scrolls) is not used: off by default, ⚙ → Слои brings it back
-    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, pstd: true, vib: true, det: false, sweep: false, cells: false },
+    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, pstd: true, vib: true, det: false, sweep: false, cells: false, s90: true },
     ev: 'R', mode: 'bounds', view: 'auto', scope: 'weekday', area: null, tool: false, col: null,
     hover: null, pin: null, mx: -1, my: -1, drag: null, stripH: 46, stripPin: false, menu: false,
     detH: 22, detPin: false, detOver: false, navHover: false
@@ -4425,7 +4426,10 @@
     const bw = PX.w && Math.abs(PX.w - W * dpr) < 2 ? PX.w : Math.round(W * dpr), bh = PX.h && Math.abs(PX.h - H * dpr) < 2 ? PX.h : Math.round(H * dpr);
     if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
     PX.x = W ? bw / W : dpr; PX.y = H ? bh / H : dpr;
-    const ctx = cur();
+    // «Кластеры DR» (clusters235.js, operator 09.12): with the eye on the chart is drawn without the family, as on
+    // TradingView; the panel, the toolbar, the voice and the checks keep the whole context (ctx0)
+    const ctx0 = cur(), solo = clOn(), ctx = solo ? Object.assign({}, ctx0, { F: null, keep: null, solo: true }) : ctx0;
+    if (solo) clPoll();
     continuationSeed(ctx);
     if (ICFG.enabled && (!scenePacket() || !TRIAL.arrive || hv()?.k !== 'arrive')) { IS.selection = null; IS.pathEvidence = null; }
     if (st.pinLvl && ctx.s.drH != null) { const l = levels(ctx.s).find(z => z.id === st.pinLvl); if (l) st.pin = { k: 'lvl', id: l.id, l }; st.pinLvl = null; }
@@ -4441,12 +4445,14 @@
     c.save(); c.beginPath(); c.rect(V.plot.x, V.plot.y, V.plot.w, V.plot.h); c.clip();
     const F = ctx.F, mapCtx = pbMapContext(ctx), cloudCtx = pbCloudContext(mapCtx);
     PB.paint = !!mapCtx.F?._pb;
+    if (solo) clDraw(c, ctx);         // «Кластеры DR»: behind everything, as the script's behind_chart
     drawBoxes(c, ctx);
-    drawMidnight(c, 0, V.plot.h);
+    if (!solo) drawMidnight(c, 0, V.plot.h);
     drawPastStd(c, ctx);              // STD grids of ADR, ODR, yesterday's RDR, both sides (operator 02.12, fourth round)
     if (st.L.prev) drawPrev(c, ctx);
     drawRefs(c, ctx);                 // script 90's PDH … PML, 8:30, 9:30 (operator 02.12)
-    if (st.L.vib) drawVib(c, ctx);
+    if (!solo) drawSess90(c, ctx);    // (hidden by «Кластеры DR», as 90's slHighLines on TradingView) script 90's session highs / lows, blue / taken dashed crimson (operator 09.12; sess90235.js)
+    if (st.L.vib && !solo) drawVib(c, ctx);
     // the corridor of a hovered band first (its prices on the scale), then the link (its time on the axis), then the film
     if (F && !continuationMode() && !ancOn()) { drawHighlight(c, mapCtx); linkOf(mapCtx); }
     if (continuationMode()) continuationDraw(c,ctx);
@@ -4467,13 +4473,13 @@
     if (F && ancOn()) ancChart(c, ctx);   // «От этой свечи» (anc235.js, operator 25.11): instead of the places and windows
     if (F && anqOn() && !ancOn() && !continuationMode()) anqChart(c, ctx);   // the quiet layer over the main map (PROTOTYPE 07.12)
     tpFocusPlot(c);
-    ntDraw(c);                                                       // a notification clicked in «Сводка» (notify235.js), under the candles
+    if (!solo) ntDraw(c);                                            // a notification clicked in «Сводка» (notify235.js), under the candles
     hhDraw(c);                                                       // 1HH clicked in «Сводка» (hh1235.js), under the candles
     // operator 03.12 (evening): the stars are a background, the candles in front of them («свечи были перед ними»)
     if (F && st.mode === 'bounds' && st.L.pts && !ancOn()) drawPoints(c, cloudCtx);
     if (F && F._tp && !continuationMode() && !ancOn()) tpGhosts(c, cloudCtx, 'over');
     drawCandles(c, ctx);
-    drawCircles90(c, ctx);   // script 90's 3-6-9 circles from TradingView (operator 27.11.2026)
+    if (!solo) drawCircles90(c, ctx);   // script 90's 3-6-9 circles from TradingView (operator 27.11.2026)
     tpFocusCount(c);
     if (F && !continuationMode()) drawNowRange(c, ctx);
     if (F && !continuationMode()) drawNowMarks(c, ctx);
@@ -4481,7 +4487,7 @@
     if (!continuationMode()) drawNow(c, ctx);
     if (F && F._tp && st.mode === 'bounds' && !continuationMode() && antOn() && !ancOn()) antChart(c, ctx);   // «Слой от Anthropic» (ant235.js)
     if (F && F._tp && st.mode === 'bounds' && !continuationMode() && !antOn() && !ancOn()) tpReachChart(c, ctx);   // the levels 70 / 50 over the chart (operator 24.11)
-    if (F) tpVoice(ctx);   // (operator 07.12: also after a break, to drop them on TradingView) their voice on the minute data (lab/dr_voice.py), whatever is drawn
+    if (ctx0.F) tpVoice(ctx0);   // (operator 07.12: also after a break, to drop them on TradingView) their voice on the minute data (lab/dr_voice.py), whatever is drawn
     if (F && !continuationMode() && !ancOn()) drawLink(c, mapCtx);
     if (V.tpWindowMarker) drawVisitRing(c, V.tpWindowMarker.F, V.tpWindowMarker.marker);
     if (F && st.mode === 'bounds' && !ancOn()) drawPair(c, mapCtx);
@@ -4493,7 +4499,7 @@
     // the places' name boxes of this frame, for the next frame's lines to break under them (tpReachChart draws first)
     TP_LBL = [...(V.zoneHit || []), ...(V.tpGhostHit || [])].map(q => q.box).filter(Boolean);
     drawTags(c, ctx);
-    if (!continuationMode()) profChart(c, ctx);   // «Профиль дня»: the lines that define the chosen profile (prof235.js)
+    if (!continuationMode() && !solo) profChart(c, ctx);   // «Профиль дня»: the lines that define the chosen profile (prof235.js)
     drawAlerts(c);
     drawAnnotations235(c, ctx);
     c.restore();
@@ -4506,14 +4512,14 @@
     drawXov();
     tpPulse(ctx);
     PB.paint = false;
-    if (full) { toolbar(ctx); panelHtml(ctx); }
+    if (full) { toolbar(ctx0); panelHtml(ctx0); }
     else panelMarks();
     showTip(st.hover);
-    profBox(ctx);   // «Профиль дня» — the box under the family's snapshot (prof235.js, operator 25.11)
+    profBox(ctx0);   // «Профиль дня» — the box under the family's snapshot (prof235.js, operator 25.11)
     details(ctx);
     if (st.geo) geoDump(ctx);
     placeNav();
-    if (ctx.F) verifySoon();
+    if (ctx0.F) verifySoon();
   }
   const hv = () => PB.paint ? pbVisualHover(st.hover || st.pin) : st.hover || st.pin;
 
@@ -4587,7 +4593,11 @@
   // operator 03.12: PDH / PWH are very important levels — brighter, thicker, a larger tag of their own shape (a flag that
   // points at its line), and never in the blue of the 70 % / 50 % levels (cfg.X): PDH hot pink, PWH bright magenta,
   // brighter than the soft pink of ODR and the lavender of ADR
-  const REF_C = { PDH: '#FF4FA0', PDL: '#FF4FA0', PWH: '#E54BFF', PWL: '#E54BFF', PMH: '#B38CFF', PML: '#B38CFF', '8:30': '#C98A72', '9:30': '#E2B33C' };
+  // operator 09.12: «линию предыдущего … Low … более яркие … сливается со всем фоном. Тут очень много тоже красного …
+  // каким-то другим цветом»: PDH / PDL out of the pinks and reds (candles down, 1HH short, overtaken windows) into a bright
+  // turquoise of their own, apart from the sky blue of 70 % / 50 % and the teal of the candles up; after the touch the
+  // dashed line stays bright (drawRefs)
+  const REF_C = { PDH: '#3FE6D4', PDL: '#3FE6D4', PWH: '#E54BFF', PWL: '#E54BFF', PMH: '#B38CFF', PML: '#B38CFF', '8:30': '#C98A72', '9:30': '#E2B33C' };
   // line width, tag font size, line opacity by importance
   const REF_W = { PDH: [2, 11, 0.95], PDL: [2, 11, 0.95], PWH: [2.4, 12, 0.95], PWL: [2.4, 12, 0.95], PMH: [2.8, 12.5, 0.95], PML: [2.8, 12.5, 0.95], '8:30': [1.6, 9.5, 0.7], '9:30': [2.6, 12, 0.95] };
   const MONO = 'Consolas, "Cascadia Mono", "SF Mono", Menlo, monospace';
@@ -4692,6 +4702,7 @@
   // TradingView's script 90 on today's screen: PDH / PDL (our own M5, the futures' previous day 18:00–17:00 ET),
   // PWH … PML (read from script 90 on the TradingView pane), the 8:30 and 9:30 opens (the open of that candle)
   function refLevels(ctx) {
+    if (ctx.solo) return [];          // «Кластеры DR»: hidden as on TradingView (clusters235.js)
     const out = [], R = (A.src === 'live' && A.day && A.day.refs) || {}, by = ctx.live ? NOW + 5 : ctx.obs;
     // born: the higher-timeframe levels with the futures day (18:00 ET), an open with its own candle — reached when a
     // later candle comes back to it
@@ -4706,7 +4717,7 @@
   // kind: the tag's shape does — a hexagon for the static levels of the higher timeframes, a round pill for the times)
   function drawRefs(c, ctx) {
     // operator 03.12: PDH … PML after the touch keep their width, a little dimmer (as the 70 % / 50 % levels)
-    for (const r of refLevels(ctx)) { const [lw, , la] = REF_W[r.id]; if (r.kind === 'ref') stateLine(c, r.p, V.X(r.t0), r.hit, r.col, lw, la, 0.6, 1); else stateLine(c, r.p, V.X(r.t0), r.hit, r.col, lw, la); }
+    for (const r of refLevels(ctx)) { const [lw, , la] = REF_W[r.id]; if (r.kind === 'ref') stateLine(c, r.p, V.X(r.t0), r.hit, r.col, lw, la, r.id[1] === 'D' ? 0.9 : 0.6, 1); else stateLine(c, r.p, V.X(r.t0), r.hit, r.col, lw, la); }
   }
   // operator 02.12 (fourth round): «постоянно держи в две стороны ADR и ODR, и предыдущего дня RDR, Standard Deviation
   // все». Sixth round: a past session's grid (prevList: yesterday's RDR and today's sessions before the one on screen),
@@ -5209,9 +5220,19 @@
     }
     // 00:00: solid while ahead, dashed after the price came back to it; its round tag at the right (drawTags)
     const p0 = midnightOpen(ctx);
-    if (p0 != null) stateLine(c, p0, V.X(0), reachT(ctx, p0, 5), MID_C, 1.3, 0.7);
+    // operator 09.12: «горизонтальную линию штрих-пунктира, тоже оранжевую, как 00 по Нью-Йорку ведется сейчас
+    // вертикальная»: the 00:00 open in the vertical's own orange and dash-dot, from midnight to the right edge; once the
+    // price has been back at it the same dash-dot, quieter (was a solid #C9783A, dashed after the touch)
+    if (p0 != null) {
+      const y = pxY(V.Y(p0)), xa = Math.max(0, pxX(V.X(0)));
+      if (y >= 0 && y <= V.plot.h && xa < V.plot.w) {
+        const hit = reachT(ctx, p0, 5) != null;
+        c.save(); c.strokeStyle = rgba('#F29A38', LA(hit ? 0.5 : 0.85)); c.lineWidth = LW(1.3); c.setLineDash([6, 3, 1, 3]);
+        c.beginPath(); c.moveTo(xa, y); c.lineTo(V.plot.w, y); c.stroke(); c.restore();
+      }
+    }
   }
-  const midnightOpen = ctx => { const b0 = ctx.D.bars.find(b => b.t === 0); return b0 && ctx.obs >= 0 && ctx.obs < NY_CLOSE ? b0.o : null; };
+  const midnightOpen = ctx => { if (ctx.solo) return null; const b0 = ctx.D.bars.find(b => b.t === 0); return b0 && ctx.obs >= 0 && ctx.obs < NY_CLOSE ? b0.o : null; };
   function brightLine(c, p, text) {
     const y = pxY(V.Y(p));
     c.strokeStyle = 'rgba(246,248,252,.95)'; c.lineWidth = 2; c.setLineDash([]);
@@ -6308,6 +6329,7 @@
     // operator 02.12: a past session is named at the right only while its line is carried forward (it earned its length
     // or the price is at it), in its own colour; no date
     // sessions: plain sans, a little quieter than the line, size by the session's weight
+    for (const q of sess90Tags(ctx)) items.push(q);   // script 90's session lines, named at the right (operator 09.12)
     if (st.L.prev) for (const E of prevEdges(ctx)) if (E.alive) { const sy = styOf(E.P.k); items.push({ y: V.Y(E.dr), text: E.name, col: DR_T, pr: 2, font: '500 ' + sy.fs + 'px ' + FONT }); }
     // script 90's levels: a filled tag; the times in monospaced figures, the higher timeframes in bold capitals; size by
     // importance (REF_W)
@@ -6317,7 +6339,7 @@
     for (const r of refLevels(ctx)) items.push({ y: V.Y(r.p), text: r.kind === 'open' ? r.id.replace(':', '') : r.id, col: r.col, pr: r.id === '9:30' || r.id[1] === 'M' ? 3 : 2, shape: r.kind === 'open' ? 'pill' : 'flag', reached: r.hit != null, tight: r.kind === 'open', fs: REF_W[r.id][1], font: (r.kind === 'open' ? '600 ' + REF_W[r.id][1] + 'px ' + MONO : '700 ' + REF_W[r.id][1] + 'px ' + FONT) });
     // 00:00 as in the third round: its monospaced figures on the line, quieter once the price has been back at it
     const p0 = midnightOpen(ctx);
-    if (p0 != null) items.push({ y: V.Y(p0), text: '00:00', col: rgba(MID_C, reachT(ctx, p0, 5) != null ? 0.5 : 0.8), pr: 1, font: '500 10px ' + MONO });
+    if (p0 != null) items.push({ y: V.Y(p0), text: '00:00', col: rgba('#F29A38', reachT(ctx, p0, 5) != null ? 0.5 : 0.8), pr: 1, font: '500 10px ' + MONO });
     // the knots are named over the middle of their lines (drawKnotNames), not here
     // the ±10 rays: only the number at the right («просто 10»); the session is named at the left end of the ray
     for (const r of sd10Rays(ctx)) items.push({ y: V.Y(r.p), text: '10', col: rgba(SD10_C, r.hit != null ? 0.5 : 0.85), pr: 1, font: '600 10.5px ' + FONT });
@@ -6505,6 +6527,17 @@
     if (xin) { c.moveTo(x, 0); c.lineTo(x, V.plot.h); }
     if (yin) { c.moveTo(0, y); c.lineTo(V.plot.w, y); }
     c.stroke(); c.setLineDash([]);
+    // operator 09.12: «чтобы … сам вот этот крестик, который у меня наводится, … тоже наводился на других экранах, а не
+    // просто пересечение пунктирно»: the mouse's own crosshair (the solid «+» the system draws at the pointer) is drawn
+    // at the crossing too, a light cross in a dark halo, the size of the system cursor
+    if (xin && yin) {
+      const arm = 10;
+      c.lineCap = 'butt';
+      for (const [col, lw] of [['rgba(0,0,0,.85)', 3], ['#F4F6FA', 1]]) {
+        c.strokeStyle = col; c.lineWidth = lw; c.beginPath();
+        c.moveTo(x - arm, y); c.lineTo(x + arm, y); c.moveTo(x, y - arm); c.lineTo(x, y + arm); c.stroke();
+      }
+    }
     if (yin) axisTag(c, y, px(p), '#363A45', '#fff', true);
     if (xin && V.taxisY != null && V.tCurTag) xTimeTag(c, XT - 2.5);
   }
@@ -7399,6 +7432,7 @@
     // A freehand area belongs to the event currently in focus. Make that semantic choice explicit before the drag.
     const an = dom('antb');                                         // «Слой от Anthropic» (ant235.js): with TP and the candidate registry
     if (an) { an.hidden = !antAvail(); an.classList.toggle('on', antOn()); an.setAttribute('aria-pressed', antOn() ? 'true' : 'false'); }
+    clToolbar();                                                    // «Кластеры DR» (clusters235.js, operator 09.12)
     const ancb = dom('ancb');                                       // «От этой свечи» (anc235.js, operator 25.11)
     if (ancb) { const on = anqOn() || ancOn(); ancb.classList.toggle('on', on); ancb.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     const ab = dom('areab');
@@ -10980,7 +11014,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '08a1475ba065';
+  const BUILD235 = '8152f158dcee';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -11925,7 +11959,7 @@
       // operator 08.12: «должна быть подписана … 1 HH или 4 HH с правой стороны» — the name at the line's right end,
       // above it, in the line's colour (a lit one follows the pulse)
       c.font = (lit ? '600 ' : '') + '10.5px ' + FONT; c.textAlign = 'right'; c.textBaseline = 'bottom';
-      c.fillStyle = rgba(col, lit ? 0.55 + 0.4 * wave : 0.7); c.fillText('1HH ' + k.tf, xb - 2, y - 2);
+      c.fillStyle = rgba(col, lit ? 0.55 + 0.4 * wave : 0.7); c.fillText(k.tf, xb - 2, y - 2);   // operator 09.12: «не писала 1H в начале, а просто писала 4H»
     }
     if (HH_LIVE && document.visibilityState === 'visible') HH_RAF = requestAnimationFrame(hhPaint);
   }
@@ -11933,6 +11967,242 @@
   document.addEventListener('visibilitychange', hhKick);
   // the chart calls this on every render (pan, zoom, new data): the layer follows it
   function hhDraw() { hhKick(); }
+
+  // ---------- «Кластеры DR» (operator 09.12) ----------
+  // «в 23.5 … переключатель с глазом "Кластеры ADR" … как одноимённый скрипт в TradingView: скрывает остальное и показывает
+  // кластеры в тех же цветах». The bands are TradingView's own: its script «Кластеры DR» with the source and inputs of the
+  // instance on his layout, run by TradingView in a private session (GET /api/clusters, lab/clusters235.py, read only) —
+  // every finished ADR / ODR / RDR of the last N trading days gives a band IDR high → DR high and DR low → IDR low, in the
+  // script's own colour and transparency, across the whole chart, so the bands of different days darken where they lie on
+  // each other. The eye on hides what the eye of TradingView hides (lab/tv_solo.mjs + «90» «Только DR/IDR, SD и узлы»):
+  // the family's places, windows, columns and band, PDH … PML, the 8:30 / 9:30 opens, 00:00, script 90's circles, VI; the
+  // candles, today's DR / IDR and STD, the past sessions' DR / IDR and STD, the SD10 rays and the knots stay. One eye for
+  // every 23.5 window and tab (kept in this browser). Live day only: TradingView has no 2006–2025 minutes.
+  const CL = { d: {}, busy: {}, err: {}, at: {} };
+  const CL_KEY = 'drlab.d235.clusters';
+  let CL_ON = false;
+  try { CL_ON = localStorage.getItem(CL_KEY) === '1'; } catch (e) { CL_ON = false; }
+  const clOn = () => CL_ON && A.src === 'live';
+  addEventListener('storage', e => { if (e.key === CL_KEY) { CL_ON = e.newValue === '1'; if (CL_ON) clPoll(); render(true); } });
+  function clToggle() {
+    CL_ON = !CL_ON;
+    try { localStorage.setItem(CL_KEY, CL_ON ? '1' : '0'); } catch (x) { /* not kept */ }
+    if (CL_ON) clPoll(true);
+    st.hover = null; render(true);
+  }
+  async function clPoll(now) {
+    const inst = A.inst;
+    if (!clOn() || CL.busy[inst]) return;
+    if (!now && CL.at[inst] && Date.now() - CL.at[inst] < 60000) return;
+    CL.busy[inst] = true;
+    try {
+      const r = await (await fetch('/api/clusters?instrument=' + inst, { cache: 'no-store' })).json();
+      if (r && r.status === 'ok') { CL.d[inst] = r; CL.err[inst] = r.stale || null; }
+      else CL.err[inst] = (r && (r.message || r.error)) || 'нет ответа';
+    } catch (e) { CL.err[inst] = 'сервер 23.5 не ответил'; }
+    CL.busy[inst] = false; CL.at[inst] = Date.now();
+    if (clOn()) render(true);
+  }
+  setInterval(() => { if (document.visibilityState === 'visible') clPoll(); }, 15000);
+  // a band's minute on this chart's time axis (00:00 New York of the shown day = 0), for a script that does not extend
+  // its bands to the left
+  const clMinute = (b, D) => b.m1 + Math.round((Date.parse(b.date + 'T00:00Z') - Date.parse((D.iso || b.date) + 'T00:00Z')) / 86400000) * 1440;
+  // behind everything (the script is behind_chart): each band filled on its own, so overlaps darken as on TradingView
+  function clDraw(c, ctx) {
+    const r = CL.d[A.inst];
+    if (!r || !r.bands) return;
+    const col = (r.inputs && r.inputs.color) || 'rgba(61, 123, 255, 0.14)', inf = !r.inputs || r.inputs.infinite !== false;
+    c.save(); c.fillStyle = col;
+    for (const b of r.bands) {
+      const ya = pxY(V.Y(b.hi)), yb = pxY(V.Y(b.lo));
+      if (Math.max(ya, yb) < 0 || Math.min(ya, yb) > V.plot.h) continue;
+      const xa = inf ? 0 : Math.max(0, pxX(V.X(clMinute(b, ctx.D))));
+      if (xa >= V.plot.w) continue;
+      c.fillRect(xa, Math.min(ya, yb), V.plot.w - xa, Math.max(1, Math.abs(yb - ya)));
+    }
+    c.restore();
+  }
+  // the button: an eye, open when the clusters are on; its title says what is shown or why nothing is
+  function clToolbar() {
+    const b = dom('clb');
+    if (!b) return;
+    const on = clOn(), r = CL.d[A.inst], err = CL.err[A.inst];
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.disabled = A.src !== 'live';
+    const eye = on ? '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1 8s2.6-4.6 7-4.6S15 8 15 8s-2.6 4.6-7 4.6S1 8 1 8z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="2.1" fill="currentColor"/></svg>'
+      : '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1 8s2.6-4.6 7-4.6S15 8 15 8s-2.6 4.6-7 4.6S1 8 1 8z" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".7"/><path d="M2.5 13.5l11-11" stroke="currentColor" stroke-width="1.3"/></svg>';
+    b.innerHTML = eye + '<span>Кластеры DR</span>';
+    const inp = r && r.inputs, kinds = inp ? [inp.adr && 'ADR', inp.odr && 'ODR', inp.rdr && 'RDR'].filter(Boolean).join(', ') : '';
+    b.title = A.src !== 'live' ? 'Кластеры DR — только на живом дне: у TradingView нет минут 2006–2025'
+      : 'Кластеры DR — как скрипт «Кластеры DR» на TradingView: полосы IDR → DR законченных сессий' +
+        (inp ? ' (' + kinds + ', ' + inp.days + ' торговых дней)' : '') + ', тем темнее, чем больше дней легло друг на друга. ' +
+        'Остальное скрыто, как глазом на TradingView. Нажмите ещё раз — 23.5 как было.' +
+        (on && CL.busy[A.inst] && !r ? '\nСчитается на TradingView…' : '') + (on && err ? '\nTradingView: ' + err : '');
+  }
+
+  // ---------- session highs / lows of TradingView's script «90» (operator 09.12) ----------
+  // «в 90-м скрипте есть линии синие … лондонской сессии, нью-йоркской … всегда нью-йоркское время … когда они валидны,
+  // и потом, когда их инвалидируют, они красными рисуются … перенести … единственный нюанс … красная становится
+  // сплошной. Я же хочу, чтобы 23.5 эта линия оставалась пунктирной». The server counts them with the rules of script
+  // 90 (lab/sess90.py, GET /api/day → sess90): LONDON 00–08, NY AM 08–13, NY PM 13–19, ASIA 19–24 New York time, the
+  // last 25 completed sessions, a level taken by the first later candle that reaches it. Drawn as script 90 draws them:
+  // an untouched level in its blue (#2962FF at 75 %), 3 px, from the session's first candle to the right edge; a taken
+  // one in its crimson (#C2185B), 1 px, from the first candle to the candle that took it, here dashed over its whole
+  // length (docs/COLORS-FON.md §6.3); the session's name in grey at the end of the high (the session's end, or the
+  // candle that took the high). Under the candles, as script 90 (behind_chart). Live only; the layer «Сессии 90».
+  // operator 09.12 (afternoon, NQ, two thick blue lines at the bottom): «чтобы он их подписал … что это за линии … previous
+  // day high не нужно делать синим … синие цвета на графике это только либо 50-70 уровней, либо вот эти вот сессии …
+  // не таким жирным, чуть-чуть послабее». Every line is named where it ends («LONDON low», «NY AM high»): an untouched one
+  // above its line near the right edge (clear of the tags at the axis), a taken one after the candle that took it; the
+  // untouched blue is 2 px at 55 % (was 3 px at 75 %); a level equal to PDH … PML (yesterday's NY AM high is often the PDH)
+  // is not drawn, so that level keeps its own colour and tag.
+  const S90_UP = '#2962FF', S90_TAKEN = '#C2185B', S90_NAME = '#898989';
+  function sess90Lines(ctx) {
+    if (A.src !== 'live' || !A.day || !Array.isArray(A.day.sess90)) return [];
+    const by = ctx.live ? NOW + 5 : ctx.obs;   // a replay minute: only what had happened by then
+    const R = A.day.refs || {}, tk = (A.day.tick || 0.25) / 2;
+    const refs = ['PDH', 'PDL', 'PWH', 'PWL', 'PMH', 'PML'].map(k => R[k]).filter(v => v != null);
+    const out = [];
+    // operator 09.12 (later): «шрифт меньше … просто High, либо London High, когда это сегодняшний. Вчерашний всегда
+    // добавляется previous. А если еще дальше, то уже непосредственно дата, с которого линия тянется»: the trading day of a
+    // session runs 18:00–18:00 New York (Asia 19–24 belongs to the next day); today's — «London High», the previous trading
+    // day's — «Previous London High», older — «London High 05.12», the calendar date its line starts on
+    // (lab/sess90.py gives each line its trading day td and start date d0)
+    const today = String(A.day.date || ''), prevDay = A.day.sess90.map(L => L.td).filter(d => d && d < today).sort().pop();
+    const title = n => n === 'NY AM' || n === 'NY PM' ? n : n.charAt(0) + n.slice(1).toLowerCase();
+    for (const L of A.day.sess90) {
+      if (L.end > by) continue;                  // the session had not ended yet
+      for (const [p, t, hi] of [[L.hi, L.hiT, true], [L.lo, L.loT, false]]) {
+        if (refs.some(r => Math.abs(r - p) < tk)) continue;
+        const hit = t != null && t < by ? t : null;
+        const base = title(L.name) + (hi ? ' High' : ' Low');
+        const name = !L.td || L.td >= today ? base : L.td === prevDay ? 'Previous ' + base : base + ' ' + L.d0;
+        out.push({ name, p, x0: L.start, hit, hi, end: L.end });
+      }
+    }
+    return out;
+  }
+  // the names of the untouched lines for drawTags: at the right edge, on the line's level, in the blue of the line
+  function sess90Tags(ctx) {
+    if (!st.L.s90) return [];
+    return sess90Lines(ctx).filter(z => z.hit == null).map(z => ({ y: V.Y(z.p), text: z.name, col: '#6F93FF', pr: 2, font: '500 9.5px ' + FONT }));
+  }
+  function drawSess90(c, ctx) {
+    if (!st.L.s90) return;
+    const nm = [];
+    for (const z of sess90Lines(ctx)) {
+      const y = pxY(V.Y(z.p)), xa = Math.max(0, V.X(z.x0));
+      if (y < 0 || y > V.plot.h || xa >= V.plot.w) continue;
+      const xb = z.hit == null ? V.plot.w : Math.min(V.plot.w, V.X(z.hit));
+      if (xb > xa) {
+        c.save();
+        if (z.hit == null) { c.strokeStyle = rgba(S90_UP, LA(0.55)); c.lineWidth = LW(2); c.setLineDash([]); }
+        else { c.strokeStyle = rgba(S90_TAKEN, LA(0.95)); c.lineWidth = LW(1); c.setLineDash([6, 4]); }
+        c.beginPath(); c.moveTo(xa, y); c.lineTo(xb, y); c.stroke(); c.restore();
+        // operator 09.12 (later): «не сверху или не снизу, а именно справа, так как и подписывают RDR … синим»: an untouched
+        // line is named at the right edge on its own level among the other names (drawTags, sess90Tags); a taken one here
+        if (z.hit != null) nm.push({ x: xb + 4, y, text: z.name, al: 'left', col: rgba(S90_NAME, LA(0.78)) });
+      }
+    }
+    c.save(); c.font = '500 9.5px ' + FONT; c.textBaseline = 'middle';
+    for (const q of nm) if (q.x > 0 && q.x < V.plot.w) { c.textAlign = q.al; c.fillStyle = q.col; c.fillText(q.text, q.x, q.y); }
+    c.restore();
+  }
+
+  // ---------- «Крестик из TV» (operator 09.12) ----------
+  // «когда я вожу мышкой по TradingView … то же самое у меня вводится курсором на 23.5 … ни в коем случае не изменил то,
+  // что у нас сейчас хорошо продумана синхронизация курсора между всеми инструментами». TradingView's crosshair comes from
+  // tv-palette/tools/cursor-bridge.mjs (reads TradingView over CDP 9222, writes nothing there) as a stream on
+  // 127.0.0.1:8747. It enters the existing sync as if the mouse moved in a 23.5 window: the window whose instrument is the
+  // one under TradingView's mouse turns {time, price} into the same {t, z, k} its own mouse would send (xhairTell) and
+  // hands it to xRecv and the BroadcastChannel; the other windows get it from there exactly as today. A symbol that is
+  // none of NQ / ES / YM (QQQ …) gives the time only, in every window. The own mouse over 23.5 always wins. Off: the
+  // button «TV ⌖» (kept in this browser, every window), and nothing changes.
+  const TVC_KEY = 'drlab.d235.tvcursor', TVC_URL = 'http://127.0.0.1:8747/stream';
+  let TVC_ON = true, TVC_ES = null, TVC_DBG = null;
+  const TVC_LAG = [];   // the last delays TradingView event → this window (ms), for the check
+  try { TVC_ON = localStorage.getItem(TVC_KEY) !== '0'; } catch (e) { TVC_ON = true; }
+  addEventListener('storage', e => { if (e.key === TVC_KEY) { TVC_ON = e.newValue !== '0'; tvcConnect(); tvcButton(); } });
+  // TradingView's time (unix s) as minutes of the shown day, 00:00 New York of that day = 0 (the time axis of 23.5)
+  const TVC_FMT = (() => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); } catch (e) { return null; } })();
+  function tvcMinute(unix) {
+    const day = A.day && A.day.date;
+    if (!TVC_FMT || !day) return null;
+    const q = {}; for (const p of TVC_FMT.formatToParts(new Date(unix * 1000))) q[p.type] = p.value;
+    const dd = Math.round((Date.parse(q.year + '-' + q.month + '-' + q.day + 'T00:00Z') - Date.parse(day + 'T00:00Z')) / 86400000);
+    return dd * 1440 + (+q.hour) * 60 + (+q.minute);
+  }
+  function tvcRecv(e) {
+    let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    TVC_DBG = m;
+    if (!TVC_ON || !m || !V || !V.plot) return;
+    if (cv.matches(':hover') || st.drag) return;                        // the own mouse over 23.5 wins
+    if (m.ts) { TVC_LAG.push(Date.now() - m.ts); if (TVC_LAG.length > 200) TVC_LAG.shift(); }
+    if (m.leave) { xRecv({ drlab235: 'xhair', t: null, z: null }); return; }   // every window hears the stream
+    const t0 = tvcMinute(m.time);
+    if (t0 == null) return;
+    const t = snapT(t0);
+    if (!m.inst) { xRecv({ drlab235: 'xhair', t, z: null }); return; }  // QQQ …: the time only, in every window
+    if (m.inst !== A.inst) { tvcForeign(m, t); return; }                // the window of that instrument tells the others
+    const x = { drlab235: 'xhair', win: WIN, t, z: null, tv: 1, inst: A.inst };
+    let k = sdKeyAt(t), s = sdSess(V.ctx, k);
+    if (!s) { s = idrZ(V.ctx && V.ctx.s); k = s ? V.ctx.s.k : null; }
+    if (s && Number.isFinite(m.price)) { x.z = (m.price - s.idrL) / (s.idrH - s.idrL); x.k = k; }
+    xRecv(x);
+    if (XBC) XBC.postMessage(x); else winTell(x);
+  }
+  // operator 09.12 (14:34): «я вожу в TradingView на NQ, а у меня в 23.5 открытый YM и ES … пускай она будет тоже».
+  // No 23.5 window of TradingView's instrument has spoken (tv:1 on the channel) in the last 2 s: this window turns the
+  // event into {t, z, k} itself, by the same rule as the window of that instrument would (z in the IDR units of the
+  // session whose time it is, sdKeyAt; PREV = yesterday's RDR), with that instrument's IDR from its day
+  // (GET /api/d24/day, the same feed the page reads, kept 60 s). Every window does it alike, so nothing is broadcast.
+  const TVC_SEEN = {}, TVC_DAY = {};
+  try { const bc = new BroadcastChannel('drlab235'); bc.onmessage = e => { const q = e.data; if (q && q.drlab235 === 'xhair' && q.tv && q.inst) TVC_SEEN[q.inst] = Date.now(); }; } catch (e) { /* no channel */ }
+  function tvcDay(inst) {
+    const key = inst + '|' + (A.src === 'hist' ? A.date : 'live'), d = TVC_DAY[key];
+    if (d && (d.busy || Date.now() - d.at < 60000)) return d.x;
+    TVC_DAY[key] = { at: Date.now(), busy: true, x: d && d.x };
+    fetch('/api/d24/day?instrument=' + inst + (A.src === 'hist' ? '&date=' + A.date : ''), { cache: 'no-store' })
+      .then(r => r.json()).then(x => { TVC_DAY[key] = { at: Date.now(), busy: false, x: x && x.status === 'ok' ? x : null }; })
+      .catch(() => { TVC_DAY[key] = { at: Date.now(), busy: false, x: d && d.x }; });
+    return d && d.x;
+  }
+  function tvcForeignSess(x, k) {
+    if (k === 'PREV') return idrZ(x.prev);
+    const S = SESS[k], win = (x.bars || []).filter(b => b[0] >= S.start && b[0] < S.formed);
+    if (!win.length) return null;
+    return idrZ({ idrH: Math.max(...win.map(b => Math.max(b[1], b[4]))), idrL: Math.min(...win.map(b => Math.min(b[1], b[4]))) });
+  }
+  function tvcForeign(m, t) {
+    if (TVC_SEEN[m.inst] && Date.now() - TVC_SEEN[m.inst] < 2000) return;   // a window of that instrument is open
+    const x = tvcDay(m.inst), q = { drlab235: 'xhair', t, z: null };
+    if (x && x.date === (A.day && A.day.date) && Number.isFinite(m.price)) {
+      let k = sdKeyAt(t), s = tvcForeignSess(x, k);
+      if (!s) for (const kk of ORDER.slice().reverse()) if (kk !== k && SESS[kk].start <= t && (s = tvcForeignSess(x, kk))) { k = kk; break; }
+      if (s) { q.z = (m.price - s.idrL) / (s.idrH - s.idrL); q.k = k; }
+    }
+    xRecv(q);
+  }
+  function tvcConnect() {
+    if (TVC_ON && !TVC_ES) { try { TVC_ES = new EventSource(TVC_URL); TVC_ES.onmessage = tvcRecv; } catch (e) { TVC_ES = null; } }
+    else if (!TVC_ON && TVC_ES) { TVC_ES.close(); TVC_ES = null; xRecv({ drlab235: 'xhair', t: null, z: null }); }
+  }
+  function tvcButton() {
+    const b = dom('tvcb');
+    if (!b) return;
+    b.classList.toggle('on', TVC_ON); b.setAttribute('aria-pressed', TVC_ON ? 'true' : 'false');
+  }
+  setTimeout(() => {
+    const b = dom('tvcb');
+    if (b) b.addEventListener('click', () => {
+      TVC_ON = !TVC_ON;
+      try { localStorage.setItem(TVC_KEY, TVC_ON ? '1' : '0'); } catch (x) { /* not kept */ }
+      tvcConnect(); tvcButton();
+    });
+    tvcButton(); tvcConnect();
+    window.__tvcLag = () => TVC_LAG.slice();
+    window.__tvcState = () => ({ on: TVC_ON, inst: A.inst, day: A.day && A.day.date, last: TVC_DBG, XT, XZ, XK });
+  }, 0);
   // ---------- the right panel: design 22's place and manner (percentages only, every line a link to the chart) ----------
   // What it holds (spec §10.3): the family and its slice; the chosen event and its unknown mass; the DR outcome of the
   // family (one 100 %); the selected area; the pinned level; the pinned history session. In «Путь семьи»: the family's
@@ -12614,10 +12884,23 @@
       row.append(pick, del); return row;
     }));
   }
+  // operator 09.12: «инструмент линия работает только в том окне, в котором он … горит активным, а не кросс-оконный»:
+  // the chosen drawing tool is one for every 23.5 window and tab (the cursor's channel): picked in ES, it draws in YM
+  // or NQ at once; once a drawing is finished (the tool falls back to «select») it falls back everywhere. The drawings
+  // themselves stay with their own instrument.
+  const annotationTell235 = tool => { try { if (XBC) XBC.postMessage({ drlab235: 'dtool', tool }); } catch (_) { /* optional */ } };
+  if (XBC) XBC.addEventListener('message', e => {
+    const m = e.data;
+    if (!m || m.drlab235 !== 'dtool' || !annotationTools235[m.tool] || annotation235.tool === m.tool) return;
+    if (annotation235.drag) return;   // this window is in the middle of its own drawing
+    annotationMenu235.hidden = true;
+    annotation235.tool = m.tool; annotation235.selected = null; annotationUI235(); redraw();
+  });
   function annotationTool235(tool) {
     annotationMenu235.hidden = true;
     annotation235.tool = tool; annotation235.drag = null; annotation235.selected = null;
     cv.style.cursor = 'crosshair'; annotationUI235(); redraw();
+    annotationTell235(tool);
   }
   for (const [id, symbol] of Object.entries(annotationButtons235)) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = symbol; b.dataset.draw = id;
@@ -12867,8 +13150,10 @@
   }
   function annotationCommit235(q) {
     const a = annotation235;
+    const was = a.tool;
     a.drag = null; (a.byDay[a.scope] ||= []).push(q); a.selected = q.id; a.tool = 'select';
     annotationUI235(); annotationSave235(); redraw();
+    if (was !== 'select') annotationTell235('select');
   }
   function annotationUp235(x,y,shiftKey) {
     const a = annotation235, d = a.drag;
@@ -13190,6 +13475,7 @@
     else if (t.closest('#ev button')) { if (st.mode === 'bounds') { st.ev = t.closest('button').dataset.e; st.hover = null; if (st.pin && st.pin.k === 'pt') st.pin = null; render(true); } }
     else if (t.id === 'areab') { st.tool = !st.tool; render(true); }
     else if (t.closest('#antb')) { ANT.on = !ANT.on; st.hover = null; tip.hidden = true; render(true); }
+    else if (t.closest('#clb')) clToggle();                          // «Кластеры DR» (clusters235.js, operator 09.12)
     else if (t.closest('#ancb')) { if (ANC.on) ANC.on = false; else anqToggle(); st.hover = null; tip.hidden = true; render(true); }   // the quiet layer (operator 07.12 night)
     else if (t.id === 'refresh21') loadDay(true);
     else if (t.id === 'back') backLive();

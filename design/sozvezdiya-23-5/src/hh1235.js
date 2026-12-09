@@ -108,7 +108,7 @@
       // operator 08.12: «должна быть подписана … 1 HH или 4 HH с правой стороны» — the name at the line's right end,
       // above it, in the line's colour (a lit one follows the pulse)
       c.font = (lit ? '600 ' : '') + '10.5px ' + FONT; c.textAlign = 'right'; c.textBaseline = 'bottom';
-      c.fillStyle = rgba(col, lit ? 0.55 + 0.4 * wave : 0.7); c.fillText('1HH ' + k.tf, xb - 2, y - 2);
+      c.fillStyle = rgba(col, lit ? 0.55 + 0.4 * wave : 0.7); c.fillText(k.tf, xb - 2, y - 2);   // operator 09.12: «не писала 1H в начале, а просто писала 4H»
     }
     if (HH_LIVE && document.visibilityState === 'visible') HH_RAF = requestAnimationFrame(hhPaint);
   }

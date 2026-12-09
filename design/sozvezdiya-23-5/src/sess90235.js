@@ -21,15 +21,29 @@
     const R = A.day.refs || {}, tk = (A.day.tick || 0.25) / 2;
     const refs = ['PDH', 'PDL', 'PWH', 'PWL', 'PMH', 'PML'].map(k => R[k]).filter(v => v != null);
     const out = [];
+    // operator 09.12 (later): «шрифт меньше … просто High, либо London High, когда это сегодняшний. Вчерашний всегда
+    // добавляется previous. А если еще дальше, то уже непосредственно дата, с которого линия тянется»: the trading day of a
+    // session runs 18:00–18:00 New York (Asia 19–24 belongs to the next day); today's — «London High», the previous trading
+    // day's — «Previous London High», older — «London High 05.12», the calendar date its line starts on
+    // (lab/sess90.py gives each line its trading day td and start date d0)
+    const today = String(A.day.date || ''), prevDay = A.day.sess90.map(L => L.td).filter(d => d && d < today).sort().pop();
+    const title = n => n === 'NY AM' || n === 'NY PM' ? n : n.charAt(0) + n.slice(1).toLowerCase();
     for (const L of A.day.sess90) {
       if (L.end > by) continue;                  // the session had not ended yet
       for (const [p, t, hi] of [[L.hi, L.hiT, true], [L.lo, L.loT, false]]) {
         if (refs.some(r => Math.abs(r - p) < tk)) continue;
         const hit = t != null && t < by ? t : null;
-        out.push({ name: L.name + (hi ? ' high' : ' low'), p, x0: L.start, hit, hi, end: L.end });
+        const base = title(L.name) + (hi ? ' High' : ' Low');
+        const name = !L.td || L.td >= today ? base : L.td === prevDay ? 'Previous ' + base : base + ' ' + L.d0;
+        out.push({ name, p, x0: L.start, hit, hi, end: L.end });
       }
     }
     return out;
+  }
+  // the names of the untouched lines for drawTags: at the right edge, on the line's level, in the blue of the line
+  function sess90Tags(ctx) {
+    if (!st.L.s90) return [];
+    return sess90Lines(ctx).filter(z => z.hit == null).map(z => ({ y: V.Y(z.p), text: z.name, col: '#6F93FF', pr: 2, font: '500 9.5px ' + FONT }));
   }
   function drawSess90(c, ctx) {
     if (!st.L.s90) return;
@@ -43,11 +57,12 @@
         if (z.hit == null) { c.strokeStyle = rgba(S90_UP, LA(0.55)); c.lineWidth = LW(2); c.setLineDash([]); }
         else { c.strokeStyle = rgba(S90_TAKEN, LA(0.95)); c.lineWidth = LW(1); c.setLineDash([6, 4]); }
         c.beginPath(); c.moveTo(xa, y); c.lineTo(xb, y); c.stroke(); c.restore();
-        nm.push(z.hit == null ? { x: V.plot.w - 70, y: y - 7, text: z.name, al: 'right', col: rgba('#6F93FF', LA(0.9)) }
-                              : { x: xb + 4, y, text: z.name, al: 'left', col: rgba(S90_NAME, LA(0.78)) });
+        // operator 09.12 (later): «не сверху или не снизу, а именно справа, так как и подписывают RDR … синим»: an untouched
+        // line is named at the right edge on its own level among the other names (drawTags, sess90Tags); a taken one here
+        if (z.hit != null) nm.push({ x: xb + 4, y, text: z.name, al: 'left', col: rgba(S90_NAME, LA(0.78)) });
       }
     }
-    c.save(); c.font = '600 10.5px ' + FONT; c.textBaseline = 'middle';
+    c.save(); c.font = '500 9.5px ' + FONT; c.textBaseline = 'middle';
     for (const q of nm) if (q.x > 0 && q.x < V.plot.w) { c.textAlign = q.al; c.fillStyle = q.col; c.fillText(q.text, q.x, q.y); }
     c.restore();
   }

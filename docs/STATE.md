@@ -6,6 +6,9 @@ running screens change. Meaning and decisions stay in [`meaning/07`](../meaning/
 
 ## One line
 
+**Snapshot 09.12.2026**: the working copy as a benchmark on `main`, with the speed decision for «Подписи DR» —
+[SNAPSHOT-2026-12-09.md](SNAPSHOT-2026-12-09.md).
+
 **Checkpoint 07.12.2026** (tag `checkpoint/2026-12-07`): what 23.5, the voice, the bridge and «90» mean together, how they
 stay in step, what was verified and what is still the operator's decision — [meaning/31](../meaning/31-chekpoint-2026-12-07.md).
 

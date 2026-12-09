@@ -1383,7 +1383,10 @@
     const bw = PX.w && Math.abs(PX.w - W * dpr) < 2 ? PX.w : Math.round(W * dpr), bh = PX.h && Math.abs(PX.h - H * dpr) < 2 ? PX.h : Math.round(H * dpr);
     if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
     PX.x = W ? bw / W : dpr; PX.y = H ? bh / H : dpr;
-    const ctx = cur();
+    // «Кластеры DR» (clusters235.js, operator 09.12): with the eye on the chart is drawn without the family, as on
+    // TradingView; the panel, the toolbar, the voice and the checks keep the whole context (ctx0)
+    const ctx0 = cur(), solo = clOn(), ctx = solo ? Object.assign({}, ctx0, { F: null, keep: null, solo: true }) : ctx0;
+    if (solo) clPoll();
     continuationSeed(ctx);
     if (ICFG.enabled && (!scenePacket() || !TRIAL.arrive || hv()?.k !== 'arrive')) { IS.selection = null; IS.pathEvidence = null; }
     if (st.pinLvl && ctx.s.drH != null) { const l = levels(ctx.s).find(z => z.id === st.pinLvl); if (l) st.pin = { k: 'lvl', id: l.id, l }; st.pinLvl = null; }
@@ -1399,13 +1402,14 @@
     c.save(); c.beginPath(); c.rect(V.plot.x, V.plot.y, V.plot.w, V.plot.h); c.clip();
     const F = ctx.F, mapCtx = pbMapContext(ctx), cloudCtx = pbCloudContext(mapCtx);
     PB.paint = !!mapCtx.F?._pb;
+    if (solo) clDraw(c, ctx);         // «Кластеры DR»: behind everything, as the script's behind_chart
     drawBoxes(c, ctx);
-    drawMidnight(c, 0, V.plot.h);
+    if (!solo) drawMidnight(c, 0, V.plot.h);
     drawPastStd(c, ctx);              // STD grids of ADR, ODR, yesterday's RDR, both sides (operator 02.12, fourth round)
     if (st.L.prev) drawPrev(c, ctx);
     drawRefs(c, ctx);                 // script 90's PDH … PML, 8:30, 9:30 (operator 02.12)
-    drawSess90(c, ctx);               // script 90's session highs / lows, blue / taken dashed crimson (operator 09.12; sess90235.js)
-    if (st.L.vib) drawVib(c, ctx);
+    if (!solo) drawSess90(c, ctx);    // (hidden by «Кластеры DR», as 90's slHighLines on TradingView) script 90's session highs / lows, blue / taken dashed crimson (operator 09.12; sess90235.js)
+    if (st.L.vib && !solo) drawVib(c, ctx);
     // the corridor of a hovered band first (its prices on the scale), then the link (its time on the axis), then the film
     if (F && !continuationMode() && !ancOn()) { drawHighlight(c, mapCtx); linkOf(mapCtx); }
     if (continuationMode()) continuationDraw(c,ctx);
@@ -1426,13 +1430,13 @@
     if (F && ancOn()) ancChart(c, ctx);   // «От этой свечи» (anc235.js, operator 25.11): instead of the places and windows
     if (F && anqOn() && !ancOn() && !continuationMode()) anqChart(c, ctx);   // the quiet layer over the main map (PROTOTYPE 07.12)
     tpFocusPlot(c);
-    ntDraw(c);                                                       // a notification clicked in «Сводка» (notify235.js), under the candles
+    if (!solo) ntDraw(c);                                            // a notification clicked in «Сводка» (notify235.js), under the candles
     hhDraw(c);                                                       // 1HH clicked in «Сводка» (hh1235.js), under the candles
     // operator 03.12 (evening): the stars are a background, the candles in front of them («свечи были перед ними»)
     if (F && st.mode === 'bounds' && st.L.pts && !ancOn()) drawPoints(c, cloudCtx);
     if (F && F._tp && !continuationMode() && !ancOn()) tpGhosts(c, cloudCtx, 'over');
     drawCandles(c, ctx);
-    drawCircles90(c, ctx);   // script 90's 3-6-9 circles from TradingView (operator 27.11.2026)
+    if (!solo) drawCircles90(c, ctx);   // script 90's 3-6-9 circles from TradingView (operator 27.11.2026)
     tpFocusCount(c);
     if (F && !continuationMode()) drawNowRange(c, ctx);
     if (F && !continuationMode()) drawNowMarks(c, ctx);
@@ -1440,7 +1444,7 @@
     if (!continuationMode()) drawNow(c, ctx);
     if (F && F._tp && st.mode === 'bounds' && !continuationMode() && antOn() && !ancOn()) antChart(c, ctx);   // «Слой от Anthropic» (ant235.js)
     if (F && F._tp && st.mode === 'bounds' && !continuationMode() && !antOn() && !ancOn()) tpReachChart(c, ctx);   // the levels 70 / 50 over the chart (operator 24.11)
-    if (F) tpVoice(ctx);   // (operator 07.12: also after a break, to drop them on TradingView) their voice on the minute data (lab/dr_voice.py), whatever is drawn
+    if (ctx0.F) tpVoice(ctx0);   // (operator 07.12: also after a break, to drop them on TradingView) their voice on the minute data (lab/dr_voice.py), whatever is drawn
     if (F && !continuationMode() && !ancOn()) drawLink(c, mapCtx);
     if (V.tpWindowMarker) drawVisitRing(c, V.tpWindowMarker.F, V.tpWindowMarker.marker);
     if (F && st.mode === 'bounds' && !ancOn()) drawPair(c, mapCtx);
@@ -1452,7 +1456,7 @@
     // the places' name boxes of this frame, for the next frame's lines to break under them (tpReachChart draws first)
     TP_LBL = [...(V.zoneHit || []), ...(V.tpGhostHit || [])].map(q => q.box).filter(Boolean);
     drawTags(c, ctx);
-    if (!continuationMode()) profChart(c, ctx);   // «Профиль дня»: the lines that define the chosen profile (prof235.js)
+    if (!continuationMode() && !solo) profChart(c, ctx);   // «Профиль дня»: the lines that define the chosen profile (prof235.js)
     drawAlerts(c);
     drawAnnotations235(c, ctx);
     c.restore();
@@ -1465,14 +1469,14 @@
     drawXov();
     tpPulse(ctx);
     PB.paint = false;
-    if (full) { toolbar(ctx); panelHtml(ctx); }
+    if (full) { toolbar(ctx0); panelHtml(ctx0); }
     else panelMarks();
     showTip(st.hover);
-    profBox(ctx);   // «Профиль дня» — the box under the family's snapshot (prof235.js, operator 25.11)
+    profBox(ctx0);   // «Профиль дня» — the box under the family's snapshot (prof235.js, operator 25.11)
     details(ctx);
     if (st.geo) geoDump(ctx);
     placeNav();
-    if (ctx.F) verifySoon();
+    if (ctx0.F) verifySoon();
   }
   const hv = () => PB.paint ? pbVisualHover(st.hover || st.pin) : st.hover || st.pin;
 
@@ -1546,7 +1550,11 @@
   // operator 03.12: PDH / PWH are very important levels — brighter, thicker, a larger tag of their own shape (a flag that
   // points at its line), and never in the blue of the 70 % / 50 % levels (cfg.X): PDH hot pink, PWH bright magenta,
   // brighter than the soft pink of ODR and the lavender of ADR
-  const REF_C = { PDH: '#FF4FA0', PDL: '#FF4FA0', PWH: '#E54BFF', PWL: '#E54BFF', PMH: '#B38CFF', PML: '#B38CFF', '8:30': '#C98A72', '9:30': '#E2B33C' };
+  // operator 09.12: «линию предыдущего … Low … более яркие … сливается со всем фоном. Тут очень много тоже красного …
+  // каким-то другим цветом»: PDH / PDL out of the pinks and reds (candles down, 1HH short, overtaken windows) into a bright
+  // turquoise of their own, apart from the sky blue of 70 % / 50 % and the teal of the candles up; after the touch the
+  // dashed line stays bright (drawRefs)
+  const REF_C = { PDH: '#3FE6D4', PDL: '#3FE6D4', PWH: '#E54BFF', PWL: '#E54BFF', PMH: '#B38CFF', PML: '#B38CFF', '8:30': '#C98A72', '9:30': '#E2B33C' };
   // line width, tag font size, line opacity by importance
   const REF_W = { PDH: [2, 11, 0.95], PDL: [2, 11, 0.95], PWH: [2.4, 12, 0.95], PWL: [2.4, 12, 0.95], PMH: [2.8, 12.5, 0.95], PML: [2.8, 12.5, 0.95], '8:30': [1.6, 9.5, 0.7], '9:30': [2.6, 12, 0.95] };
   const MONO = 'Consolas, "Cascadia Mono", "SF Mono", Menlo, monospace';
@@ -1651,6 +1659,7 @@
   // TradingView's script 90 on today's screen: PDH / PDL (our own M5, the futures' previous day 18:00–17:00 ET),
   // PWH … PML (read from script 90 on the TradingView pane), the 8:30 and 9:30 opens (the open of that candle)
   function refLevels(ctx) {
+    if (ctx.solo) return [];          // «Кластеры DR»: hidden as on TradingView (clusters235.js)
     const out = [], R = (A.src === 'live' && A.day && A.day.refs) || {}, by = ctx.live ? NOW + 5 : ctx.obs;
     // born: the higher-timeframe levels with the futures day (18:00 ET), an open with its own candle — reached when a
     // later candle comes back to it
@@ -1665,7 +1674,7 @@
   // kind: the tag's shape does — a hexagon for the static levels of the higher timeframes, a round pill for the times)
   function drawRefs(c, ctx) {
     // operator 03.12: PDH … PML after the touch keep their width, a little dimmer (as the 70 % / 50 % levels)
-    for (const r of refLevels(ctx)) { const [lw, , la] = REF_W[r.id]; if (r.kind === 'ref') stateLine(c, r.p, V.X(r.t0), r.hit, r.col, lw, la, 0.6, 1); else stateLine(c, r.p, V.X(r.t0), r.hit, r.col, lw, la); }
+    for (const r of refLevels(ctx)) { const [lw, , la] = REF_W[r.id]; if (r.kind === 'ref') stateLine(c, r.p, V.X(r.t0), r.hit, r.col, lw, la, r.id[1] === 'D' ? 0.9 : 0.6, 1); else stateLine(c, r.p, V.X(r.t0), r.hit, r.col, lw, la); }
   }
   // operator 02.12 (fourth round): «постоянно держи в две стороны ADR и ODR, и предыдущего дня RDR, Standard Deviation
   // все». Sixth round: a past session's grid (prevList: yesterday's RDR and today's sessions before the one on screen),
@@ -2168,9 +2177,19 @@
     }
     // 00:00: solid while ahead, dashed after the price came back to it; its round tag at the right (drawTags)
     const p0 = midnightOpen(ctx);
-    if (p0 != null) stateLine(c, p0, V.X(0), reachT(ctx, p0, 5), MID_C, 1.3, 0.7);
+    // operator 09.12: «горизонтальную линию штрих-пунктира, тоже оранжевую, как 00 по Нью-Йорку ведется сейчас
+    // вертикальная»: the 00:00 open in the vertical's own orange and dash-dot, from midnight to the right edge; once the
+    // price has been back at it the same dash-dot, quieter (was a solid #C9783A, dashed after the touch)
+    if (p0 != null) {
+      const y = pxY(V.Y(p0)), xa = Math.max(0, pxX(V.X(0)));
+      if (y >= 0 && y <= V.plot.h && xa < V.plot.w) {
+        const hit = reachT(ctx, p0, 5) != null;
+        c.save(); c.strokeStyle = rgba('#F29A38', LA(hit ? 0.5 : 0.85)); c.lineWidth = LW(1.3); c.setLineDash([6, 3, 1, 3]);
+        c.beginPath(); c.moveTo(xa, y); c.lineTo(V.plot.w, y); c.stroke(); c.restore();
+      }
+    }
   }
-  const midnightOpen = ctx => { const b0 = ctx.D.bars.find(b => b.t === 0); return b0 && ctx.obs >= 0 && ctx.obs < NY_CLOSE ? b0.o : null; };
+  const midnightOpen = ctx => { if (ctx.solo) return null; const b0 = ctx.D.bars.find(b => b.t === 0); return b0 && ctx.obs >= 0 && ctx.obs < NY_CLOSE ? b0.o : null; };
   function brightLine(c, p, text) {
     const y = pxY(V.Y(p));
     c.strokeStyle = 'rgba(246,248,252,.95)'; c.lineWidth = 2; c.setLineDash([]);
@@ -3267,6 +3286,7 @@
     // operator 02.12: a past session is named at the right only while its line is carried forward (it earned its length
     // or the price is at it), in its own colour; no date
     // sessions: plain sans, a little quieter than the line, size by the session's weight
+    for (const q of sess90Tags(ctx)) items.push(q);   // script 90's session lines, named at the right (operator 09.12)
     if (st.L.prev) for (const E of prevEdges(ctx)) if (E.alive) { const sy = styOf(E.P.k); items.push({ y: V.Y(E.dr), text: E.name, col: DR_T, pr: 2, font: '500 ' + sy.fs + 'px ' + FONT }); }
     // script 90's levels: a filled tag; the times in monospaced figures, the higher timeframes in bold capitals; size by
     // importance (REF_W)
@@ -3276,7 +3296,7 @@
     for (const r of refLevels(ctx)) items.push({ y: V.Y(r.p), text: r.kind === 'open' ? r.id.replace(':', '') : r.id, col: r.col, pr: r.id === '9:30' || r.id[1] === 'M' ? 3 : 2, shape: r.kind === 'open' ? 'pill' : 'flag', reached: r.hit != null, tight: r.kind === 'open', fs: REF_W[r.id][1], font: (r.kind === 'open' ? '600 ' + REF_W[r.id][1] + 'px ' + MONO : '700 ' + REF_W[r.id][1] + 'px ' + FONT) });
     // 00:00 as in the third round: its monospaced figures on the line, quieter once the price has been back at it
     const p0 = midnightOpen(ctx);
-    if (p0 != null) items.push({ y: V.Y(p0), text: '00:00', col: rgba(MID_C, reachT(ctx, p0, 5) != null ? 0.5 : 0.8), pr: 1, font: '500 10px ' + MONO });
+    if (p0 != null) items.push({ y: V.Y(p0), text: '00:00', col: rgba('#F29A38', reachT(ctx, p0, 5) != null ? 0.5 : 0.8), pr: 1, font: '500 10px ' + MONO });
     // the knots are named over the middle of their lines (drawKnotNames), not here
     // the ±10 rays: only the number at the right («просто 10»); the session is named at the left end of the ray
     for (const r of sd10Rays(ctx)) items.push({ y: V.Y(r.p), text: '10', col: rgba(SD10_C, r.hit != null ? 0.5 : 0.85), pr: 1, font: '600 10.5px ' + FONT });
@@ -3464,6 +3484,17 @@
     if (xin) { c.moveTo(x, 0); c.lineTo(x, V.plot.h); }
     if (yin) { c.moveTo(0, y); c.lineTo(V.plot.w, y); }
     c.stroke(); c.setLineDash([]);
+    // operator 09.12: «чтобы … сам вот этот крестик, который у меня наводится, … тоже наводился на других экранах, а не
+    // просто пересечение пунктирно»: the mouse's own crosshair (the solid «+» the system draws at the pointer) is drawn
+    // at the crossing too, a light cross in a dark halo, the size of the system cursor
+    if (xin && yin) {
+      const arm = 10;
+      c.lineCap = 'butt';
+      for (const [col, lw] of [['rgba(0,0,0,.85)', 3], ['#F4F6FA', 1]]) {
+        c.strokeStyle = col; c.lineWidth = lw; c.beginPath();
+        c.moveTo(x - arm, y); c.lineTo(x + arm, y); c.moveTo(x, y - arm); c.lineTo(x, y + arm); c.stroke();
+      }
+    }
     if (yin) axisTag(c, y, px(p), '#363A45', '#fff', true);
     if (xin && V.taxisY != null && V.tCurTag) xTimeTag(c, XT - 2.5);
   }
@@ -4358,6 +4389,7 @@
     // A freehand area belongs to the event currently in focus. Make that semantic choice explicit before the drag.
     const an = dom('antb');                                         // «Слой от Anthropic» (ant235.js): with TP and the candidate registry
     if (an) { an.hidden = !antAvail(); an.classList.toggle('on', antOn()); an.setAttribute('aria-pressed', antOn() ? 'true' : 'false'); }
+    clToolbar();                                                    // «Кластеры DR» (clusters235.js, operator 09.12)
     const ancb = dom('ancb');                                       // «От этой свечи» (anc235.js, operator 25.11)
     if (ancb) { const on = anqOn() || ancOn(); ancb.classList.toggle('on', on); ancb.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     const ab = dom('areab');
@@ -4804,6 +4836,7 @@
     else if (t.closest('#ev button')) { if (st.mode === 'bounds') { st.ev = t.closest('button').dataset.e; st.hover = null; if (st.pin && st.pin.k === 'pt') st.pin = null; render(true); } }
     else if (t.id === 'areab') { st.tool = !st.tool; render(true); }
     else if (t.closest('#antb')) { ANT.on = !ANT.on; st.hover = null; tip.hidden = true; render(true); }
+    else if (t.closest('#clb')) clToggle();                          // «Кластеры DR» (clusters235.js, operator 09.12)
     else if (t.closest('#ancb')) { if (ANC.on) ANC.on = false; else anqToggle(); st.hover = null; tip.hidden = true; render(true); }   // the quiet layer (operator 07.12 night)
     else if (t.id === 'refresh21') loadDay(true);
     else if (t.id === 'back') backLive();

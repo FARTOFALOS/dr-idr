@@ -84,6 +84,9 @@ def lines(d):
             if L["hiT"] is None and h >= L["hi"]: L["hiT"] = t
             if L["loT"] is None and l <= L["lo"]: L["loT"] = t
         prev_t = t
+    # operator 09.12 (later): the screen names a line by its age, so each carries its trading day (18:00–18:00 ET, the
+    # day it ends in: Asia 19–24 belongs to the next day) and the calendar date its line starts on
     return [dict(name=L["name"], start=day_min(L["start"]), end=day_min(L["end"]), hi=L["hi"], lo=L["lo"],
+                 td=(L["start"] + pd.Timedelta(hours=6)).strftime("%Y-%m-%d"), d0=L["start"].strftime("%d.%m"),
                  hiT=None if L["hiT"] is None else day_min(L["hiT"]), loT=None if L["loT"] is None else day_min(L["loT"]))
             for L in out]
