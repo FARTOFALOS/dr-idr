@@ -52,7 +52,7 @@ def start_minute_refresh():
         try:
             data = fetch(inst)
             status = dict(ok=True, fetched_at=data['fetched_at'], switched=False,
-                          voice_source='M1' if data.get('minute_bars') else 'M5 snapshot')
+                          voice_source=('M1 (канал данных)' if data.get('minute_source') else 'M1') if data.get('minute_bars') else 'M5 snapshot')
             try:
                 dr_voice.observe(inst, data)
             except Exception as exc:
@@ -111,7 +111,8 @@ def _log_changes(status):
     .runtime/live/refresh.log (one line per change, so a quiet day adds nothing)."""
     lines = []
     for inst, s in status.items():
-        state = 'ok' if s.get('ok') else 'нет свечей: ' + str(s.get('error', ''))[:240]
+        # operator 09.12: the minutes' source too — without M1 the voice of 1HH and of minute touches is late
+        state = ('ok · ' + str(s.get('voice_source'))) if s.get('ok') else 'нет свечей: ' + str(s.get('error', ''))[:240]
         if _last_state.get(inst) != state:
             _last_state[inst] = state
             lines.append(f"{pd.Timestamp.now(tz='UTC').isoformat(timespec='seconds')} {inst} {state}\n")
@@ -234,6 +235,7 @@ def _fetch(inst):
         LIVE.mkdir(parents=True, exist_ok=True); (LIVE / 'hh1_error.txt').write_text(str(exc), encoding='utf-8')
     out = dict(instrument=inst, symbol=SYMBOLS[inst], feed=d.get("feed"), switched=bool(d.get("switched")), source_interval=interval,
                fetched_at=pd.Timestamp(now, unit='s', tz="UTC").isoformat(), bars=bars, minute_bars=minute_bars,
+               minute_source=d.get('minute_source'),
                # operator 02.12: the reference levels of TradingView's script «90» on that pane (read, never changed)
                refs={k: float(v) for k, v in (d.get("refs") or {}).items() if isinstance(v, (int, float))})
     LIVE.mkdir(parents=True, exist_ok=True)
