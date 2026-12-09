@@ -45,6 +45,9 @@ try {
     $launch.Dispose()
     if ($busy) { exit 0 }
 
+    # operator 09.12 21:13 (TradingView hung, nothing kept why): a line on TradingView's pages every run, logs\tv-health.log
+    try { & node (Join-Path $lab 'tv_health.mjs') 2>$null | Out-Null } catch {}
+
     $health = $null; $tries = 0
     for (; $tries -lt 3 -and -not $health; $tries++) {
         try { $health = Invoke-RestMethod "http://127.0.0.1:$Port/api/health" -TimeoutSec 10 } catch { $err = $_.Exception.Message }
