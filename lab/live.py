@@ -86,6 +86,7 @@ def start_minute_refresh():
         with ThreadPoolExecutor(max_workers=len(SYMBOLS), thread_name_prefix='tv-passive') as pool:
             while not _minute_stop.is_set():
                 status = dict(zip(SYMBOLS, pool.map(poll, SYMBOLS)))
+                _log_changes(status)
                 for k, v in list(mstat.items()):
                     if k in status and v: status[k].update(v)
                 LIVE.mkdir(parents=True, exist_ok=True)
@@ -99,6 +100,27 @@ def start_minute_refresh():
                 _minute_stop.wait(max(0.2, min(m for m in marks if m > t + 0.2) - t))
     _minute_thread = threading.Thread(target=run, name='passive-live-minute', daemon=True)
     _minute_thread.start()
+
+
+_last_state = {}
+
+
+def _log_changes(status):
+    """Operator 09.12: after an offline start NQ came minutes after ES/YM and nothing kept why — refresh_status.json is
+    overwritten every 5 s. Each change of an instrument between «candles came» and «no candles (cause)» is appended to
+    .runtime/live/refresh.log (one line per change, so a quiet day adds nothing)."""
+    lines = []
+    for inst, s in status.items():
+        state = 'ok' if s.get('ok') else 'нет свечей: ' + str(s.get('error', ''))[:240]
+        if _last_state.get(inst) != state:
+            _last_state[inst] = state
+            lines.append(f"{pd.Timestamp.now(tz='UTC').isoformat(timespec='seconds')} {inst} {state}\n")
+    if lines:
+        try:
+            LIVE.mkdir(parents=True, exist_ok=True)
+            with open(LIVE / 'refresh.log', 'a', encoding='utf-8') as f: f.writelines(lines)
+        except OSError:
+            pass
 
 
 def _put(tmp, dst):
