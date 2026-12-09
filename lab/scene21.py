@@ -107,7 +107,16 @@ def day_view(inst):
     return dict(status="ok", instrument=inst, tick=live.TICK[inst], date=str(D.date()), weekday=int(D.weekday()),
                 now=now, fetched_at=raw["fetched_at"], feed=raw.get("feed"), switched=bool(raw.get("switched")),
                 source_interval=raw.get("source_interval", 5), bars=bars, prev=prev, refs=_refs(d, raw),
-                base=_boxes(inst) is not None)
+                sess90=_sess90(d), base=_boxes(inst) is not None)
+
+
+def _sess90(d):
+    """Operator 09.12: script 90's session highs / lows (lab/sess90.py); a failure there never breaks the day."""
+    try:
+        import sess90
+        return sess90.lines(d)
+    except Exception:
+        return []
 
 
 def _refs(d, raw):
