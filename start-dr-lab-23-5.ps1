@@ -77,10 +77,12 @@ function Test-ChartPage {
     } catch { return $false }
 }
 
+# 09.12: a chart page is not proof; the server is asked for candles (it starts before TradingView)
+function Test-Candles {
+    try { return (Invoke-RestMethod "$base/api/live/refresh?instrument=YM&session=RDR" -TimeoutSec 40).status -ne 'error' } catch { return $false }
+}
+
 function Start-CandleChannel {
-    if (-not (Wait-Network $(if ($Autostart) { 600 } else { 60 }))) {
-        Write-Host '  [!] Интернета нет: TradingView без сети не отдаст свечи. Запустите 23.5 ещё раз, когда сеть появится.' -ForegroundColor Yellow
-    }
     $cdp = $null
     try { $cdp = Invoke-RestMethod 'http://127.0.0.1:9222/json/version' -TimeoutSec 2 } catch {}
     if ($cdp) {
@@ -91,8 +93,9 @@ function Start-CandleChannel {
         # the chart may still be loading; an app that started offline shows no chart page at all
         $chart = $false
         for ($i = 0; $i -lt 20 -and -not ($chart = Test-ChartPage); $i++) { Start-Sleep -Seconds 1 }
-        if ($chart) { Write-Host '  [ok] TradingView уже запущен с каналом для свечей'; return }
-        Write-Host '  [..] TradingView открыт с каналом, но без графика (старт без сети). Штатно перезапускаю приложение.'
+        if ($chart -and (Test-Candles)) { Write-Host '  [ok] TradingView уже запущен с каналом для свечей'; return }
+        if ($chart) { Write-Host '  [..] TradingView открыт с графиком, но свечи не отдаёт. Штатно перезапускаю приложение.' }
+        else { Write-Host '  [..] TradingView открыт с каналом, но без графика (старт без сети). Штатно перезапускаю приложение.' }
     }
     if (-not (Test-Path -LiteralPath $tvCli)) {
         Write-Host "  [!] Не найден tradingview-mcp ($tvRoot): живое окно работать не будет, история работает" -ForegroundColor Yellow
@@ -199,6 +202,10 @@ if ($health) {
 if ($HistoryOnly) {
     Write-Host '  [ok] Исторический запуск без изменения TradingView'
 } else {
+    # the network wait is outside the lock (09.12: two manual launches at 08:56 waited on the autostart's lock and did nothing)
+    if (-not (Wait-Network $(if ($Autostart) { 600 } else { 60 }))) {
+        Write-Host '  [!] Интернета нет: TradingView без сети не отдаст свечи. Запустите 23.5 ещё раз, когда сеть появится.' -ForegroundColor Yellow
+    }
     $candleLaunch = [Threading.Mutex]::new($false, 'Local\DRLab235CandleLaunch')
     $ownsCandleLaunch = $false
     try {
