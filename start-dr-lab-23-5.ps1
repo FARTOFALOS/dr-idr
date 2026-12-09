@@ -54,16 +54,45 @@ else { Write-Host '  [!] Нет проверки «Сейчас» на исто�
 $tvRoot = if ($env:TV_MCP_DIR) { $env:TV_MCP_DIR } else { Join-Path $env:USERPROFILE 'Claude\tradingview-mcp' }
 $tvCli = Join-Path $tvRoot 'src\cli\index.js'
 
+# Operator 09.12: the laptop started without internet; TradingView came up with no chart and nothing retried, so 23.5 kept
+# old candles while the manual launch said «сервер уже работает». The launcher now waits for the network before it starts
+# TradingView (autostart up to 10 min) and treats an open channel with no chart page as a missing channel.
+function Wait-Network([int]$seconds) {
+    for ($i = 0; $i -lt $seconds; $i += 5) {
+        try {
+            $c = [Net.Sockets.TcpClient]::new()
+            $ok = $c.ConnectAsync('www.tradingview.com', 443).Wait(3000) -and $c.Connected
+            $c.Dispose()
+            if ($ok) { return $true }
+        } catch {}
+        if ($i -eq 0) { Write-Host '  [..] Нет интернета: жду сеть, потом TradingView' }
+        Start-Sleep -Seconds 5
+    }
+    return $false
+}
+function Test-ChartPage {
+    try {
+        $pages = Invoke-RestMethod -Uri 'http://127.0.0.1:9222/json/list' -TimeoutSec 3
+        return [bool]($pages | Where-Object { $_.type -eq 'page' -and $_.url -like '*tradingview.com/chart*' })
+    } catch { return $false }
+}
+
 function Start-CandleChannel {
+    if (-not (Wait-Network $(if ($Autostart) { 600 } else { 60 }))) {
+        Write-Host '  [!] Интернета нет: TradingView без сети не отдаст свечи. Запустите 23.5 ещё раз, когда сеть появится.' -ForegroundColor Yellow
+    }
     $cdp = $null
     try { $cdp = Invoke-RestMethod 'http://127.0.0.1:9222/json/version' -TimeoutSec 2 } catch {}
     if ($cdp) {
-        if ($cdp.'User-Agent' -match '\bTVDesktop/') {
-            Write-Host '  [ok] TradingView уже запущен с каналом для свечей'
-        } else {
+        if ($cdp.'User-Agent' -notmatch '\bTVDesktop/') {
             Write-Host '  [!] Канал 9222 занят другим приложением. Живые свечи TradingView пока недоступны.' -ForegroundColor Yellow
+            return
         }
-        return
+        # the chart may still be loading; an app that started offline shows no chart page at all
+        $chart = $false
+        for ($i = 0; $i -lt 20 -and -not ($chart = Test-ChartPage); $i++) { Start-Sleep -Seconds 1 }
+        if ($chart) { Write-Host '  [ok] TradingView уже запущен с каналом для свечей'; return }
+        Write-Host '  [..] TradingView открыт с каналом, но без графика (старт без сети). Штатно перезапускаю приложение.'
     }
     if (-not (Test-Path -LiteralPath $tvCli)) {
         Write-Host "  [!] Не найден tradingview-mcp ($tvRoot): живое окно работать не будет, история работает" -ForegroundColor Yellow
@@ -79,7 +108,7 @@ function Start-CandleChannel {
             Write-Host '  [!] Не удалось сопоставить открытый TradingView с установленным приложением. Живые свечи пока недоступны.' -ForegroundColor Yellow
             return
         }
-        Write-Host '  [..] TradingView открыт без канала. Штатно перезапускаю приложение.'
+        if (-not $cdp) { Write-Host '  [..] TradingView открыт без канала. Штатно перезапускаю приложение.' }
         # This is the installed app's own taskbar Exit command, routed to the existing instance.
         Start-Process -FilePath $tvExe -ArgumentList '--exit' -WindowStyle Hidden
         for ($i = 0; $i -lt 60; $i++) {
@@ -99,24 +128,27 @@ function Start-CandleChannel {
         & node $tvCli launch --no-kill | Out-Null
     }
     $ready = $false
-    for ($i = 0; $i -lt 60; $i++) {
+    for ($i = 0; $i -lt 180; $i++) {
         Start-Sleep -Seconds 1
-        try {
-            $pages = Invoke-RestMethod -Uri 'http://127.0.0.1:9222/json/list' -TimeoutSec 3
-            if ($pages | Where-Object { $_.url -like '*tradingview.com/chart*' }) { $ready = $true; break }
-        } catch { }
+        if (Test-ChartPage) { $ready = $true; break }
     }
-    if ($ready) { Write-Host '  [ok] TradingView запущен' } else { Write-Host '  [!] TradingView не ответил за минуту: живое окно покажет ошибку, история работает' -ForegroundColor Yellow }
+    if ($ready) { Write-Host '  [ok] TradingView запущен' } else { Write-Host '  [!] TradingView не открыл график за 3 минуты: живое окно покажет ошибку, история работает. Запустите 23.5 ещё раз.' -ForegroundColor Yellow }
 }
 
 # 3. This branch's server on its own port: an alive old process of this working copy is not the current build
+# A busy server answers /api/health in 3+ s at times (09.12: 3.1–3.2 s while the page polls), so it gets three tries of
+# 10 s. A process that still holds the port without answering is hung: it is restarted like an outdated one.
 $health = $null
-try { $health = Invoke-RestMethod "$base/api/health" -TimeoutSec 3 } catch {}
+for ($i = 0; $i -lt 3 -and -not $health; $i++) {
+    try { $health = Invoke-RestMethod "$base/api/health" -TimeoutSec 10 } catch {}
+}
+$hung = -not $health -and @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue).Count
+if ($hung) { Write-Host "  [..] Порт $port занят, а сервер не отвечает: считаю его зависшим" }
 if ($health -and (-not $health.workspace -or [IO.Path]::GetFullPath($health.workspace) -ne [IO.Path]::GetFullPath($root))) {
     Fail "Порт $port занят другой рабочей копией; ничего не изменено"
 }
 $expected = & $python -B (Join-Path $lab 'runtime_identity.py')
-if ($health -and ($health.source_revision -ne $expected -or $health.data_revision -ne $health.current_data_revision -or -not $health.integration -or (-not $HistoryOnly -and -not $health.passive_live_refresh))) {
+if ($hung -or ($health -and ($health.source_revision -ne $expected -or $health.data_revision -ne $health.current_data_revision -or -not $health.integration -or (-not $HistoryOnly -and -not $health.passive_live_refresh)))) {
     # the old server of this working copy (its /api/health named this folder) is restarted. Windows may report the owner
     # of the listening socket as PID 0 («System Idle Process»), so the server is found by its own command line
     # (server.py --port <port>, as started below); a real owner of the socket is added if it is python. Anything that is
@@ -131,7 +163,7 @@ if ($health -and ($health.source_revision -ne $expected -or $health.data_revisio
         $procs += $p
     }
     if (-not $procs.Count) { Fail "Старый сервер 23.5 отвечает на $port, но его процесс не найден: закройте python в Диспетчере задач или перезагрузите компьютер" }
-    Write-Host '  [..] Останавливаю старый сервер 23.5 (код обновился)'
+    Write-Host $(if ($hung) { '  [..] Перезапускаю зависший сервер 23.5' } else { '  [..] Останавливаю старый сервер 23.5 (код обновился)' })
     foreach ($p in $procs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
     $gone = $false
     for ($i = 0; $i -lt 40 -and -not $gone; $i++) {
@@ -191,6 +223,13 @@ if (-not $HistoryOnly) {
     # one headless Edge on its own profile, one instance on 127.0.0.1:8748)
     try { Start-Process -FilePath 'node' -ArgumentList @('voice_page.mjs') -WorkingDirectory $lab -WindowStyle Hidden }
     catch { Write-Host "  [!] Скрытая страница голоса не запущена: $($_.Exception.Message)" -ForegroundColor Yellow }
+}
+# 09.12: the end check is whether candles actually come, not whether processes exist
+if (-not $HistoryOnly) {
+    $live = $null
+    try { $live = Invoke-RestMethod "$base/api/live/refresh?instrument=YM&session=RDR" -TimeoutSec 40 } catch {}
+    if ($live -and $live.status -ne 'error') { Write-Host "  [ok] Свечи из TradingView идут (YM, $($live.fetched_at))" }
+    else { Write-Host "  [!] Свечи из TradingView не пришли: $(if ($live) { $live.message } else { 'сервер не ответил' })" -ForegroundColor Yellow }
 }
 Write-Host "  [ok] $base/$Page"
 if (-not $NoBrowser) { Start-Process ($base + '/' + $Page) }
