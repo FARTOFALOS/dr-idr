@@ -9724,7 +9724,6 @@
     const Wsel = P.w && tp.windows[P.w];
     const scenario = V.tpScenario;
     V.bandCols = []; V.bandVals = []; V.caps = []; V.hills = []; V.tpCaps = []; V.tpLines = [];
-    const labels = [];
     for (let b = 0; b < F.nb; b++) {
       const t0 = F.f + 15 * b, x0 = V.X(t0) + 1, x1 = V.X(t0 + 15) - 1;
       if (x1 < B.x || x0 > B.x + B.w) continue;
@@ -9734,7 +9733,7 @@
         const n = ev === 'R' ? nR.get(b) || 0 : nX.get(b) || 0, share = n / (ev === 'R' ? NR : NX), G = ev === 'R' ? T : F;
         if (!n) continue;
         // a withheld share (its passport «—», SWPC-1.1 M14) draws no column; its place stays empty
-        if (ppHeld(G, 'EST:B-RX-WINDOW-' + ev, { b0: b, b1: b + 1 })) { if (lit) labels.push({ x: (x0 + x1) / 2, y: cy + dir[ev] * 9, t: '—', col: cfg[ev] }); continue; }
+        if (ppHeld(G, 'EST:B-RX-WINDOW-' + ev, { b0: b, b1: b + 1 })) continue;
         const inW = ev === 'R' ? !!(Wsel && b >= Wsel[0] && b < Wsel[1]) : true, bu = ev === 'R' ? bunchOf(b) : xBunchOf(b), closeX = ev === 'X' && xc && b === xc.bHi;
         // operator 04.12: in the far view (three windows) only the columns of a bunch — the times where the family's
         // sessions crowd — are drawn; a lone column carries little, it comes back with ↺ or under the mouse
@@ -9763,66 +9762,17 @@
           c.restore();
         }
         if (closeX && Math.abs(y - cy) > 3) { c.save(); c.strokeStyle = rgba(cfg.X, 0.55); c.lineWidth = 1; c.setLineDash([2, 2]); c.strokeRect(pxX(x0), pxY(Math.min(cy + dir.X, y)), Math.max(1, Math.round(x1 - x0) - 1), Math.max(1, Math.round(Math.abs(y - cy) - 1) - 1)); c.restore(); }
-        if (lit) labels.push({ lit: true, x: (x0 + x1) / 2, y: dir[ev] < 0 ? y - 9 : y + 10, t: ppTxt(ev === 'R' ? tpShare(F, b, b + 1) : evPass(G, ev, 'time_cell', null, [t0, t0 + 15], n)).replace('%', ''), col: cfg[ev] });
+
       }
     }
-    // each bunch's share of T at its apex column, always (core §4.2: every bunch with its share)
-    // operator 04.12: in the far view the band has no numbers, the columns are read by their height; the shares come back
-    // with ↺ (and on hover, as agreed)
-    for (const u of V.far ? [] : tp.bunches) {
-      const p = tpShare(F, u.b0, u.b1);
-      if (p.pct == null) continue;
-      // beyond the apex column's end, or inside it when the column fills its half (the window lane stays clear)
-      const n = nR.get(u.peak) || 0, x = (V.X(F.f + 15 * u.peak) + V.X(F.f + 15 * u.peak + 15)) / 2, y = yOf('R', n / NR), inside = Math.abs(y - cy) > half - 10;
-      const active = scenario?.active && scenario.active.b >= u.b0 && scenario.active.b < u.b1;
-      labels.push({ x, y: y + dir.R * (inside ? -8 : 9), t: ppTxt(p), col: active ? cfg.visitC : inside ? '#F4F1EC' : mixW(cfg.R, 0.25), big: true });
-    }
-    // the same for the window's tops X (their share of T_W)
-    if (xc && !V.far) for (const u of xc.bunches) {
-      const p = tpXShare(F, u.b0, u.b1);
-      if (p.pct == null) continue;
-      const n = nX.get(u.peak) || 0, x = (V.X(F.f + 15 * u.peak) + V.X(F.f + 15 * u.peak + 15)) / 2, y = yOf('X', n / NX), inside = Math.abs(y - cy) > half - 10;
-      labels.push({ x, y: y + dir.X * (inside ? -8 : 9), t: ppTxt(p), col: inside ? '#EEF5FF' : mixW(cfg.X, 0.25), big: true });
-    }
     // the lines of the clock: the median solid, the 70 % mark dashed, each in its event's half
-    const lineMarks = [];
     for (const L of tpLines(F)) {
       const x = pxX(V.X(L.cut));
       if (x < B.x || x > B.x + B.w) continue;
       const y0 = cy + dir[L.ev], y1 = cy + dir[L.ev] * (half + 1), on = !!(h && h.k === 'tpline' && h.ev === L.ev && h.id === L.id), held = L.p.pct == null;
       c.save(); c.strokeStyle = rgba(cfg[L.ev], held ? 0.25 : on ? 1 : 0.85); c.lineWidth = on ? 2 : 1.3; c.setLineDash(L.id === 'p70' ? [4, 3] : []);
       c.beginPath(); c.moveTo(x, y0); c.lineTo(x, y1); c.stroke(); c.restore();
-      // a short mark at the outer end, the median one row further out than the 70 % mark, so close lines stay readable
-      // operator 24.11: the mark on a dark plate right of its line; the column numbers nearby step aside (below)
-      // operator 04.12: the word of a line covered the columns — at rest the line alone (solid = half of the sessions,
-      // dashed = 70 %), its word «50%» / «70%» (was «½», read as «1.2») only under the mouse
-      if (!on) { V.tpLines.push({ ev: L.ev, id: L.id, x, y0: Math.min(y0, y1), y1: Math.max(y0, y1), ly: (y0 + y1) / 2 }); continue; }
-      c.font = '700 9.5px ' + FONT; c.textBaseline = 'middle';
-      const mt = L.id === 'median' ? '50%' : '70%', mw = c.measureText(mt).width, my = cy + dir[L.ev] * (half - (L.id === 'median' ? 4 : 15));
-      c.fillStyle = 'rgba(10,11,15,.85)'; c.fillRect(x + 1, my - 6, mw + 4, 12); lineMarks.push([x + 1, my - 6, x + mw + 5, my + 6]);
-      c.fillStyle = rgba(cfg[L.ev], held ? 0.4 : 0.95); c.fillText(mt, x + 3, my);
-      V.tpLines.push({ ev: L.ev, id: L.id, x, y0: Math.min(y0, y1), y1: Math.max(y0, y1), ly: cy + dir[L.ev] * (half - (L.id === 'median' ? 4 : 15)) });
-    }
-    const compact = CMP();
-    const pctSize = compact ? 9 : 10.5;
-    const pctWeight = compact ? '400 ' : '700 ';
-    const placedL = [...lineMarks];
-    // Place the permanent shares first. Hover values use whichever space is still free.
-    for (const L of labels.sort((a, b) => Number(!!b.big) - Number(!!a.big))) {
-      c.font = pctWeight + (pctSize + (L.lit && !compact ? 1 : 0)) + 'px ' + FONT;
-      const width = c.measureText(L.t).width + (compact ? 4 : 8), height = compact ? 11 : 15;
-      if (width > B.w || height > B.h || L.x < B.x || L.x > B.x + B.w) continue;
-      const x = clamp(L.x, B.x + width / 2, B.x + B.w - width / 2);
-      const offsets = [0, -height - 1, height + 1];
-      for (const offset of offsets) {
-        const y = clamp(L.y + offset, B.y + height / 2, B.y + B.h - height / 2);
-        const r = [x - width / 2, y - height / 2, x + width / 2, y + height / 2];
-        if (placedL.some(q => r[0] < q[2] + 1 && r[2] > q[0] - 1 && r[1] < q[3] + 1 && r[3] > q[1] - 1)) continue;
-        placedL.push(r);
-        c.fillStyle = 'rgba(10,11,15,.86)'; c.fillRect(r[0], r[1], width, height);
-        c.fillStyle = L.col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(L.t, x, y); c.textAlign = 'left';
-        break;
-      }
+      V.tpLines.push({ ev: L.ev, id: L.id, x, y0: Math.min(y0, y1), y1: Math.max(y0, y1), ly: (y0 + y1) / 2 });
     }
     // the windows in the place of the zone capsules: the selected one outlined, the others a soft fill; «до окна» and «позже»
     // quieter. Each carries its name and its share of T (core §7: «у W % true-сессий откат до вершины был в этом окне»).
@@ -9865,13 +9815,11 @@
       if (on || hov) { c.strokeStyle = rgba(cc, on ? 0.75 : 0.5); c.lineWidth = 1; roundRect(c, x0 + 0.5, y0 + 0.5, wd - 1, LH - 1, LH / 2); c.stroke(); }
       c.beginPath(); c.rect(x0 + 2, y0, wd - 4, LH); c.clip();
       c.textBaseline = 'middle';
-      let x = x0 + 9;
+      const x = x0 + 9;
       c.font = '700 10.5px ' + FONT;
-      const nw = c.measureText(TP_NAME[w]).width, pw = pctW(c, ppTxt(p), pctWeight, compact ? pctSize : 10.5 + (on ? 1 : 0));
+      const nw = c.measureText(TP_NAME[w]).width;
       c.font = '700 10.5px ' + FONT; c.fillStyle = rgba(side && !hit ? '#B8BEC9' : mixW(cc, 0.35), Math.min(1, (on ? 1 : 0.85) * cfg.capTxt / 100));
-      if (wd >= nw + 14) { c.fillText(TP_NAME[w], x, y0 + LH / 2 + 0.5); x += nw + 6; }
-      // a narrow window keeps its name; its share is then in its title and in the panel
-      if (wd >= nw + pw + 20) pctDraw(c, ppTxt(p), x, y0 + LH / 2 + 0.5, pctWeight, compact ? pctSize : 10.5 + (on ? 1 : 0), rgba(mixW(cc, 0.45), Math.min(1, (on ? 1 : 0.8) * cfg.capTxt / 100)));
+      if (wd >= nw + 14) c.fillText(TP_NAME[w], x, y0 + LH / 2 + 0.5);
       c.restore();
       V.tpCaps.push({ id: w, box: [x0, y0, wd, LH], color: cc, visitedAt: hit?.t ?? null });
       };
@@ -11034,7 +10982,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '2b85d14c7c4f';
+  const BUILD235 = 'b8f59fb99b43';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
