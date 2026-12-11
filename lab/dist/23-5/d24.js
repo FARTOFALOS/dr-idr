@@ -4243,6 +4243,7 @@
   const leftMostW = w => { const lim = rightEdge(), m = CMP() ? 19 : 30; return -870 - Math.max(5, m * (lim + 870) / (w - m)); };
   const leftMost = () => leftMostW(V && V.plot && V.plot.w > 80 ? V.plot.w : 400);
   function anchorRight(v0) {
+    st.sessionFrame = false;
     const lim = rightEdge(), maxSpan = lim - leftMost(), minSpan = Math.min(lim - (SESS[st.session].start - 25), maxSpan);
     st.v1 = lim; st.v0 = lim - clamp(lim - v0, minSpan, maxSpan); st.free = false;
   }
@@ -4264,7 +4265,7 @@
   // bar settle later), so geom() sets it again with the real width until the operator moves the view (st.wide)
   function wideIfWins() { if (CMP()) { anchorRight(leftMost()); anchorRight(leftMost()); st.wide = true; st.wideV0 = st.v0; } }
   function panFree(v0, span) { const lim = rightEdge(); st.v0 = clamp(v0, leftMost(), lim - span); st.v1 = st.v0 + span; }
-  function fitSession(k) { const S = SESS[k]; st.v0 = S.start - 25; st.v1 = S.end + cfg.rightPad; st.v1 = rightEdge(); st.auto = true; st.p0 = st.p1 = null; st.free = false; halfAhead(k); }
+  function fitSession(k) { st.sessionFrame = true; const S = SESS[k]; st.v0 = S.start - 25; st.v1 = S.end + cfg.rightPad; st.v1 = rightEdge(); st.auto = true; st.p0 = st.p1 = null; st.free = false; halfAhead(k); }
   // operator 07.12 (night): once the box has formed, the empty time up to the session end took most of the chart; «пустота
   // мне не так информативна, как … предыдущие там ночной лоу … делай его хотя бы в половину, а остальное дай под масштаб
   // предыдущим». The right edge stays at the session end; the default view reaches back so that the time still ahead is
@@ -4337,7 +4338,7 @@
     G.X = t => plot.x + (t - st.v0) / (st.v1 - st.v0) * plot.w;
     G.T = x => st.v0 + (x - plot.x) / plot.w * (st.v1 - st.v0);
     let p0 = st.p0, p1 = st.p1;
-    if (st.auto || p0 == null) { const r = autoRange(ctx); p0 = r[0]; p1 = r[1]; }
+    if (st.auto || p0 == null) { const r = autoRange(ctx, plot.h); p0 = r[0]; p1 = r[1]; }
     G.p0 = p0; G.p1 = p1;
     G.Y = p => plot.y + (p1 - p) / (p1 - p0) * plot.h;
     G.P = y => p1 - (y - plot.y) / plot.h * (p1 - p0);
@@ -4353,7 +4354,7 @@
   // operator 04.12 (later): only in two or three windows side by side — the single window is where the details are read,
   // its band stays whole however far it is zoomed out
   function farView() { return CMP() && !st.free && st.v0 < SESS[st.session].start - 30; }
-  function autoRange(ctx) {
+  function autoRange(ctx, height) {
     let lo = Infinity, hi = -Infinity;
     const inV = t => t + 5 >= st.v0 && t <= st.v1;
     for (const b of ctx.D.bars) if (inV(b.t)) { lo = Math.min(lo, b.l); hi = Math.max(hi, b.h); }
@@ -4415,8 +4416,17 @@
     // the frame's margins 1.5 % above the top content and 2 % below the bottom (were 7 % and 5 %); zone names that do
     // not fit above their constellation move to its side (drawZones)
     const rng = hi - lo;
-    if (ctx.F && st.mode === 'bounds' && st.L.strip) lo -= rng * cfg.bandRoom / 100 * (farView() ? 0.5 : 1);   // half in the far view (04.12)
-    return [lo - rng * cfg.padBot / 100, hi + rng * cfg.padTop / 100];
+    const bandPad = ctx.F && st.mode === 'bounds' && st.L.strip ? rng * cfg.bandRoom / 100 * (farView() ? 0.5 : 1) : 0;
+    const bottom = lo - bandPad - rng * cfg.padBot / 100, top = hi + rng * cfg.padTop / 100;
+    if (!st.sessionFrame || st.free || s.idrL == null || s.idrH == null || !(rng > 0 && height > 80)) return [bottom, top];
+
+    // Use empty margin on the box side first. Keep the price scale and all the fitted candles and levels.
+    const perPixel = (top - bottom) / height;
+    const inset = height - navTop(height) - 3; // button inside the plate's border and padding
+    const boxBelow = hi - s.idrH >= s.idrL - lo;
+    const shift = boxBelow ? s.idrL - inset * perPixel - bottom : s.idrH + inset * perPixel - top;
+    const delta = clamp(shift, Math.min(0, hi + 2 * perPixel - top), Math.max(0, lo - 2 * perPixel - bottom));
+    return [bottom + delta, top + delta];
   }
   const bodyW = S => { if (S >= 2.5 && S <= 4) return 3; const c = 1 - 0.12 * Math.atan(Math.max(4, S) - 4) / (Math.PI * 0.5); let w = Math.max(1, Math.min(Math.floor(S * c), Math.floor(S))); if (w >= 2 && w % 2 === 0) w -= 1; return w; };
 
@@ -11014,7 +11024,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '8152f158dcee';
+  const BUILD235 = '589c75e2cea3';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -12802,6 +12812,10 @@
     if (!el) { el = document.createElement('script'); el.type = 'application/json'; el.id = 'geo'; document.body.appendChild(el); }
     el.textContent = JSON.stringify(G);
   }
+  function navTop(height, overlay = 0) {
+    const nh = nav._h || 28;
+    return Math.round(clamp(height - overlay - nh - 8, 24, height - nh - 4));
+  }
   function placeNav() {
     if (!V) return;
     // operator 04.12: − + ↺ stood in the middle of the chart's bottom over the band's columns and showed only with the
@@ -12812,11 +12826,11 @@
     if (st.navHover) return;
     // its size is read once (07.12 evening, speed: offsetWidth after the panel's new HTML forced a layout every frame, ~10 ms)
     if (!nav._w && nav.offsetWidth) { nav._w = nav.offsetWidth; nav._h = nav.offsetHeight; }
-    const nw = nav._w || 80, nh = nav._h || 26, ctx = V.ctx;
+    const nw = nav._w || 80, ctx = V.ctx;
     const right = (V.projW ? V.proj.x : V.plot.w) - nw - 64;                  // the level names at the right edge stay free
     const t = ctx && ctx.D && ctx.D.bars && ctx.D.bars.length ? Math.min(ctx.live ? NOW : ctx.obs, ctx.D.bars[ctx.D.bars.length - 1].t + 5) : null;
     const x = t != null && isFinite(V.X(t)) ? V.X(t) + 14 : V.plot.w * 0.7;
-    const L = Math.round(clamp(x, 8, Math.max(8, right))) + 'px', T = Math.round(clamp(V.plot.h - (V.bandOv || 0) - nh - 8, 24, V.plot.h - nh - 4)) + 'px';
+    const L = Math.round(clamp(x, 8, Math.max(8, right))) + 'px', T = navTop(V.plot.h, V.bandOv) + 'px';
     if (nav.style.left !== L) nav.style.left = L;
     if (nav.style.top !== T) nav.style.top = T;
     if (!nav.classList.contains('show')) nav.classList.add('show');
