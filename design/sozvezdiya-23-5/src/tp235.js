@@ -693,16 +693,26 @@
       c.fillStyle = rgba(cfg[L.ev], held ? 0.4 : 0.95); c.fillText(mt, x + 3, my);
       V.tpLines.push({ ev: L.ev, id: L.id, x, y0: Math.min(y0, y1), y1: Math.max(y0, y1), ly: cy + dir[L.ev] * (half - (L.id === 'median' ? 4 : 15)) });
     }
-    const placedL = [];
-    for (const L of labels) {
-      c.font = '700 10.5px ' + FONT; const w = c.measureText(L.t).width, ly = Math.max(B.y + 7, Math.min(B.y + B.h - 7, L.y)), r = [L.x - w / 2 - 2, ly - 7, L.x + w / 2 + 2, ly + 7];
-      const hit = q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1];
-      if (!L.big && (lineMarks.some(hit) || placedL.some(hit))) continue;   // operator 24.11: no number over another or over ½ / 70 %
-      placedL.push(r);
-      if (L.lit) c.font = '700 11.5px ' + FONT;
-      const pw = c.measureText(L.t).width + 8;
-      c.fillStyle = 'rgba(10,11,15,.86)'; c.fillRect(L.x - pw / 2, ly - 7.5, pw, 15);   // a plate: the number never sits on a column (04.12)
-      c.fillStyle = L.col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(L.t, L.x, ly); c.textAlign = 'left';
+    const compact = CMP();
+    const pctSize = compact ? 9 : 10.5;
+    const pctWeight = compact ? '400 ' : '700 ';
+    const placedL = [...lineMarks];
+    // Place the permanent shares first. Hover values use whichever space is still free.
+    for (const L of labels.sort((a, b) => Number(!!b.big) - Number(!!a.big))) {
+      c.font = pctWeight + (pctSize + (L.lit && !compact ? 1 : 0)) + 'px ' + FONT;
+      const width = c.measureText(L.t).width + (compact ? 4 : 8), height = compact ? 11 : 15;
+      if (width > B.w || height > B.h || L.x < B.x || L.x > B.x + B.w) continue;
+      const x = clamp(L.x, B.x + width / 2, B.x + B.w - width / 2);
+      const offsets = [0, -height - 1, height + 1];
+      for (const offset of offsets) {
+        const y = clamp(L.y + offset, B.y + height / 2, B.y + B.h - height / 2);
+        const r = [x - width / 2, y - height / 2, x + width / 2, y + height / 2];
+        if (placedL.some(q => r[0] < q[2] + 1 && r[2] > q[0] - 1 && r[1] < q[3] + 1 && r[3] > q[1] - 1)) continue;
+        placedL.push(r);
+        c.fillStyle = 'rgba(10,11,15,.86)'; c.fillRect(r[0], r[1], width, height);
+        c.fillStyle = L.col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(L.t, x, y); c.textAlign = 'left';
+        break;
+      }
     }
     // the windows in the place of the zone capsules: the selected one outlined, the others a soft fill; «до окна» and «позже»
     // quieter. Each carries its name and its share of T (core §7: «у W % true-сессий откат до вершины был в этом окне»).
@@ -747,11 +757,11 @@
       c.textBaseline = 'middle';
       let x = x0 + 9;
       c.font = '700 10.5px ' + FONT;
-      const nw = c.measureText(TP_NAME[w]).width, pw = pctW(c, ppTxt(p), '700 ', 10.5 + (on ? 1 : 0));
+      const nw = c.measureText(TP_NAME[w]).width, pw = pctW(c, ppTxt(p), pctWeight, compact ? pctSize : 10.5 + (on ? 1 : 0));
       c.font = '700 10.5px ' + FONT; c.fillStyle = rgba(side && !hit ? '#B8BEC9' : mixW(cc, 0.35), Math.min(1, (on ? 1 : 0.85) * cfg.capTxt / 100));
       if (wd >= nw + 14) { c.fillText(TP_NAME[w], x, y0 + LH / 2 + 0.5); x += nw + 6; }
       // a narrow window keeps its name; its share is then in its title and in the panel
-      if (wd >= nw + pw + 20) pctDraw(c, ppTxt(p), x, y0 + LH / 2 + 0.5, '700 ', 10.5 + (on ? 1 : 0), rgba(mixW(cc, 0.45), Math.min(1, (on ? 1 : 0.8) * cfg.capTxt / 100)));
+      if (wd >= nw + pw + 20) pctDraw(c, ppTxt(p), x, y0 + LH / 2 + 0.5, pctWeight, compact ? pctSize : 10.5 + (on ? 1 : 0), rgba(mixW(cc, 0.45), Math.min(1, (on ? 1 : 0.8) * cfg.capTxt / 100)));
       c.restore();
       V.tpCaps.push({ id: w, box: [x0, y0, wd, LH], color: cc, visitedAt: hit?.t ?? null });
       };
