@@ -1,0 +1,91 @@
+diff --git a/README.md b/README.md
+index cd920db..329dd47 100644
+--- a/README.md
++++ b/README.md
+@@ -10,11 +10,13 @@ similar sessions of 2006–2025, the author's Time & Price on the sessions whose
+ a machine-readable semantic contract (DR-LAB-SC-1.1). The semantic layer is in Russian; agents start at
+ [`AGENTS.md`](AGENTS.md).*
+ 
+-## Что сейчас (11.11.2026, обновлено 02.12.2026)
++## Что сейчас (11.11.2026, обновлено 02.12 и 04.12.2026; указатель на снимок 09.12 добавлен аудитом 13.12.2026)
+ 
+ Где что лежит и запущено прямо сейчас (рабочая копия, ветки, открытые PR, известные пробелы) — [`docs/STATE.md`](docs/STATE.md).
+ Весь рабочий стек 23.5 по косточкам (запуск, сервер, страница, голос, TradingView, правила, решения 02–04.12) —
+ [`docs/STACK-23-5.md`](docs/STACK-23-5.md).
++Снимок рабочего состояния 09.12.2026, эталон на `main` (коммит `30311dc`): что вошло, проверки, открытое —
++[`docs/SNAPSHOT-2026-12-09.md`](docs/SNAPSHOT-2026-12-09.md).
+ `main` = то, что работает у оператора: 02.12 его рабочая копия 23.5 стала `main`, PR #30–#35 влиты, остальные ветки
+ сохранены тегами `archive/*`.
+ 
+diff --git a/docs/ARCHITECTURE.md b/docs/ARCHITECTURE.md
+index 94d0574..925a6e5 100755
+--- a/docs/ARCHITECTURE.md
++++ b/docs/ARCHITECTURE.md
+@@ -16,6 +16,9 @@ the current frontend remains the product baseline.
+ 
+ ## Processes and ports
+ 
++(audit 13.12) The picture below is screen 24's server on 8767. The working 23.5 on 8735, its launcher, autostart,
++watchdog, helper processes and ports are in [`STACK-23-5.md`](STACK-23-5.md) §3; what runs now — [`STATE.md`](STATE.md).
++
+ ```
+ TradingView Desktop  --(Chrome DevTools, 127.0.0.1:9222)-->  lab/tv_fetch.mjs  (node, one shot per refresh)
+                                                                    |
+@@ -67,6 +70,11 @@ Tick sizes: NQ, ES 0.25; YM 1. History bars carry the **close** minute of each M
+ 
+ ## HTTP API (`lab/server.py`)
+ 
++(audit 13.12) Not in this table, and listed in [`STACK-23-5.md`](STACK-23-5.md) §3.2: `/api/profile`,
++`/api/voice/events`, `/api/voice/levels`, `/api/hh1`, `/api/clusters`, `/api/circles90`, `/integration-config.js`,
++`/api/family-v1`. `/api/health` now also gives `integration`, `workspace`, the source and data revisions (at start
++and current) and `passive_live_refresh`.
++
+ | Endpoint | Purpose |
+ |---|---|
+ | `GET /api/health` | `{status, data_kind: MARKET|SYNTHETIC, version}` — the launcher polls it |
+diff --git a/docs/DECISIONS.md b/docs/DECISIONS.md
+index 1c554e6..70876d8 100755
+--- a/docs/DECISIONS.md
++++ b/docs/DECISIONS.md
+@@ -4,6 +4,10 @@ Dated, with where each came from. "Operator" = the human trader, in the live cha
+ 2026-09-24. Paraphrases, not quotes. A decision here is evidence of what was agreed, not a new authority: if a record
+ and the operator disagree, the operator wins.
+ 
++The last entry here is of 2026-11-06. Later decisions are the nodes of
++[`meaning/07-cepochka-reshenij.md`](../meaning/07-cepochka-reshenij.md) and the entries of
++[`meaning/13-zhurnal-vizualizacii.md`](../meaning/13-zhurnal-vizualizacii.md) (audit 13.12).
++
+ | Date | Decision | Source |
+ |---|---|---|
+ | 2026-09-24 | Build a clone of the M7 "DR lab" idea on our own 20-year data: same DR/IDR rules, statistics of where price went after similar inputs ("кластеры"). Jev (a probabilistic model) may be attached later, not now. | operator |
+diff --git a/meaning/README.md b/meaning/README.md
+index 41fc8a7..d1be66c 100755
+--- a/meaning/README.md
++++ b/meaning/README.md
+@@ -20,6 +20,8 @@
+ | [26-razvilka-vid-23-5.md](26-razvilka-vid-23-5.md) | **[предложение]** Вид 23.5 «развилка и её исходы» (14.11): акцент только на будущем, статусы элементов, пороги, иерархия внимания, оповещения; числа TP-2.0 без изменений; три варианта вида на холсте; проект для исполнителя, решения Р1–Р8 за оператором |
+ | [27-kolonka-ceny-23-5.md](27-kolonka-ceny-23-5.md) | **[предложение]** Колонка цены 23.5 (15.11): сущности и фасеты блоков, что сейчас не так (плотность и накопительное в одном виде, одиночные сессии, шкала от максимума, янтарь в двух сотнях, зелёный у прошедшего окна), правила вида, шесть вариантов; §13 — предложение R9 «профиль со скобами» после обсуждения с Codex (15.11 днём), решения оператора 1–5; §12 (A/B, 15.11 ночью) — история |
+ | [28-sloj-ot-anthropic.md](28-sloj-ot-anthropic.md) | Кандидат «Слой от Anthropic» (22.11): уровни «после этого часа» по похожим на сегодня, условие уровней окна; кнопкой поверх TP-2.0, не принят |
++| [29-fokus-yacheyki-otkata-23-5.md](29-fokus-yacheyki-otkata-23-5.md) | Фокус клетки отката 23.5 (решение оператора 27.11): одна рамка связывает цену 0,1 SD, четверть часа и долю их пересечения в активном окне; правило выбора и паспорт |
++| [30-fasety-linij-23-5.md](30-fasety-linij-23-5.md) | Фасеты линий 23.5 (оператор 02.12): что рисуется, по какому признаку и чем; достигнутое пунктиром, ожидаемое жирным; основа грамматики линий из журнала 13 (02.12) |
+ | [23-tp-smyslovoe-yadro.md](23-tp-smyslovoe-yadro.md) | Ядро TP-1.4, на котором стоит TP-2.0: Time & Price автора на true-сессиях; действует там, где 25 его не меняет |
+ | [24-stopy-true-sessiy.md](24-stopy-true-sessiy.md) | Стопы и true-сессии; почему проверка C13 не используется |
+ | [22-time-price-constellation-reset.md](22-time-price-constellation-reset.md) | Таблица «15 минут × 0,1 SD» итоговых R/X (27.10): вид `#tp=0` экрана 23.5 |
+@@ -43,7 +45,7 @@
+ | [12-karta-zon.md](12-karta-zon.md) | Карта зон zone-map-3 |
+ | [14-vperedi-i-proshlo.md](14-vperedi-i-proshlo.md) | Сегодняшние две оси: что ещё возможно |
+ | [15-sloj-seichas.md](15-sloj-seichas.md), [lens/2026-10-06-now-1.0/](lens/2026-10-06-now-1.0/) | Слой «Сейчас», DR-LAB-NOW-1.0 |
+-| [13-zhurnal-vizualizacii.md](13-zhurnal-vizualizacii.md) | Журнал визуальных правил с причинами (рисунок 24, который сохранил 23.5) |
++| [13-zhurnal-vizualizacii.md](13-zhurnal-vizualizacii.md) | Журнал визуальных правил с причинами (рисунок 24, который сохранил 23.5; с записи 55, 22.10, — журнал 23.5, с 03.12 и TradingView) |
+ | [lens/2026-10-21-otkaty-do-obnovleniya/](lens/2026-10-21-otkaty-do-obnovleniya/) | Кандидат «Откаты до обновления» (PB-0.1) |
+ 
+ ## Источники кода и кандидатов
+@@ -62,7 +64,7 @@ Q1-пилот 12.10, сборка 19.10, план time × SD 22.10).
+ | **[вывод]** | Следует из проверенного, но отдельно не измерялось |
+ | **[гипотеза]** | Предположение, которое можно проверить |
+ | **[опровергнуто]** | Проверено, не подтвердилось |
+-| **[решение оператора]** | Сказал оператор; дата и источник в `docs/DECISIONS.md` |
++| **[решение оператора]** | Сказал оператор; дата и источник в `docs/DECISIONS.md` (записи по 06.11.2026), после — в узлах [07-cepochka-reshenij.md](07-cepochka-reshenij.md) |
+ | **[предложение]** | Предложил агент; действует только после решения оператора |
+ | **[открыто]** | Никто не решил и не проверил |
+ 

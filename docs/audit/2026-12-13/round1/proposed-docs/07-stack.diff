@@ -1,0 +1,223 @@
+diff --git a/docs/STACK-23-5.md b/docs/STACK-23-5.md
+index 2b332e0..0d5e826 100644
+--- a/docs/STACK-23-5.md
++++ b/docs/STACK-23-5.md
+@@ -1,9 +1,10 @@
+-# The working stack of DR Lab 23.5 · state of 04.12.2026
++# The working stack of DR Lab 23.5 · state of 04.12.2026, with additions to 09.12
+ 
+ The whole stack the operator trades with, taken apart: what runs, how the pieces talk, which rules hold them, and what
+ was decided. Written for agents who come to this repository later. Line references point to `main` at 811860c; check
+ them before relying on a number. Where this file and the code disagree, the code is right and this file is stale: fix
+-it.
++it. The audit of 13.12 added what 07–09.12 brought (launch, watchdog, journals, routes, modules, ports) without
++renewing the line numbers.
+ 
+ What this file is not: the method (→ [`STRATEGY.md`](STRATEGY.md)), the meaning of TP-2.0 (→
+ [`meaning/25-tp-2-0-specifikaciya.md`](../meaning/25-tp-2-0-specifikaciya.md)), the API response shapes and the
+@@ -30,10 +31,12 @@ Windows logon ──(task «DR Lab 23.5 - autostart», +5 s)──► start-dr-l
+    ├─► node tv_solo.mjs  (:8749)  eye of «Кластеры DR» → hides / restores the pane's other studies
+    ├─► node voice_page.mjs (:8748) → headless Edge (:9334) with 23.5 in 3 windows
+    │        └─ its page posts the blue 70 % / 50 % and W1 → POST /api/voice/levels
++   ├─► node tv-palette/tools/cursor-bridge.mjs (:8747)  TradingView crosshair → 23.5 «TV ⌖» (09.12, reads only)
+    └─► pythonw nt_market_archive.py --launch-daily (NinjaTrader M1 archive, then trades.collect)
+ 
+ Operator's browser ──► http://127.0.0.1:8735/23-5/  (single screen or ▥ 1–3 windows YM · ES · NQ)
+ Windows task «DR Lab - trade journal» every 15 min ──► trades.py collect (private, lab/.runtime/trades)
++Windows task «DR Lab 23.5 - watchdog» every 2 min ──► the launcher -NoBrowser when 8735 hangs or runs old code (09.12)
+ ```
+ 
+ Everything is local (127.0.0.1). No cloud, no orders, no trading decisions: every number is a description of history
+@@ -121,17 +124,27 @@ Steps in order:
+    without `--integration` / `--passive-live-refresh`; found by command line `server.py --port <port>` (Windows may
+    report the socket owner as PID 0), never stops a non-python process. Start: `python -u -B server.py --port 8735
+    --integration --passive-live-refresh`, hidden, cwd `lab`, logs `lab/.runtime/server8735.{out,err}.log` (`:132-180`).
++   Since 09.12 a process that holds the port but does not answer `/api/health` in three tries of 10 s is hung and is
++   restarted like an outdated one.
+ 3. TradingView with the CDP channel (skipped with `-HistoryOnly`), under the mutex `Local\DRLab235CandleLaunch`
+    (`:57-127`): a `TVDesktop/` answer on `127.0.0.1:9222/json/version` = already up; another owner of 9222 is reported
+    and left alone; a TradingView without the port is asked to quit by its own `--exit` (never killed) and started again
+    with `--remote-debugging-port=9222` (fallback: `node <tradingview-mcp>/src/cli/index.js launch --no-kill`); waits up
+-   to 60 s for a `tradingview.com/chart` page. Since 07.12 after the server (it needs no
++   to 3 min (60 s until 09.12) for a `tradingview.com/chart` page. Since 07.12 after the server (it needs no
+    TradingView to answer; its live polling retries every 5 s): a restored browser tab finds the server sooner.
+-4. Unless `-HistoryOnly`: `node tv_solo.mjs` and `node voice_page.mjs`, hidden (`:182-191`).
+-5. Opens the browser unless `-NoBrowser`.
++   Since 09.12 it first waits for the network (autostart up to 10 min, a manual start 1 min), outside the lock (two manual
++   starts once waited on the autostart's lock and did nothing); an open channel with no chart page, or a chart that gives
++   no candles when the server asks for YM, counts as a missing channel and the app is restarted.
++4. Unless `-HistoryOnly`: `node tv_solo.mjs` and `node voice_page.mjs`, hidden (`:182-191`); since 09.12 also
++   `node tools/cursor-bridge.mjs` of the sibling checkout `tv-palette` (127.0.0.1:8747), when it is there.
++5. Since 09.12, unless `-HistoryOnly`: checks that YM candles come (`/api/live/refresh`, up to 40 s) and says so. Then
++   opens the browser unless `-NoBrowser`.
+ 6. NinjaTrader archive `pythonw -B nt_market_archive.py --launch-daily` when the browser opens or with `-Autostart`,
+    only for `Page` = `23-5/` (`:194-202`); so the «Клетки» shortcut (`#cells=1`) does not start it.
+ 
++Every line the launcher prints also goes, with the time, to `lab/.runtime/logs/launch.log` (rotated at 2 MB; shortcut,
++autostart and watchdog alike, each tagged; 09.12).
++
+ **`stop-dr-lab-23-5.*`** stops only the python server on 8735 (checks the workspace by `/api/health`); TradingView,
+ `tv_solo`, `voice_page`/Edge and the archive keep running.
+ 
+@@ -139,6 +152,15 @@ Steps in order:
+ delay, runs the launcher with `-Autostart`, output to `lab/.runtime/autostart.log`, 10-min limit, `IgnoreNew`;
+ `-Remove` deletes it. PowerShell 5.1: the file carries a UTF-8 BOM (Cyrillic comments).
+ 
++**`watchdog-dr-lab-23-5.ps1`** (09.12) registers «DR Lab 23.5 - watchdog» with `-Register` (`-Remove` deletes it; no switch
++= one check now): every 2 min and 3 min after logon, 10-min limit, `IgnoreNew`, run by `wscript` through
++`watchdog-dr-lab-23-5.vbs`, which `-Register` writes beside it (this machine's path; `.gitignore` does not cover it), so
++no console flashes. It does nothing while 8735 answers `/api/health` with the current code and history, or while a launch
++holds the candle lock; it runs `start-dr-lab-23-5.ps1 -NoBrowser` (with `DRLAB_WATCHDOG=1`) when no server answers three
++tries of 10 s, or when the server runs older code or history than on disk and the newest `lab/*.py` has been still for
++60 s (a session in the middle of edits is not restarted under its hands). Restarts, with their reason and outcome, and
++slow answers go to `logs/launch.log`.
++
+ **`lab/trades_task.ps1`** registers «DR Lab - trade journal»: `pythonw lab\trades.py collect` every 15 min and at
+ logon (on by the operator's word, 23.11 and 04.12). `lab/nt_market_archive_task.ps1` only disables the old separate
+ tasks (the 23.5 launch starts the archive now); the trade journal task was re-enabled after it on purpose — the 600 s
+@@ -163,6 +185,8 @@ market|demo`, `--integration`, `--passive-live-refresh` (starts `live.start_minu
+ | GET `/api/integration/scene`, `/audit`, `/time-sd`, `/pullbacks` | candidate layers (403 without `--integration`) | integration24, time_sd235, pullbacks24 | 70-110 |
+ | GET `/api/profile` | the author's day profiles for «Профиль дня» | day_profile.for_page | 111 |
+ | GET `/api/voice/events?day=` | the day's notifications (voice journal) | dr_voice.journal | 115 |
++| GET `/api/hh1` | the 1HH table of «Сводка» and its lines (07.12) | hh1.for_page | 149 at 30311dc |
++| GET `/api/clusters?instrument=&force=` | the bands of TradingView's «Кластеры DR» for the eye of 23.5 (09.12) | clusters235.state | 153 at 30311dc |
+ | GET `/api/health` | status, workspace, source/data revisions, integration, passive_live_refresh | runtime_identity | 121 |
+ | GET `/api/circles90` | script-90 green circles | circles90 | 131 |
+ | GET `/api/live`, `/api/day`, `/api/cohort`, `/api/family*` | classic and design-21/22 layers | live, scene21 | 135-162 |
+@@ -175,6 +199,11 @@ market|demo`, `--integration`, `--passive-live-refresh` (starts `live.start_minu
+ | POST `/api/voice/levels` | the page's blue 70 % / 50 % and W1 (same-origin, ≤ 10 kB, memory only) | dr_voice.set_levels | 250 |
+ | POST `/api/d24/verify` | re-derive the page's passports | contract | 258 |
+ 
++The live day of `/api/day` and `/api/d24/day` (`scene21.day_view`) also carries `sess90` since 09.12. `/api/hh1`,
++`/api/clusters` and `/api/voice/events` are not declared in `contract/registry/60-surfaces.yaml`;
++`tests/contract_sc11.py::test_routes_and_encodings` compares the two sets (audit 13.12, a static comparison, the test was
++not run).
++
+ ### 3.3 Live candles
+ 
+ **`lab/live.py`.** Instruments `NQ` = `CME_MINI:NQ1!`, `ES` = `CME_MINI:ES1!`, `YM` = `CBOT_MINI:YM1!`, ticks 0.25 /
+@@ -216,6 +245,8 @@ forming waiting noconf confirmed broken done; only closed M5 confirm or break).
+   (+ previous IDR mid untouched, all boxes green), expansion (+ widths ADR < ODR < RDR), range expansion, trumpet, no
+   model. Served by `/api/profile`; its events are voiced (`kind 'profile'`).
+ - `lab/knots235.py` — STD knots of 23.5 and their touches each minute → `lab/.runtime/levels-23-5.sqlite3`.
++- `lab/knots_backtest.py`, `lab/knots_midnight.py` — the 20-year backtest of the knots (`studies/uzly_std_2026_12_03/`)
++  and the count of knots from midnight ET that the end of New York did not reach (03.12).
+ - `lab/usage235.py` — the operator's usage journal (no prices) → `lab/.runtime/usage-23-5.sqlite3`; report page
+   `/23-5/usage/`; CLI `export|summary`.
+ - `lab/trades.py` — trade journal from a COPY of NinjaTrader's sqlite (never writes to NinjaTrader) →
+@@ -223,6 +254,16 @@ forming waiting noconf confirmed broken done; only closed M5 confirm or break).
+ - `lab/nt_market_archive.py` — NinjaTrader M1 archive (NQ ES YM + micros) → `lab/.runtime/nt-market/`.
+ - `lab/circles90.py` + `lab/tv_circles90.mjs` — reads the script-90 3-6-9 circles after a 3/6/9 minute, speaks a new
+   green one.
++- `lab/hh1.py`, `lab/hh1_tv.py` — 1HH (§5.x, [1HH.md](1HH.md)).
++- `lab/sess90.py` — script 90's session highs / lows for «Сессии 90» (09.12): LONDON 00–08, NY AM 08–13, NY PM 13–19,
++  ASIA 19–24 ET, the last 25 completed sessions, a level taken by the first later candle that reaches it; the live day
++  of `scene21.day_view` carries them as `sess90`.
++- `lab/clusters235.py` + `lab/tv_clusters.mjs` — the eye «Кластеры DR» of 23.5 (09.12): the reader reads the inputs of
++  the script's instance and M5 candles from TradingView (no study is created there since 09.12; market data stays in
++  memory), `bands_of` counts the bands by the script's rules; `GET /api/clusters`.
++- `lab/serverlog.py` — the server's journal `lab/.runtime/logs/server-<port>.log` (09.12): start / stop with revisions,
++  requests slower than 3 s or failed, a stack dump of a request still running after 20 s, tracebacks; 5 MB × 5; hard
++  crashes in `server-<port>.fault.log`. No market data, no request bodies.
+ - `lab/contract.py` — the SC-1.1 gate: every number of the page is a registered quantity, re-derived by the server
+   (`contract/`).
+ 
+@@ -240,6 +281,10 @@ forming waiting noconf confirmed broken done; only closed M5 confirm or break).
+ | `server8735.{out,err}.log`, `autostart.log` | the launcher, the autostart task |
+ | `tv_solo.log` | tv_solo.mjs |
+ | `voice_page.log`, `voice_page/` (Edge profile) | voice_page.mjs |
++| `logs/launch.log` | the 23.5 launcher: shortcut, autostart and watchdog alike (09.12) |
++| `logs/server-<port>.log`, `logs/server-<port>.fault.log` | serverlog.py (09.12) |
++| `live/refresh.log` (each change of an instrument between candles came and no candles) | live.py (09.12) |
++| `live/<inst>_hh1.json` | hh1.py (07.12) |
+ 
+ ### 3.7 Ports and processes
+ 
+@@ -250,6 +295,7 @@ forming waiting noconf confirmed broken done; only closed M5 confirm or break).
+ | 8749 | `node tv_solo.mjs` (single-instance guard) | the 23.5 launcher |
+ | 8748 | `node voice_page.mjs` (single-instance guard) | the 23.5 launcher |
+ | 9334 | headless Edge of the voice page (CDP) | voice_page.mjs |
++| 8747 | `node tools/cursor-bridge.mjs` of `tv-palette` (SSE: TradingView crosshair → «TV ⌖»; one instance) | the 23.5 launcher (09.12) |
+ | 8767 | screen 24 classic (`start-dr-lab.ps1`) | by hand |
+ | 8741 | screen 24 + R9 (worktree `ekran-24-r9`) | shortcut «DR Lab 24» |
+ | 8773 | integration stand | by hand |
+@@ -264,7 +310,8 @@ Paths: `src/` = `design/sozvezdiya-23-5/src/`, `dist/` = `lab/dist/23-5/`.
+ 
+ `src/build.py` assembles one script: `app.js` is the template; its marker `/*__INTEGRATION24__*/` takes, in order,
+ `integration.js continuations.js pullbacks.js time_sd235.js matrix235.js tp235.js ant235.js anc235.js sweeps235.js
+-usage235.js prof235.js notify235.js`; `/*__PANEL24__*/` takes `panel.js`; `/*__DRAWING235__*/` `drawing235.js`;
++usage235.js prof235.js notify235.js hh1235.js clusters235.js sess90235.js tvcur235.js`; `/*__PANEL24__*/` takes `panel.js`;
++`/*__DRAWING235__*/` `drawing235.js`;
+ `/*__SC11__*/` the contract's `page_registry.json`; `/*__BUILD235__*/` the first 12 hex of the script's sha1 (stamped on
+ every usage event). `page.html` takes `panel.css` + `drawing235.css`. Output: `dist/index.html`, `dist/d24.js`,
+ `dist/usage/index.html`. Every module lives in ONE closure: never reuse shared names (`A st V pct sd clk band lbl pp`).
+@@ -280,7 +327,11 @@ not built.
+ | `notify235.js` | the day's notifications in «Сводка» (`GET /api/voice/events` every 15 s), soft highlight on the chart |
+ | `prof235.js` | «Профиль дня» box; a click lights the profile's defining lines |
+ | `usage235.js` | usage journal (view changes, hovers, opens, pointer trace in method coordinates; no prices) |
+-| `drawing235.js/.css` | drawing tools as in TradingView (ray, fib, box, vertical, path, gann, short/long, circle, text, line, oval, pen), per day in localStorage |
++| `drawing235.js/.css` | drawing tools as in TradingView (ray, fib, box, vertical, path, gann, short/long, circle, text, line, oval, pen), per day in localStorage; since 09.12 the chosen tool is one for every window and tab |
++| `hh1235.js` | 1HH: the table in «Сводка», the lines on their own canvas `#hhov` (`hhPanel`, `hhPaint`), `GET /api/hh1` every 2 s ([1HH.md](1HH.md)) |
++| `clusters235.js` | the eye «Кластеры DR» (button `#clb`, 09.12): the bands of `GET /api/clusters`; with the eye on the chart is drawn without the family (`solo`) |
++| `sess90235.js` | «Сессии 90» (09.12): script 90's session highs / lows from the live day's `sess90` (`sess90Lines`, `drawSess90`, `sess90Tags`) |
++| `tvcur235.js` | «TV ⌖» (button `#tvcb`, 09.12): TradingView's crosshair from 127.0.0.1:8747 enters the cursor sync as the own mouse would (`xhairTell`, `xRecv`) |
+ | `matrix235.js` | the 27.10 time × SD table, now only `#tp=0` and the «Клетки» layer |
+ | `sweeps235.js` | «Съёмы лоу» SW-0.1, off by default |
+ | `time_sd235.js` | retired 26.10 view, route kept |
+@@ -436,7 +487,8 @@ not built.
+ Hash: `inst date session at ev view det area pt lvl col scope=all zone geo cells hov`, `tp=0`, `tpw=W`, `anc=1`,
+ `ant=1`, `usage=0`, `trial=…`, `mode=continuations`, frame `win n inst`. localStorage: `drlab.d235.layout`,
+ `drlab.d235.cfg` (+ backups), `drlab.d235.cfgOpen`, `drlab.d235.alerts`, `drlab.auto`, `drlab.d235.panel[.wN]`,
+-`drlab.d235.ntseen`, `drlab.d235.drawings.v1`, `drlab.d235.trials*`, `drlab.usage235.q[.wN]`, `drlab.usage235.off`;
++`drlab.d235.ntseen`, `drlab.d235.drawings.v1`, `drlab.d235.hhon` (lit 1HH cells), `drlab.d235.clusters` (the eye),
++`drlab.d235.tvcursor` («TV ⌖»), `drlab.d235.trials*`, `drlab.usage235.q[.wN]`, `drlab.usage235.off`;
+ sessionStorage `drlab.d235.fsauto`. `window.__d24` (`app.js:4812`): `st A render cur V hit cfg verify levels stdKnots
+ refLevels pastStd sd10Rays … tp() tpHit contract() ant()`; also `window.__usage235`, `window.__anc`.
+ 
+@@ -456,8 +508,9 @@ Run `node tests/<file> http://127.0.0.1:8735` (pass the origin; the test adds `/
+ | `net_recover235_page.mjs` | recovery from a hung / failed request without reload |
+ | `notify235_page.mjs` | «Сводка» = outcome + notifications; click, mute, Esc |
+ 
+-Python: `tests/dr_voice.py`, `tests/passive_live.py`, `tests/*235*.py`. Visual check: headless Edge 1900×1000, one
+-window and three (`localStorage drlab.d235.layout = {"n":1|3,"v":2}`), look at the PNG.
++Python: `tests/dr_voice.py`, `tests/passive_live.py`, `tests/*235*.py`, `tests/hh1_rule.py` (1HH on synthetic candles).
++Visual check: headless Edge 1900×1000, one window
++and three (`localStorage drlab.d235.layout = {"n":1|3,"v":2}`), look at the PNG.
+ ## 5. Voice: what is said, when, and by whom
+ 
+ The voice is a female English voice (Windows SAPI, «Microsoft Zira Desktop» first, rate 5, pitch +15 %) that says
+@@ -548,9 +601,11 @@ trading without asking).
+ 
+ The whole of it — rule, voice, TradingView line, page, speed, open edges — is in [docs/1HH.md](1HH.md). In short:
+ `lab/hh1.py` counts YM / ES / NQ × 1H 2H 4H 7H D on every poll (live.py `feed` → its own store
+-`lab/.runtime/live/<inst>_hh1.json`); `dr_voice.observe` adds `hh1.events` (first A: «one H H, Y M, red, start looking»,
+-B: «… signal»; `dr_speak.ps1 -Raw`); `lab/hh1_tv.py` draws the bold line on TradingView (`tv-palette/tools/push-hh1.mjs`);
+-`GET /api/hh1` feeds the table of «Сводка» and the pulsing line of 23.5 (`hh1235.js`).
++`lab/.runtime/live/<inst>_hh1.json`); `dr_voice.observe` adds `hh1.events` (first A: «one H H, 7 hour, Y M, red, start
++looking» — the timeframe is said since 08.12 evening; B: «… signal»; `dr_speak.ps1 -Raw`); `lab/hh1_tv.py` draws the line
++on TradingView (width 2, muted since 08.12; `tv-palette/tools/push-hh1.mjs`); `GET /api/hh1` feeds the table of «Сводка»
++and the line of 23.5 (`hh1235.js`: thin and quiet, pulsing only while its cell is lit, 08.12; named by its timeframe
++alone, e.g. «4H», 09.12).
+ 
+ ## 6. TradingView Desktop
+ 
+@@ -582,6 +637,9 @@ BLUE, «RIZ v9.8 · dark»). Every BASE change keeps a snapshot first (`tv-sd10/
+ 
+ ### 6.3 Script «90» (90min Cycle Extremes)
+ 
++**09.12:** the source read from BASE is **v167**, with the separate light indicator «90 · подписи DR/IDR» v4 that draws
++the DR/IDR names by the zoom (the speed decision: [SNAPSHOT-2026-12-09.md](SNAPSHOT-2026-12-09.md)); the steps between
++are in [COLORS-FON.md](COLORS-FON.md) §6 (v156–v163) and the snapshot (v164). What follows is the state of 07.12 evening.
+ On BASE (all 4 panes: YM M5, ES, NQ M5, NQ M1) since 07.12 evening **v126** (v125: knot names in the order of time; v126: the forming box joins the knots from its 30th minute — ODR 03:30, RDR 10:00 — both sides, re-read with each M5, as 23.5; a forming ADR is left out) (v122: knots on both sides of every grid all
+ day; v123: the «Кластеры DR» solo input, 6.4; v124: knot line 3 px (three sessions 4), every member ringed with its
+ session and step «ODR +3,0», the name in tokens coloured as 23.5 — RDR white, ODR yellow, ADR light green — one label
+@@ -682,6 +740,9 @@ agent stack, draft); the test «zz 90 v105 test».
+ - `docs/ARCHITECTURE.md` says `tv_fetch.mjs <symbol> 500` and a once-a-minute poll — it is 1500 bars every 5 s; its
+   launcher section is about 8767, not 23.5. Use sections 3.1–3.3 here.
+ - `tpPanel` in `tp235.js` is defined but never called; `#fsq` has CSS but no element.
++- (audit 13.12) §1 «Commit and push to `main` after each finished piece» and the build in the main checkout differ from
++  `AGENTS.md` «Repository rules» (push to `main` only on the operator's word; build and test in a worktree). Which one
++  holds is the operator's call; §1 itself names AGENTS as the normative list of hard rules.
+ - `docs/STATE.md` item 9 records `FARTOFALOS/TRADING` `90.pine` as v120 while BASE runs v121: not checked here whether
+   v121 was pushed to that repository — check before treating it as the source of v121.
+ 
