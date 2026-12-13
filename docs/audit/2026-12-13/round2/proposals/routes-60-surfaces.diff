@@ -1,0 +1,27 @@
+--- a/contract/registry/60-surfaces.yaml
++++ b/contract/registry/60-surfaces.yaml
+@@ -100,6 +100,24 @@
+     surface_profile: SERVICE
+     definitions: SRC:AGENTS
+     marking: "POST only, same origin: the 70 % / 50 % levels the page 23.5 shows, handed to the minute voice (lab/dr_voice.py); kept in memory, no new number"
++  - id: API:/api/voice/events
++    sc_ref: ["IMPLEMENTATION"]
++    route: /api/voice/events
++    surface_profile: SERVICE
++    definitions: SRC:AGENTS
++    marking: "the day's notification journal of the voice for «Сводка» of 23.5 (lab/dr_voice.py::journal, operator 03.12.2026); what was said and when, no statistic"
++  - id: API:/api/hh1
++    sc_ref: ["IMPLEMENTATION"]
++    route: /api/hh1
++    surface_profile: SERVICE
++    definitions: SRC:AGENTS
++    marking: "1HH, the operator's own setup on today's live candles (lab/hh1.py, operator 07–08.12.2026; docs/1HH.md); not a DR estimand, no statistic"
++  - id: API:/api/clusters
++    sc_ref: ["IMPLEMENTATION"]
++    route: /api/clusters
++    surface_profile: SERVICE
++    definitions: SRC:AGENTS
++    marking: "the bands of TradingView's «Кластеры DR» for the eye of 23.5 (lab/clusters235.py, operator 09.12.2026); read from TradingView, no statistic of this repository"
+   - id: API:/api/spec
+     sc_ref: ["IMPLEMENTATION"]
+     route: /api/spec
