@@ -1,5 +1,15 @@
 # DR IDR — entry for agents
 
+## Unfinished correction · 2026-10-25
+
+Read `meaning/lens/2026-10-25-23-5-source-reconciliation.md` before using this worktree's uncommitted changes.
+The operator rejected the proliferating microcores and reiterated the existing screen24 formation/rendering mechanism,
+then required entity/facet reconciliation before colour changes. The draft post-PB path calculation has 50 passing
+backend checks but is NOT a delivered or perceptually accepted view. The large-family browser run timed out.
+Using the existing zone-map-3 on these repeated observations yields one broad multi-hour region instead; do not hide
+this contradiction with another arbitrary geometry, attention cutoff or a return to FINAL-X. Primary main remains
+the previously published `337edc4`. New thresholds, shapes and colours are not authorized merely by draft records.
+
 ## Working 23.5: time × SD · 2026-10-23
 
 Start with [DR-LAB-TIME-SD-1.0](docs/DR-LAB-23-5-TIME-SD.md) and the

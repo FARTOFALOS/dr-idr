@@ -13,6 +13,8 @@ import time_sd235_ref as R
 import pullbacks24 as P
 import contract as C
 import integration24 as I
+import post_pullback235 as POST
+import post_pullback235_ref as POST_REF
 
 checks=[]
 def ck(ok,name):
@@ -74,6 +76,17 @@ def synthetic():
     fam=dict(members=[m],grid=[635,640,645],schedule=dict(formed=630))
     possible=T.x_possible(fam)['x']
     ck(not T.possible_hit(possible,[0,1,0,1],10) and R.possible_x(m,fam['grid'],630,[5,6,0,1]),'unknown FINAL-X cannot lie below an already observed higher extreme')
+    p['points']=pts
+    observations,unc=POST.observations(p,1,{})
+    ck(observations==POST_REF.points(p,1),'post-pullback M5/SD witnesses agree with the independent path reference')
+    ck(all(q['case']=='a' and q['open']>=650 and q['source_point']==pts[0]['id'] for q in observations),'blue visits use only subsequent M5 of their own source case, never earlier global X or the bottom bar')
+    ck({q['open'] for q in observations}=={650,655},'the full later path is retained, not just one first renewal or one final extreme')
+    rr=T.region(observations,unc,{'a':10,'b':10},[8,10,1,2],660)
+    ck(rr['n_known']==1,'repeated post-pullback visits contribute one case in the queried region')
+    gap=copy.deepcopy(p);gap['sessions'][0]['bars'][4]=None
+    observations,unc=POST.observations(gap,1,{})
+    rr=T.region(observations,unc,{'a':10,'b':10},[15,16,1,2],660)
+    ck(rr['n_known']==0 and rr['n_possible']==1,'a missing later bar preserves unknown target membership without inventing a blue witness')
 
 
 def real():
@@ -83,6 +96,7 @@ def real():
     p=packet['proof'];ts=p['time_sd'];status,fam,B,day,_=P.build('NQ','RDR',670,'2025-12-17','auto','weekday')
     ck(all(z['time_end']-z['time_start']==15 for m in ts['maps'].values() for z in m['cores']),'real broad PB ridge is represented only by finite declared cores')
     ck(all(v['n_known']==max((c['n_known'] for c in m['cells'] if c['k']==v['index']),default=0) for m in ts['maps'].values() for v in m['price_peaks']),'real price-column counts are joint-cell maxima, never sums across times')
+    ck(ts['maps']['X']['event']=='POST_PB_VISIT' and any(z['time_start']>=670 for z in ts['maps']['X']['cores']),'the user-reported scene now has real subsequent blue cores after 11:10, not only early final-X clusters')
     ck(not I.review_gate().undeclared_numbers(T.ROUTE,packet),'every numeric carrier/evidence field has a declared meaning')
     ck(not C.validate(packet['contract'],'ContractEnvelope'),'separate candidate envelope is structurally valid')
     for name,mutate in [
@@ -105,8 +119,9 @@ def real():
     for scale in (2,3,6):
         release=T.response(dict(instrument='NQ',session='RDR',at='670',date='2025-12-17',scope='weekday',view='auto',scale=str(scale)))
         q=release.get('proof',{}).get('time_sd',{})
-        ck(release.get('status')=='OK' and q['scale']==scale and all(pt['kt']>=scale for pt in q['maps']['R']['points']) and q['maps']['X']==ts['maps']['X'],
-           'explicit scale '+str(scale)+' selects its own episodes and preserves the FINAL-X map')
+        source_ids={pt['id'] for pt in q.get('maps',{}).get('R',{}).get('points',[])}
+        ck(release.get('status')=='OK' and q['scale']==scale and all(pt['kt']>=scale for pt in q['maps']['R']['points']) and all(pt['source_point'] in source_ids for pt in q['maps']['X']['points']),
+           'explicit scale '+str(scale)+' uses its qualifying source episodes for both the bottoms and subsequent path')
     source=ts['maps']['R']['cores'][0]
     linked=T.response(dict(instrument='NQ',session='RDR',at='670',date='2025-12-17',scope='weekday',view='auto',scale='1',link=json.dumps(dict(source_id=source['zone_id'],region=[0,4,5,9]))))
     link=next(v for v in linked['proof']['time_sd']['links'] if v['target_id']=='selected')

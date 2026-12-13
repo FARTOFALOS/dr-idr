@@ -225,7 +225,7 @@
   // closes per common clock M5 (each column its own 100 %), with today's closes on it.
   function detailObj(ctx) {
     const h = hv();
-    if (h && ['pt', 'lvl', 'pcell', 'tcell', 'fcell', 'col', 'area', 'out', 'evrow', 'zone', 'arrive', 'pbpt', 'pbzone', 'pbpcell', 'pbtcell', 'pbarea', 'pbunk'].includes(h.k)) return h;
+    if (h && ['pt', 'lvl', 'pcell', 'tcell', 'fcell', 'col', 'area', 'out', 'evrow', 'zone', 'arrive', 'pbpt', 'pbxpt', 'pbzone', 'pbpcell', 'pbtcell', 'pbarea', 'pbunk'].includes(h.k)) return h;
     if (st.area) return { k: pullbackMode() && st.area.ev !== 'X' ? 'pbarea' : 'area', part: 'band' };
     return null;
   }

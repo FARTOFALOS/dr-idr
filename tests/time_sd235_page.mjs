@@ -41,7 +41,7 @@ try{
   });
   ck(state.mode==='bounds'&&state.title.includes('23.5')&&state.pw===116,width+': existing bounds layout and 116px price column retained');
   ck(state.counts&&state.differs,width+': displayed projections use peaks of joint cells, not the retired whole-session PB marginals');
-  ck(state.clocks,width+': price-bar early and late masses match the selected joint cell even when today makes FINAL-X impossible');
+  ck(state.clocks,width+': price-bar early and late masses match the selected joint cell of each event');
   ck(state.cores,width+': every constellation has exactly its declared local time and SD extent');
   ck(state.everyCore&&state.glyphLimit&&state.arcs&&state.nodes.R>1&&state.nodes.X>1,width+': real canvas draws compact witnessed constellations, at most nine M5/SD representatives per core');
   ck(state.own&&state.trace>20&&!state.violations.length,width+': visible numbers use their own TS passports and preserve the full N');
@@ -65,8 +65,8 @@ try{
   const point=await evaluate(b.cdp,()=>{const d=window.__d24,s=d.V.stars.find(s=>s.ev==='R');d.st.pin={k:'pbpt',id:s.q.pbid,same:1};d.st.hover=null;d.render(true);return {id:s.q.pbid,text:document.getElementById('insp').innerText,episodes:document.querySelectorAll('#insp [data-pb-episode]').length,body:document.querySelector('#detg .dbody')?.innerText};});
   ck(point.episodes>0&&point.text.includes('M5')&&point.body?.length>0,width+': compact star still opens its actual H/L/B episode witnesses');
   await shot(width+'-witness');
-  const finalContext=await evaluate(b.cdp,()=>{const d=window.__d24,s=d.V.stars.find(s=>s.ev==='X');d.st.pin={k:'pt',ev:'X',i:s.q.i,q:s.q};d.render(true);return document.getElementById('insp').innerText;});
-  ck(finalContext.includes('Окончательный откат')&&finalContext.includes('Окончательное расширение'),width+': X witness names its paired final R explicitly, without presenting it as local PB');
+  const postContext=await evaluate(b.cdp,()=>{const d=window.__d24,s=d.V.stars.find(s=>s.ev==='X'&&s.q.t>=d.cur().obs);if(!s)return {future:false};d.st.pin={k:'pbxpt',ev:'X',id:s.q.xpid,i:s.q.i};d.render(true);return {future:true,text:document.getElementById('insp').innerText,body:document.querySelector('#detg .dbody')?.innerText};});
+  ck(postContext.future&&postContext.text.includes('После дна отката')&&postContext.body.includes('После дна отката'),width+': future blue constellation has a real subsequent M5 witness and its own source pullback');
   await evaluate(b.cdp,()=>{const d=window.__d24;d.st.detPin=false;d.st.pin=d.st.hover=null;d.st.area={ev:'X',k0:1,k1:4,b0:0,b1:2};d.render(true);});await ready();
   const area=await evaluate(b.cdp,()=>{const d=window.__d24,p=d.pullbacks().packet.proof,t=p.time_sd,F=d.mapContext().F;const v=t.maps.X.regions.find(v=>v.k0===1&&v.k1===4&&v.b0===0&&v.b1===2);return {n:v?.n_known,want:new Set(t.maps.X.points.filter(q=>q.k>=1&&q.k<4&&q.b>=0&&q.b<2).map(q=>q.case)).size,N:F.N,violations:d.contract().violations};});
   ck(area.n===area.want&&area.N===state.N&&!area.violations.length,width+': selected X area reaches its own TS region calculation');

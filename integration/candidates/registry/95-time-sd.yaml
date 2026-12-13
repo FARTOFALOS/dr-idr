@@ -8,14 +8,14 @@
    ],
    "grounds": "OPERATOR_REQUIREMENT",
    "role": "DECISION",
-   "document": "meaning/lens/2026-10-22-plan-23-5-time-sd.md",
-   "locator": "Plan presented in this chat on 22.10; direct human response «РЕАЛИЗУЙ» authorizes this implementation. No C2/C3 or perceptual acceptance is inferred."
+   "document": "docs/DR-LAB-23-5-POST-PULLBACK.md",
+   "locator": "Direct operator clarification 24.10: «Да, я хочу видеть, куда и когда цена дальше доходила после отката, а не только момент обновления предыдущей границы, вершины». This replaces the earlier FINAL-X display choice; preserve screen24 visual rendering. No predictive or perceptual acceptance inferred."
   }
  ],
  "profiles": [
   {
    "id": "PROFILE:TIME-SD-235",
-   "version": "1.0",
+   "version": "1.1",
    "sc_ref": [
     "§12.6"
    ],
@@ -26,7 +26,7 @@
    "source_refs": [
     "SRC:TIME-SD-235"
    ],
-   "note": "CANDIDATE FOR LOCAL REVIEW; implementation explicitly authorized 22.10. R=PB-L, X=FINAL-X, fixed 0.3 IDR x 15min cores, peak joint-cell projections, full N. Not operator perceptually accepted."
+   "note": "Implementation correction authorized 24.10. R=PB-L, X=whole subsequent path visits of the SAME case after a qualifying PB-L, through own block end. Finite cores, fixed F/full N. Not operator perceptually accepted."
   }
  ],
  "questions": [
@@ -82,6 +82,35 @@
    "source_refs": [
     "SRC:TIME-SD-235"
    ]
+  },
+  {
+   "id": "OUT:TS-AFTER-PB",
+   "version": "1.0",
+   "sc_ref": [
+    "P0.2",
+    "§12.4/B-VISIT",
+    "K18"
+   ],
+   "grounds": "PROPOSAL",
+   "title_ru": "Посещение после локального отката",
+   "projection": "BAND_VISIT",
+   "event": "VISIT",
+   "contribution": "ONE_BINARY_VOTE",
+   "horizon_start": "OWN_PB_BOTTOM_CLOSE_EXCLUSIVE",
+   "horizon_end": "BLOCK_END_CLOSE_INCLUSIVE",
+   "tie_rule": "ONE_VOTE_PER_CASE",
+   "components": [
+    "EXISTENCE"
+   ],
+   "uses_case_future_as_label": true,
+   "reference_definition": "lab/contract.py::ref_time_sd235",
+   "implementations": [
+    "lab/post_pullback235.py::observations"
+   ],
+   "statuses": "A qualifying local PB-L exists in this SAME case and a strictly subsequent M5 visits the target joint time/SD region, through own block end. Any qualifying source bottom; one vote per case per region. Every observed M5 visit retained, not only B or FINAL-X. An unknown source or missing eligible target bar keeps possible mass; no conditional denominator or direction guarantee.",
+   "source_refs": [
+    "SRC:TIME-SD-235"
+   ]
   }
  ],
  "regions": [
@@ -128,7 +157,7 @@
  "estimands": [
   {
    "id": "EST:TS-CORE-R",
-   "version": "1.0",
+   "version": "1.1",
    "sc_ref": [
     "T1",
     "§12.6"
@@ -192,7 +221,7 @@
   },
   {
    "id": "EST:TS-PEAK-R",
-   "version": "1.0",
+   "version": "1.1",
    "sc_ref": [
     "T1",
     "§12.6"
@@ -251,7 +280,7 @@
   },
   {
    "id": "EST:TS-REGION-R",
-   "version": "1.0",
+   "version": "1.1",
    "sc_ref": [
     "T1",
     "§12.6"
@@ -310,7 +339,7 @@
   },
   {
    "id": "EST:TS-SESSIONS-R",
-   "version": "1.0",
+   "version": "1.1",
    "sc_ref": [
     "T1",
     "§12.6"
@@ -368,7 +397,7 @@
   },
   {
    "id": "EST:TS-CORE-X",
-   "version": "1.0",
+   "version": "1.1",
    "sc_ref": [
     "T1",
     "§12.6"
@@ -376,7 +405,7 @@
    "grounds": "PROPOSAL",
    "question": "Q:TIME-SD-235",
    "profile": "PROFILE:TIME-SD-235",
-   "q1_formalised_part_ru": "окончательное расширение: доля уникальных сессий в точном ядре 0,3 SD × 15 минут",
+   "q1_formalised_part_ru": "посещение после локального отката: доля уникальных сессий в точном ядре 0,3 SD × 15 минут",
    "q2_target": "FIXED_HISTORICAL_SET",
    "q3_unit": "SESSION",
    "q4_case_set": [
@@ -386,7 +415,7 @@
     "CS:F-BREAK-ALL-1"
    ],
    "q4_denominator": "N_BASE_UNIQUE_MEMBERS",
-   "q5_outcome": "OUT:FINAL-X-1",
+   "q5_outcome": "OUT:TS-AFTER-PB",
    "q5_region": "REG:TIME-SD-CORE",
    "q6_cut": "CUT:LAST-CLOSED-M5-1",
    "q6_time_ru": "общие часы ET; события после собственной активации до конца блока; clock разделяет установленные события по open+5 <= cut; повторяемый PB имеет один голос сессии в области",
@@ -432,7 +461,7 @@
   },
   {
    "id": "EST:TS-PEAK-X",
-   "version": "1.0",
+   "version": "1.1",
    "sc_ref": [
     "T1",
     "§12.6"
@@ -440,7 +469,7 @@
    "grounds": "PROPOSAL",
    "question": "Q:TIME-SD-235",
    "profile": "PROFILE:TIME-SD-235",
-   "q1_formalised_part_ru": "окончательное расширение: поддержка выбранной совместной клетки: максимум по времени для фиксированной цены или максимум по цене для фиксированного времени",
+   "q1_formalised_part_ru": "посещение после локального отката: поддержка выбранной совместной клетки: максимум по времени для фиксированной цены или максимум по цене для фиксированного времени",
    "q2_target": "FIXED_HISTORICAL_SET",
    "q3_unit": "SESSION",
    "q4_case_set": [
@@ -450,7 +479,7 @@
     "CS:F-BREAK-ALL-1"
    ],
    "q4_denominator": "N_BASE_UNIQUE_MEMBERS",
-   "q5_outcome": "OUT:FINAL-X-1",
+   "q5_outcome": "OUT:TS-AFTER-PB",
    "q5_region": "REG:JOINT-1",
    "q6_cut": "CUT:LAST-CLOSED-M5-1",
    "q6_time_ru": "общие часы ET; события после собственной активации до конца блока; clock разделяет установленные события по open+5 <= cut; повторяемый PB имеет один голос сессии в области",
@@ -491,7 +520,7 @@
   },
   {
    "id": "EST:TS-REGION-X",
-   "version": "1.0",
+   "version": "1.1",
    "sc_ref": [
     "T1",
     "§12.6"
@@ -499,7 +528,7 @@
    "grounds": "PROPOSAL",
    "question": "Q:TIME-SD-235",
    "profile": "PROFILE:TIME-SD-235",
-   "q1_formalised_part_ru": "окончательное расширение: доля уникальных сессий в точной выбранной области",
+   "q1_formalised_part_ru": "посещение после локального отката: доля уникальных сессий в точной выбранной области",
    "q2_target": "FIXED_HISTORICAL_SET",
    "q3_unit": "SESSION",
    "q4_case_set": [
@@ -509,7 +538,7 @@
     "CS:F-BREAK-ALL-1"
    ],
    "q4_denominator": "N_BASE_UNIQUE_MEMBERS",
-   "q5_outcome": "OUT:FINAL-X-1",
+   "q5_outcome": "OUT:TS-AFTER-PB",
    "q5_region": "REG:JOINT-1",
    "q6_cut": "CUT:LAST-CLOSED-M5-1",
    "q6_time_ru": "общие часы ET; события после собственной активации до конца блока; clock разделяет установленные события по open+5 <= cut; повторяемый PB имеет один голос сессии в области",
@@ -550,7 +579,7 @@
   },
   {
    "id": "EST:TS-SESSIONS-X",
-   "version": "1.0",
+   "version": "1.1",
    "sc_ref": [
     "T1",
     "§12.6"
@@ -558,7 +587,7 @@
    "grounds": "PROPOSAL",
    "question": "Q:TIME-SD-235",
    "profile": "PROFILE:TIME-SD-235",
-   "q1_formalised_part_ru": "окончательное расширение: в ядрах / установленные только вне ядер / неизвестно / нет события",
+   "q1_formalised_part_ru": "посещение после локального отката: в ядрах / установленные только вне ядер / неизвестно / нет события",
    "q2_target": "FIXED_HISTORICAL_SET",
    "q3_unit": "SESSION",
    "q4_case_set": [
@@ -568,7 +597,7 @@
     "CS:F-BREAK-ALL-1"
    ],
    "q4_denominator": "N_BASE_UNIQUE_MEMBERS",
-   "q5_outcome": "OUT:FINAL-X-1",
+   "q5_outcome": "OUT:TS-AFTER-PB",
    "q6_cut": "CUT:LAST-CLOSED-M5-1",
    "q6_time_ru": "общие часы ET; события после собственной активации до конца блока; clock разделяет установленные события по open+5 <= cut; повторяемый PB имеет один голос сессии в области",
    "q7_measure": "CATEGORY_SHARES",
@@ -899,7 +928,7 @@
      "surface": "INSPECTOR",
      "view": "ANY",
      "key": "X",
-     "text_ru": "окончательное расширение"
+     "text_ru": "куда доходила цена после отката"
     },
     {
      "surface": "INSPECTOR",
@@ -1022,7 +1051,7 @@
      "surface": "INSPECTOR",
      "view": "ANY",
      "key": "X",
-     "text_ru": "окончательное расширение"
+     "text_ru": "куда доходила цена после отката"
     },
     {
      "surface": "INSPECTOR",
@@ -1145,7 +1174,7 @@
      "surface": "INSPECTOR",
      "view": "ANY",
      "key": "X",
-     "text_ru": "окончательное расширение"
+     "text_ru": "куда доходила цена после отката"
     },
     {
      "surface": "INSPECTOR",
@@ -1263,7 +1292,7 @@
      "surface": "INSPECTOR",
      "view": "ANY",
      "key": "X",
-     "text_ru": "окончательное расширение"
+     "text_ru": "куда доходила цена после отката"
     },
     {
      "surface": "INSPECTOR",
@@ -1339,8 +1368,8 @@
    "grounds": "PROPOSAL",
    "estimand": "EST:TS-CORE-X",
    "claim_class": "DescriptiveClaim",
-   "subject_ru": "вся фиксированная семья F; окончательное расширение",
-   "statement_ru": "У {yes} из {N} сессий семьи окончательное расширение находится в указанной совместной области времени и SD; ещё у {unknown} присутствие не установлено.",
+   "subject_ru": "вся фиксированная семья F; посещение после локального отката",
+   "statement_ru": "У {yes} из {N} сессий семьи посещение после локального отката находится в указанной совместной области времени и SD; ещё у {unknown} присутствие не установлено.",
    "value_form": "BOUNDS_IF_UNKNOWN",
    "price_transfer": "M0_TODAY_EDGE",
    "acceptance": "PROPOSED_BY_EXECUTOR",
@@ -1387,7 +1416,7 @@
      "surface": "INSPECTOR",
      "view": "ANY",
      "key": "X",
-     "text_ru": "окончательное расширение"
+     "text_ru": "куда доходила цена после отката"
     },
     {
      "surface": "INSPECTOR",
@@ -1462,8 +1491,8 @@
    "grounds": "PROPOSAL",
    "estimand": "EST:TS-PEAK-X",
    "claim_class": "DescriptiveClaim",
-   "subject_ru": "вся фиксированная семья F; окончательное расширение",
-   "statement_ru": "У {yes} из {N} сессий семьи окончательное расширение находится в указанной совместной области времени и SD; ещё у {unknown} присутствие не установлено.",
+   "subject_ru": "вся фиксированная семья F; посещение после локального отката",
+   "statement_ru": "У {yes} из {N} сессий семьи посещение после локального отката находится в указанной совместной области времени и SD; ещё у {unknown} присутствие не установлено.",
    "value_form": "BOUNDS_IF_UNKNOWN",
    "price_transfer": "M0_TODAY_EDGE",
    "acceptance": "PROPOSED_BY_EXECUTOR",
@@ -1510,7 +1539,7 @@
      "surface": "INSPECTOR",
      "view": "ANY",
      "key": "X",
-     "text_ru": "окончательное расширение"
+     "text_ru": "куда доходила цена после отката"
     },
     {
      "surface": "INSPECTOR",
@@ -1585,8 +1614,8 @@
    "grounds": "PROPOSAL",
    "estimand": "EST:TS-REGION-X",
    "claim_class": "DescriptiveClaim",
-   "subject_ru": "вся фиксированная семья F; окончательное расширение",
-   "statement_ru": "У {yes} из {N} сессий семьи окончательное расширение находится в указанной совместной области времени и SD; ещё у {unknown} присутствие не установлено.",
+   "subject_ru": "вся фиксированная семья F; посещение после локального отката",
+   "statement_ru": "У {yes} из {N} сессий семьи посещение после локального отката находится в указанной совместной области времени и SD; ещё у {unknown} присутствие не установлено.",
    "value_form": "BOUNDS_IF_UNKNOWN",
    "price_transfer": "M0_TODAY_EDGE",
    "acceptance": "PROPOSED_BY_EXECUTOR",
@@ -1633,7 +1662,7 @@
      "surface": "INSPECTOR",
      "view": "ANY",
      "key": "X",
-     "text_ru": "окончательное расширение"
+     "text_ru": "куда доходила цена после отката"
     },
     {
      "surface": "INSPECTOR",
@@ -1707,7 +1736,7 @@
    "grounds": "PROPOSAL",
    "estimand": "EST:TS-SESSIONS-X",
    "claim_class": "DescriptiveClaim",
-   "subject_ru": "вся фиксированная семья F; окончательное расширение",
+   "subject_ru": "вся фиксированная семья F; посещение после локального отката",
    "statement_ru": "Из {N} сессий: в локальных ядрах {in_zones}, установленные только вне ядер {outside}, неизвестно {unknown}, без события {none}.",
    "value_form": "CATEGORY_SHARES",
    "price_transfer": "NONE",
@@ -1751,7 +1780,7 @@
      "surface": "INSPECTOR",
      "view": "ANY",
      "key": "X",
-     "text_ru": "окончательное расширение"
+     "text_ru": "куда доходила цена после отката"
     },
     {
      "surface": "INSPECTOR",
@@ -1875,7 +1904,7 @@
      "surface": "INSPECTOR",
      "view": "ANY",
      "key": "X",
-     "text_ru": "окончательное расширение"
+     "text_ru": "куда доходила цена после отката"
     },
     {
      "surface": "INSPECTOR",
@@ -2317,7 +2346,7 @@
    "surface": "API:/api/integration/time-sd",
    "path": "proof.time_sd.scale",
    "field_kind": "PARAMETER",
-   "target": "PB locality scale; X remains FINAL-X"
+   "target": "PB locality scale for source bottoms of both maps"
   },
   {
    "id": "FE:TS.35",
@@ -2347,7 +2376,7 @@
    "surface": "API:/api/integration/time-sd",
    "path": "proof.time_sd.maps.{*}.points[*].{i,v,k,b,kt,kn,open}",
    "field_kind": "MEASUREMENT",
-   "target": "verified PB-L or accepted FINAL-X coordinates"
+   "target": "verified PB-L coordinate or witnessed post-PB M5 visit at an exchange tick"
   },
   {
    "id": "FE:TS.38",

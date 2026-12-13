@@ -1,8 +1,8 @@
 {
   "kind": "implementation mapping; not a normative registry",
-  "date": "2026-10-23",
+  "date": "2026-10-24",
   "surface": "/23-5/",
-  "source": "docs/DR-LAB-23-5-TIME-SD.md",
+  "source": "docs/DR-LAB-23-5-POST-PULLBACK.md",
   "facets": [
     "FACET:CATEGORY",
     "FACET:PHASE",
@@ -122,17 +122,17 @@
     },
     {
       "carrier": "X finite constellation",
-      "event": "FINAL_X",
+      "event": "POST_PB_VISIT",
       "estimands": [
         "EST:TS-CORE-X"
       ],
       "profile": "PROFILE:TIME-SD-235",
       "set_role": "F",
-      "horizon": "own activation -> block end; exact declared ET window",
+      "horizon": "after own source L M5 close -> own block end; exact target ET window",
       "claim_class": "DescriptiveClaim",
       "note": "exact 0.3 IDR x 15 minute core, with known/possible members",
       "outcomes": [
-        "OUT:FINAL-X-1"
+        "OUT:TS-AFTER-PB"
       ],
       "denominators": {
         "EST:TS-CORE-X": "N_BASE_UNIQUE_MEMBERS"
@@ -148,17 +148,17 @@
     },
     {
       "carrier": "X price and time peaks",
-      "event": "FINAL_X",
+      "event": "POST_PB_VISIT",
       "estimands": [
         "EST:TS-PEAK-X"
       ],
       "profile": "PROFILE:TIME-SD-235",
       "set_role": "F",
-      "horizon": "own activation -> block end; exact declared ET window",
+      "horizon": "after own source L M5 close -> own block end; exact target ET window",
       "claim_class": "DescriptiveClaim",
       "note": "MAX of joint cell support, original second coordinate retained; not full-band union",
       "outcomes": [
-        "OUT:FINAL-X-1"
+        "OUT:TS-AFTER-PB"
       ],
       "denominators": {
         "EST:TS-PEAK-X": "N_BASE_UNIQUE_MEMBERS"
@@ -174,17 +174,17 @@
     },
     {
       "carrier": "X selected area and off-frame mass",
-      "event": "FINAL_X",
+      "event": "POST_PB_VISIT",
       "estimands": [
         "EST:TS-REGION-X"
       ],
       "profile": "PROFILE:TIME-SD-235",
       "set_role": "F",
-      "horizon": "own activation -> block end; exact declared ET window",
+      "horizon": "after own source L M5 close -> own block end; exact target ET window",
       "claim_class": "DescriptiveClaim",
       "note": "unique-case union in the explicitly named region; not peak concentration",
       "outcomes": [
-        "OUT:FINAL-X-1"
+        "OUT:TS-AFTER-PB"
       ],
       "denominators": {
         "EST:TS-REGION-X": "N_BASE_UNIQUE_MEMBERS"
@@ -200,17 +200,17 @@
     },
     {
       "carrier": "X residual categories",
-      "event": "FINAL_X",
+      "event": "POST_PB_VISIT",
       "estimands": [
         "EST:TS-SESSIONS-X"
       ],
       "profile": "PROFILE:TIME-SD-235",
       "set_role": "F",
-      "horizon": "own activation -> block end; exact declared ET window",
+      "horizon": "after own source L M5 close -> own block end; exact target ET window",
       "claim_class": "DescriptiveClaim",
       "note": "four disjoint categories of the full family; unknown remains unknown",
       "outcomes": [
-        "OUT:FINAL-X-1"
+        "OUT:TS-AFTER-PB"
       ],
       "denominators": {
         "EST:TS-SESSIONS-X": "N_BASE_UNIQUE_MEMBERS"

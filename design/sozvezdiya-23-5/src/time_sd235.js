@@ -9,29 +9,39 @@
   const tsInside = (q,v) => (v.k0==null||q.k>=v.k0)&&(v.k1==null||q.k<v.k1)&&(v.b0==null||q.b>=v.b0)&&(v.b1==null||q.b<v.b1);
   const tsMember = (z,q) => z.cell_mask.some(([k,b])=>q.k===k&&q.b===b);
   const TS_TRACE = [];
+  function tsPostPoints(p,scale){
+    const sources=new Map();for(const q of p.points.filter(q=>q.kt>=scale).sort((a,b)=>a.open-b.open||a.v-b.v||a.id.localeCompare(b.id)))if(!sources.has(q.case))sources.set(q.case,q);
+    const out=[];for(const w of p.sessions){const source=sources.get(w.id);if(!source)continue;
+      for(let i=0;i<p.grid.length;i++){const row=w.bars[i],t=p.grid[i]-5;if(!row||t<source.open+5)continue;
+        for(let k=Math.floor(10*row[2]/w.w);k<=Math.floor(10*row[1]/w.w);k++){const lo=Math.max(row[2],Math.ceil(k*w.w/10)),hi=Math.min(row[1],Math.ceil((k+1)*w.w/10)-1);if(lo>hi)continue;
+          out.push({id:w.id+'|AFTER|'+i+'|'+k,case:w.id,v:lo,open:t,k,b:Math.floor((t-p.context.formed)/15),source_point:source.id,episodes:[]});}}
+    }return out;
+  }
 
   async function tsVerify(r,q,ctx,F) {
     const p=r.proof,t=p.time_sd;
-    if(!t||t.version!=='DR-LAB-TIME-SD-1.0'||t.scale!==PB.scale)throw Error('Нет выпуска времени × SD выбранного масштаба');
+    if(!t||t.version!=='DR-LAB-TIME-SD-1.1'||t.scale!==PB.scale)throw Error('Нет выпуска времени × SD выбранного масштаба');
     const want={time_minutes:15,price_cells:3,price_cell_num:1,price_cell_den:10,atom_minutes:5,min_abs:4,min_frac_num:1,min_frac_den:20,projection:'MAX_KNOWN_JOINT_CELL',temporal_growth:false};
     if(JSON.stringify(t.definition)!==JSON.stringify(want))throw Error('Другая геометрия времени × SD');
     const source={...p};delete source.time_sd;delete source.time_sd_source;
     if(await cHash(source)!==p.time_sd_source)throw Error('Изменён исходный выпуск эпизодов');
     const known=new Set(F.M.map(m=>m.id)),w=new Map(p.sessions.map(s=>[s.id,s.w]));
     for(const ev of ['R','X']) {
-      const m=t.maps?.[ev];if(!m||m.event!==(ev==='R'?'PB_L':'FINAL_X'))throw Error('Подменён тип события '+ev);
-      const expected=ev==='R'?p.points.filter(v=>v.kt>=PB.scale):F.M.filter(v=>v.X.s==='known').map(v=>({id:v.id+'|FINAL-X',case:v.id,v:v.X.v,open:v.X.t,k:Math.floor(10*v.X.v/v.w),b:Math.floor((v.X.t-F.f)/15),episodes:[]}));
+      const m=t.maps?.[ev];if(!m||m.event!==(ev==='R'?'PB_L':'POST_PB_VISIT'))throw Error('Подменён тип события '+ev);
+      const expected=ev==='R'?p.points.filter(v=>v.kt>=PB.scale):tsPostPoints(p,PB.scale);
       if(JSON.stringify(m.points)!==JSON.stringify(expected))throw Error('Точки '+ev+' не совпадают с исходными событиями');
       const cellKeys=[...new Set(expected.map(v=>v.k+'|'+v.b))].sort();
       if(JSON.stringify(m.cells.map(v=>v.k+'|'+v.b).sort())!==JSON.stringify(cellKeys))throw Error('Неполная совместная таблица '+ev);
-      const checkRegion=v=>{
-        const qs=expected.filter(pt=>tsInside(pt,v)),ids=[...new Set(qs.map(pt=>pt.case))].sort(),later=new Set(qs.filter(pt=>pt.open+5>q.cut).map(pt=>pt.case)).size;
+      const indexed=new Map();for(const pt of expected){const key=pt.k+'|'+pt.b;if(!indexed.has(key))indexed.set(key,{k:pt.k,b:pt.b,ids:new Set(),late:new Set()});const c=indexed.get(key);c.ids.add(pt.case);if(pt.open+5>q.cut)c.late.add(pt.case);}
+      const checkedRegions=new Set(),checkRegion=v=>{
+        const key=JSON.stringify([v.k0,v.k1,v.b0,v.b1,v.members,v.possible,v.earlier,v.later,v.n_known,v.n_possible]);if(checkedRegions.has(key))return;checkedRegions.add(key);
+        const selected=[...indexed.values()].filter(c=>tsInside(c,v)),ids=[...new Set(selected.flatMap(c=>[...c.ids]))].sort(),later=new Set(selected.flatMap(c=>[...c.late])).size;
         if(JSON.stringify(ids)!==JSON.stringify(v.members)||v.n_known!==ids.length||v.earlier!==ids.length-later||v.later!==later||
            v.n_possible!==v.possible.length||new Set(v.possible).size!==v.possible.length||v.possible.some(id=>!known.has(id)||ids.includes(id)))throw Error('Состав/часы области '+ev+' не совпадают');
       };
       for(const v of [...m.cells,...m.cores,...m.price_peaks,...m.time_peaks,...m.regions])checkRegion(v);
       if(m.need!==Math.max(4,Math.ceil(F.N/20)))throw Error('Другая минимальная опора');
-      const densityCache=new Map(),support=(k,b)=>{const key=k+'|'+b;if(!densityCache.has(key))densityCache.set(key,new Set(expected.filter(v=>v.b===b&&v.k>=k-1&&v.k<=k+1).map(v=>v.case)).size);return densityCache.get(key);};
+      const densityCache=new Map(),support=(k,b)=>{const key=k+'|'+b;if(!densityCache.has(key))densityCache.set(key,new Set([-1,0,1].flatMap(d=>[...(indexed.get((k+d)+'|'+b)?.ids||[])])).size);return densityCache.get(key);};
       const candidates=new Map();
       for(const v of expected)for(const off of [-1,0,1]){
         const k=v.k+off,b=v.b,n=support(k,b);
@@ -73,13 +83,18 @@
     return r;
   }
 
+  const tsBundleCache=new WeakMap();
+  function tsBundleKey(est,p){return JSON.stringify([est,p.scale,p.zone_id,p.axis,p.index,p.source_id,p.target_id,p.k0,p.k1,p.b0,p.b1]);}
   function tsBundle(r,ev,kind,v) {
-    const est='EST:TS-'+kind+(kind==='LINK'?'':'-'+ev);
-    return pbBundle(r,est,p=>p.scale===PB.scale&&(kind==='CORE'?p.zone_id===v.zone_id:kind==='PEAK'?p.axis===v.axis&&p.index===v.index&&tsSame(p,v):kind==='LINK'?p.source_id===v.source_id&&p.target_id===v.target_id:tsSame(p,v)));
+    if(!r?.contract)return null;
+    if(!tsBundleCache.has(r)){const index=new Map();for(const b of r.contract.bundles){if(!b.estimand.startsWith('EST:TS-'))continue;const f=REVIEW.forms[b.estimand];if(f&&b.claim_form===f.id&&b.claim.claim_class===f.claim_class&&(b.admissible_claims||[]).includes(f.claim_class))index.set(tsBundleKey(b.estimand,parOf(b)),b);}tsBundleCache.set(r,index);}
+    const est='EST:TS-'+kind+(kind==='LINK'?'':'-'+ev),params={scale:PB.scale,k0:v.k0,k1:v.k1,b0:v.b0,b1:v.b1};
+    if(kind==='CORE')params.zone_id=v.zone_id;if(kind==='PEAK'){params.axis=v.axis;params.index=v.index;}if(kind==='LINK'){params.source_id=v.source_id;params.target_id=v.target_id;}
+    return tsBundleCache.get(r).get(tsBundleKey(est,params))||null;
   }
   function tsPass(F,ev,kind,v) {
     const r=F._pb,b=v&&tsBundle(r,ev,kind,v),pt=b?.estimates.find(e=>e.value_kind==='POINT'),bd=b?.estimates.find(e=>e.value_kind==='BOUNDS');
-    const p={candidate:true,estimand:'EST:TS-'+kind+(kind==='LINK'?'':'-'+ev),event_id:ev==='R'?'PB_L':'FINAL_X',pct:pt?100*pt.value:null,pctHi:bd?100*bd.upper:null,
+    const p={candidate:true,estimand:'EST:TS-'+kind+(kind==='LINK'?'':'-'+ev),event_id:ev==='R'?'PB_L':'POST_PB_VISIT',pct:pt?100*pt.value:null,pctHi:bd?100*bd.upper:null,
       yes_count:pt?.numerator||0,unknown_count:v?.n_possible||0,N:F.N,phrase:b?.claim.statement_ru||'Число ещё не опубликовано',horizon:'собственная активация → конец блока; указанное окно ET',bundle:b,region:v};
     if(b&&!TS_TRACE.some(q=>q.bundle===b.id))TS_TRACE.push({estimand:p.estimand,bundle:b.id,ev,kind,region:v,yes:p.yes_count,N:F.N});
     return p;
@@ -115,9 +130,9 @@
     const mi=new Map(F.M.map((m,i)=>[m.id,i])),ws=new Map((r?.proof.sessions||[]).map(w=>[w.id,w]));
     const ev={},zones={},zcell={};
     for(const e of ['R','X']) {
-      const m=t?.maps[e],pts=(m?.points||[]).map(q=>({ev:e,i:mi.get(q.case),m:F.M[mi.get(q.case)],pbid:e==='R'?q.id:null,source_id:q.id,t:q.open,k:q.k,b:q.b,p:F.u2p(q.v/ws.get(q.case).w)}));
+      const m=t?.maps[e],pts=(m?.points||[]).map(q=>({ev:e,i:mi.get(q.case),m:F.M[mi.get(q.case)],pbid:e==='R'?q.id:null,xpid:e==='X'?q.id:null,source_id:q.id,t:q.open,k:q.k,b:q.b,p:F.u2p(q.v/ws.get(q.case).w)}));
       const cells=new Map((m?.cells||[]).map(c=>[c.k+'|'+c.b,{k:c.k,b:c.b,list:c.members.map(id=>mi.get(id))}]));
-      ev[e]={event_id:e==='R'?'PB_L':'FINAL_X',pts,cells,P:new Map((m?.price_peaks||[]).map(v=>[v.index,v.n_known])),T:new Map((m?.time_peaks||[]).map(v=>[v.index,v.n_known])),
+      ev[e]={event_id:e==='R'?'PB_L':'POST_PB_VISIT',pts,cells,P:new Map((m?.price_peaks||[]).map(v=>[v.index,v.n_known])),T:new Map((m?.time_peaks||[]).map(v=>[v.index,v.n_known])),
         known:new Set(pts.map(q=>q.m.id)).size,unknown:m?.sessions.UNKNOWN||0,none:m?.sessions.NONE||0};
       const zs=(m?.cores||[]).map(z=>({...z,event_id:e,n_zone:z.n_known,p_snapshot:z.n_known/F.N,member_session_ids:z.members}));
       zones[e]={zones:zs,unknown_count:ev[e].unknown,no_event_count:ev[e].none};zcell[e]=new Map();
@@ -137,9 +152,9 @@
     PB.model.cloud={...F,_cl:null,ev};return {...ctx,F:PB.model.cloud};
   };
   pbProjectionContext = function(ctx) {
-    const F=ctx.F;if(!F?._ts?.maps)return ctx;const ev={};
-    for(const e of ['R','X']){const by=new Map();for(const q of F.ev[e].pts){const peak=F._ts.maps[e].price_peaks.find(v=>v.index===q.k);if(!peak||!tsInside(q,peak))continue;const key=q.k+'|'+q.m.id,old=by.get(key);if(!old||old.t<q.t)by.set(key,q);}ev[e]={...F.ev[e],pts:[...by.values()]};}
-    return {...ctx,F:{...F,ev}};
+    const F=ctx.F;if(!F?._ts?.maps)return ctx;if(F._projection)return {...ctx,F:F._projection};const ev={};
+    for(const e of ['R','X']){const by=new Map(),peaks=new Map(F._ts.maps[e].price_peaks.map(v=>[v.index,v]));for(const q of F.ev[e].pts){const peak=peaks.get(q.k);if(!peak||!tsInside(q,peak))continue;const key=q.k+'|'+q.m.id,old=by.get(key);if(!old||old.t<q.t)by.set(key,q);}ev[e]={...F.ev[e],pts:[...by.values()]};}
+    F._projection={...F,ev};return {...ctx,F:F._projection};
   };
   pbRange = function(ctx,lo,hi) {
     const t=tsData(ctx),F=ctx.F;if(!t||!F)return [lo,hi];
@@ -153,6 +168,7 @@
     if(h.k==='pbtcell')return {...h,k:'tcell'};
     if(h.k==='pbarea')return {...h,k:'area'};
     if(h.k==='pbpt'){const q=PB.model?.F.ev.R.pts.find(q=>q.pbid===h.id);return q?{...h,k:'pt',ev:'R',i:q.i,q}:h;}
+    if(h.k==='pbxpt'){const q=PB.model?.F.ev.X.pts.find(q=>q.xpid===h.id);return q?{...h,k:'pt',ev:'X',i:q.i,q}:h;}
     return h;
   };
   pbSemanticHit = function(h) {
@@ -163,6 +179,7 @@
     if(h.k==='unk')return {...h,k:'pbunk'};
     if(h.k==='area')return {...h,k:'pbarea'};
     if(h.k==='pt'&&h.q?.pbid)return {k:'pbpt',id:h.q.pbid,same:new Set(h.same).size,ev:'R'};
+    if(h.k==='pt'&&h.q?.xpid)return {k:'pbxpt',id:h.q.xpid,i:h.q.i,ev:'X'};
     return h;
   };
   pbZonePass = (F,z)=>tsPass(F,'R','CORE',z);
@@ -180,11 +197,14 @@
       html+='<div class="is">'+(c.state==='COMPLETED'?lbl('FF:PB-TODAY','COMPLETED',{top:w.top,h:clk(c.h_open),t:clk(c.b_close)}):c.state==='IN_ZONE_NOT_UPDATED'?lbl('FF:PB-TODAY','IN_ZONE_NOT_UPDATED',{top:w.top,h:clk(c.h_open)}):lbl('FF:PB-TODAY','NONE'))+'</div>';
       const links=F._ts.links.filter(v=>v.source_id===z.zone_id&&v.n_known+v.n_possible>0);
       if(links.length)html+='<div class="ih">'+tsLabel('after')+'</div>'+links.map(v=>{const p=tsPass(F,'R','LINK',v),target=F.zones.X.zones.find(q=>q.zone_id===v.target_id);return '<div class="is" data-ts-est="EST:TS-LINK" data-ts-bundle="'+(p.bundle?.id||'')+'">'+esc((target?.label||'область')+' · '+tsPlace(F,v))+' · <b>'+ppTxt(p,true)+'</b></div>';}).join('')+'<div class="is k">'+tsLabel('source')+'</div>';
-    }else html+='<div class="is">'+zst(rel.status)+'</div>';
+    }
     return html;
   }
   const tsOldInspector=pbInspector;
-  pbInspector=function(ctx,h){if(h?.k==='pbpt')return tsOldInspector(ctx,h);if(h?.k==='pbzone')return tsZoneInspector(ctx,h);if(h?.k==='pbunk')return pbUnknownHtml(ctx);return pbRegionInspector(ctx,h);};
+  function tsVisitInspector(ctx,h){const F=pbMapContext(ctx).F,p=F?._pb?.proof,q=F?._ts?.maps.X.points.find(q=>q.id===h.id),source=p?.points.find(s=>s.id===q?.source_point);if(!q||!source)return '<div class="is">'+esc(pbStatus(ctx))+'</div>';
+    return '<div class="ih" style="color:'+cfg.X+'">'+esc(pbDate(q.case))+' · '+tsLabel('X')+'</div><div class="is">'+band(q.k,q.k+1)+' SD · '+clk(q.open)+'–'+clk(q.open+5)+'</div><div class="is">После дна отката '+sd(source.v/rWidth(F,q.case))+' SD · '+clk(source.open)+'–'+clk(source.open+5)+'</div><div class="is k">Посещение установлено диапазоном этой M5; порядок внутри свечи не предполагается.</div>';
+  }
+  pbInspector=function(ctx,h){if(h?.k==='pbxpt')return tsVisitInspector(ctx,h);if(h?.k==='pbpt')return tsOldInspector(ctx,h);if(h?.k==='pbzone')return tsZoneInspector(ctx,h);if(h?.k==='pbunk')return pbUnknownHtml(ctx);return pbRegionInspector(ctx,h);};
   pbUnknownHtml=function(ctx){const F=pbMapContext(ctx).F;if(!F?._ts?.maps)return '<div class="is">'+esc(pbStatus(ctx))+'</div>';
     return '<div class="ih">Не распределено по координатам</div>'+['R','X'].map(ev=>{const b=tsCategories(F,ev);return (b?.estimates[0].categories||[]).filter(c=>['UNKNOWN','NONE'].includes(c.category)).map(c=>'<div class="is" data-ts-est="'+b.estimand+'" data-ts-bundle="'+b.id+'">'+ev+' · '+tsLabel(c.category)+' · '+pct(100*c.count/F.N)+'</div>').join('');}).join('');};
   pbJointXTip=(ctx,h)=>tsZoneInspector(ctx,{...h,ev:'X'});
@@ -202,8 +222,8 @@
     const all=['R','X'].flatMap(ev=>F.zones[ev].zones.map((z,i)=>({ev,z,i}))).sort((a,b)=>a.z.time_start-b.z.time_start||b.z.n_known-a.z.n_known),sl=sliceOf(ctx);let sep=false;
     for(const {ev,z,i}of all){
       if(!sep&&z.time_end>sl){out+='<div class="p24-now"><span></span>сейчас '+clk(sl)+'<span></span></div>';sep=true;}
-      const p=tsPass(F,ev,'CORE',z),rel=t.today[ev][i],status=ev==='R'?lbl('FF:PB-TODAY',rel.clock):zst(rel.status);
-      const look=ev==='R'?(rel.clock==='PAST'?'IMPOSSIBLE':'POSSIBLE'):rel.status;
+      const p=tsPass(F,ev,'CORE',z),rel=t.today[ev][i],status=lbl('FF:PB-TODAY',rel.clock);
+      const look=rel.clock==='PAST'?'IMPOSSIBLE':'POSSIBLE';
       out+=link({k:'pbzone',ev,i},'<span class="t"><span><span class="zt">'+clk(z.time_start)+'–'+clk(z.time_end)+'</span> <i class="zn" style="color:'+cfg[ev]+'">'+z.label+'</i></span><span class="p21-sub">'+band(z.price_low,z.price_high)+' SD · '+status+'</span></span><b class="zp">'+ppTxt(p,true)+'</b>','mc zst-'+look,null,p.phrase).replace('data-l21=','data-ts-est="'+p.estimand+'" data-ts-bundle="'+p.bundle.id+'" data-l21=');
     }
     if(!sep)out+='<div class="p24-now"><span></span>'+(sl>=F.end?'блок закончен':'сейчас '+clk(sl))+'<span></span></div>';
@@ -215,7 +235,7 @@
 
   pbGeom=function(ctx,r){const F=pbMapContext(ctx).F,p=r.proof;return {W:new Map(p.sessions.map(w=>[w.id,w])),E:new Map(p.episodes.map(e=>[e.id,e])),P:new Map(p.points.map(q=>[q.id,q])),zones:(F._ts?.maps?.R.cores||[]).map((z,i)=>({z,i,pts:p.points.filter(q=>q.kt>=PB.scale&&tsInside(q,z)).map(q=>({q,x:V.X(q.open+2.5),y:V.Y(F.u2p(q.v/p.sessions.find(w=>w.id===q.case).w))}))}))};};
   const tsOldDetail=pbDetail;
-  pbDetail=function(ctx,h){if(h.k==='pbpt')return tsOldDetail(ctx,h);if(h.k==='pbunk')return {head:'Не распределено по координатам',body:pbUnknownHtml(ctx)};const F=pbMapContext(ctx).F,ev=h.ev||st.ev;
+  pbDetail=function(ctx,h){if(h.k==='pbxpt')return {head:tsLabel('X'),body:tsVisitInspector(ctx,h)};if(h.k==='pbpt')return tsOldDetail(ctx,h);if(h.k==='pbunk')return {head:'Не распределено по координатам',body:pbUnknownHtml(ctx)};const F=pbMapContext(ctx).F,ev=h.ev||st.ev;
     if(h.k==='pbzone'){const z=F.zones[ev].zones[h.i];if(!z)return {head:'Время × SD',body:''};let body=tsZoneInspector(ctx,h);
       body+='<div class="dt">Истории этого ядра</div>'+F._ts.maps[ev].points.filter(q=>tsInside(q,z)).map(q=>ev==='R'?'<div class="is" data-pbpt="'+esc(q.id)+'">'+esc(pbDate(q.case))+' · '+clk(q.open)+' · '+sd(q.v/rWidth(F,q.case))+'</div>':'<div class="is">'+esc(pbDate(q.case))+' · '+clk(q.open)+' · '+sd(q.v/rWidth(F,q.case))+'</div>').join('');
       return {head:z.label+' · '+tsLabel(ev),body};}
@@ -223,7 +243,7 @@
   };
   function rWidth(F,id){return F._pb.proof.sessions.find(w=>w.id===id).w;}
   pbCards=function(g,ctx){if(!pullbackMode())return false;const F=pbMapContext(ctx).F;if(!F?._ts?.maps)return false;drawHeat('dcR',F,ctx,'R');drawHeat('dcX',F,ctx,'X');return true;};
-  function tsHills(F,ev){return F.zones[ev].zones.map((z,i)=>{const cases=new Map();for(const q of F.ev[ev].pts)if(tsMember(z,q)){if(!cases.has(q.m.id))cases.set(q.m.id,new Set());cases.get(q.m.id).add(q.t+2.5);}const pts=[];let pk=0,pkT=z.time_start;for(let t=z.time_start;t<=z.time_end+.01;t+=1.5){let d=0;for(const times of cases.values())d+=Math.max(...[...times].map(u=>Math.exp(-((t-u)**2)/(2*7**2))));pts.push([t,d]);if(d>pk){pk=d;pkT=t;}}return {z,i,pts,pk,pkT,b0:z.b0,b1:z.b1,cases:cases.size};});}
+  function tsHills(F,ev){F._tsH=F._tsH||{};if(F._tsH[ev])return F._tsH[ev];return F._tsH[ev]=F.zones[ev].zones.map((z,i)=>{const cases=new Map();for(const q of F.ev[ev].pts)if(tsMember(z,q)){if(!cases.has(q.m.id))cases.set(q.m.id,new Set());cases.get(q.m.id).add(q.t+2.5);}const pts=[];let pk=0,pkT=z.time_start;for(let t=Math.min(...[...cases.values()].flatMap(s=>[...s]))-21;t<=Math.max(...[...cases.values()].flatMap(s=>[...s]))+21+.01;t+=1.5){let d=0;for(const times of cases.values())d+=Math.max(...[...times].map(u=>Math.exp(-((t-u)**2)/(2*7**2))));pts.push([t,d]);if(d>pk){pk=d;pkT=t;}}return {z,i,pts,pk,pkT,b0:z.b0,b1:z.b1,cases:cases.size};});}
   const tsOldLink=linkOf;
   linkOf=function(ctx){const F=ctx.F,h=hv();if(!F?._ts?.maps||!h||!['pcell','tcell'].includes(h.k))return tsOldLink(ctx);
     V.lk=null;const ev=h.ev||st.ev,axis=h.k==='pcell'?'price':'time',index=h.k==='pcell'?h.k0:h.b0,v=F._ts.maps[ev][axis+'_peaks'].find(v=>v.index===index);if(!v)return;
@@ -243,3 +263,5 @@
   detBody=function(ctx,o){if(pullbackMode()&&o&&['zone','pcell','tcell','area'].includes(o.k))return pbDetail(ctx,pbSemanticHit(o));if(pullbackMode()&&o?.k==='pt')return tsOldDetBody({...ctx,F:tsFinalFamily(ctx.F)},o);return tsOldDetBody(ctx,o);};
   const tsOldMember=memberHtml;
   memberHtml=function(F,m){return tsOldMember(pullbackMode()?tsFinalFamily(F):F,m);};
+  const tsOldPinnedMember=pinnedMember;
+  pinnedMember=function(ctx){const h=st.hover||st.pin;if(!pullbackMode()||h?.k!=='pbxpt')return tsOldPinnedMember(ctx);const F=pbMapContext(ctx).F,q=F._ts.maps.X.points.find(q=>q.id===h.id),s=F._pb.proof.points.find(s=>s.id===q?.source_point);if(!q||!s)return null;const m=F.M.find(m=>m.id===q.case);return {...m,R:{s:'known',v:s.v,t:s.open,ties:[s.open]},X:{s:'known',v:q.v,t:q.open,ties:[q.open]}};};

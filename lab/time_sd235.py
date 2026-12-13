@@ -1,6 +1,6 @@
 """23.5, approved 2026-10-22 plan: local time x SD cores and peak projections.
 
-PB-L and FINAL-X remain named outcomes. F is immutable; one case votes once in a region.
+PB-L and subsequent same-case path visits are the two named outcomes. F is immutable; one case votes once in a region.
 No temporal dilation/connected-component growth: every core is exactly 0.3 IDR x 15 minutes.
 The old PB packet is retained as verified source evidence; only EST:TS-* describes the new carriers.
 """
@@ -17,12 +17,13 @@ import contract as C
 import integration24 as I
 import pullbacks24 as P
 import scene24 as S
+from post_pullback235 import observations as post_observations
 
-VERSION = "DR-LAB-TIME-SD-1.0"
+VERSION = "DR-LAB-TIME-SD-1.1"
 PROFILE = "PROFILE:TIME-SD-235"
 ROUTE = "/api/integration/time-sd"
 CODE_REVISION = hashlib.sha256(b"".join((Path(__file__).parent / f).read_bytes().replace(b"\r\n", b"\n")
-    for f in ("time_sd235.py", "time_sd235_ref.py", "pullbacks24.py", "pullbacks_ref.py"))).hexdigest()
+    for f in ("time_sd235.py", "time_sd235_ref.py", "post_pullback235.py", "post_pullback235_ref.py", "pullbacks24.py", "pullbacks_ref.py"))).hexdigest()
 _lock = threading.RLock()
 _OUT = OrderedDict()
 
@@ -113,35 +114,39 @@ def local_centres(points, N, first_b, last_b):
 
 
 def event_points(proof, fam, scale):
-    formed = proof["context"]["formed"]
-    return dict(R=[copy.deepcopy(q) for q in proof["points"] if q["kt"] >= scale],
-                X=[dict(id=m["id"] + "|FINAL-X", case=m["id"], v=m["X"]["v"], open=m["X"]["t"],
-                        k=(10 * m["X"]["v"]) // m["w"], b=(m["X"]["t"] - formed) // 15, episodes=[])
-                   for m in fam["members"] if m["X"]["s"] == "known"])
+    return dict(R=[copy.deepcopy(q) for q in proof['points'] if q['kt']>=scale],
+                X=post_observations(proof,scale,P.uncertainty(proof,fam,scale))[0])
 
 
 def event_map(ev, points, possible, proof, fam, scale, requested):
     ctx = proof["context"]; cut, N = ctx["cut"], ctx["N"]
     formed, end = ctx["formed"], ctx["end"]
     widths = {m["id"]: m["w"] for m in fam["members"]}
-    cache = {}
+    cache = {};by_cell=defaultdict(list);by_m5=defaultdict(set);known_cells=defaultdict(set);late_cells=defaultdict(set)
+    for q in points:
+        key=(q['k'],q['b']);by_cell[key].append(q);by_m5[q['k'],q['open']].add(q['case']);known_cells[key].add(q['case'])
+        if q['open']+5>cut:late_cells[key].add(q['case'])
     def get(box):
         key = tuple(box)
-        if key not in cache: cache[key] = region(points, possible, widths, box, cut)
+        if key not in cache:
+            keys=[c for c in by_cell if inside(dict(k=c[0],b=c[1]),box)]
+            yes=set().union(*(known_cells[c] for c in keys));late=set().union(*(late_cells[c] for c in keys))
+            unk=sorted(cid for cid,rects in possible.items() if cid not in yes and possible_hit(rects,box,widths[cid]))
+            cache[key]=dict(zip(('k0','k1','b0','b1'),box),members=sorted(yes),possible=unk,n_known=len(yes),n_possible=len(unk),earlier=len(yes-late),later=len(late))
         return copy.deepcopy(cache[key])
     cells = sorted({(q["k"], q["b"]) for q in points}, key=lambda q: (q[1], q[0]))
     joint = [dict(k=k, b=b, **get([k, k + 1, b, b + 1])) for k, b in cells]
     m5 = []
     for k, t in sorted({(q["k"], q["open"]) for q in points}, key=lambda q: (q[1], q[0])):
-        ids = sorted({q["case"] for q in points if q["k"] == k and q["open"] == t})
+        ids = sorted(by_m5[k,t])
         m5.append(dict(k=k, open=t, members=ids, n_known=len(ids)))
     first_b = (fam["key"]["window"][0] - formed) // 15
     anchors, need = local_centres(points, N, first_b, (end - 5 - formed) // 15)
     cores = []
     for i, (k, b, d) in enumerate(anchors):
         box = [k - 1, k + 2, b, b + 1]; v = get(box)
-        use = [q for q in points if inside(q, box)]
-        zid = hashlib.sha1(f"{VERSION}|{fam['snapshot_id']}|{ev}|{scale if ev=='R' else 0}|{k}|{b}".encode()).hexdigest()[:16]
+        use = sum((by_cell.get((j,b),[]) for j in range(k-1,k+2)),[])
+        zid = hashlib.sha1(f"{VERSION}|{fam['snapshot_id']}|{ev}|{scale}|{k}|{b}".encode()).hexdigest()[:16]
         cores.append(dict(**v, zone_id=zid, label=ev + str(i + 1), anchor=[k, b], apex_D=d,
                           cell_mask=[[j, b] for j in range(k - 1, k + 2)], n_points=len(use),
                           n_episodes=len({e for q in use for e in q["episodes"] if next((p["kt"] for p in proof["episodes"] if p["id"]==e), 0)>=scale}),
@@ -166,7 +171,7 @@ def event_map(ev, points, possible, proof, fam, scale, requested):
     union = {cid for z in cores for cid in z["members"]}
     known = {q["case"] for q in points}; unknown = set(possible) - known
     cats = dict(IN_ZONES=len(union), OUTSIDE=len(known-union), UNKNOWN=len(unknown), NONE=N-len(known)-len(unknown))
-    return dict(event="PB_L" if ev=="R" else "FINAL_X", need=need, points=points, m5=m5, cells=joint, cores=cores,
+    return dict(event="PB_L" if ev=="R" else "POST_PB_VISIT", need=need, points=points, m5=m5, cells=joint, cores=cores,
                 price_peaks=price, time_peaks=time, regions=regions, sessions=cats)
 
 
@@ -209,7 +214,6 @@ def following(source, target, points, possible, proof):
 
 
 def today_cores(proof,fam,maps,scale):
-    from zonemap24 import status as x_status
     T=proof['today'];grid=proof['grid'];formed=proof['context']['formed'];cut=T['cut'];out={}
     for ev,m in maps.items():
         values=[]
@@ -232,17 +236,16 @@ def today_cores(proof,fam,maps,scale):
                 if done:
                     e=min(done,key=lambda e:e['b_close']);completion=dict(state='COMPLETED',b_close=e['b_close'],h_open=e['h_open'])
                 elif waiting:completion=dict(state='IN_ZONE_NOT_UPDATED',h_open=max(e['h_open'] for e in waiting))
-            else:
-                old=fam['today']['zones']['X']
-                status='STATUS_UNKNOWN' if old['state']=='unknown' else x_status(z['cell_mask'],'X',tuple(old['q']) if old.get('q') else None,old.get('v10'),T['w'],cut,formed,proof['context']['end']-5)
+            # A path can revisit a cell after a new local pullback. A farther provisional FINAL-X cannot exclude it.
             values.append(dict(zone_id=z['zone_id'],clock=clock,history_clock=history_clock,visit=visit,completion=completion,status=status))
         out[ev]=values
     return out
 
 
 def derive(proof, fam, scale=1, requested=None, linked=None):
-    points=event_points(proof,fam,scale)
-    poss=dict(R=P.uncertainty(proof,fam,scale),X=x_possible(fam))
+    rp=P.uncertainty(proof,fam,scale);xp,xu=post_observations(proof,scale,rp)
+    points=dict(R=[copy.deepcopy(q) for q in proof['points'] if q['kt']>=scale],X=xp)
+    poss=dict(R=rp,X=xu)
     maps={ev:event_map(ev,points[ev],poss[ev],proof,fam,scale,requested) for ev in ('R','X')}
     links=[following(z,t,points['R'],poss['R'],proof) for z in maps['R']['cores'] for t in maps['X']['cores']]
     if linked:

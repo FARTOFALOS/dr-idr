@@ -11,8 +11,9 @@ import math
 from collections import defaultdict, OrderedDict
 from functools import lru_cache
 import pullbacks_ref as PR
+import post_pullback235_ref as POST
 
-VERSION='DR-LAB-TIME-SD-1.0'
+VERSION='DR-LAB-TIME-SD-1.1'
 _UNC=OrderedDict()
 
 
@@ -75,21 +76,23 @@ def possible_x(m,grid,formed,box):
 def tables(p,fam,scale):
     f=p['context']['formed']
     return {'R':[dict(q) for q in p['points'] if q['kt']>=scale],
-            'X':[dict(id=m['id']+'|FINAL-X',case=m['id'],v=m['X']['v'],open=m['X']['t'],
-                      k=(10*m['X']['v'])//m['w'],b=(m['X']['t']-f)//15,episodes=[])
-                 for m in fam['members'] if m['X']['s']=='known']}
+            'X':POST.points(p,scale)}
 
 
-def region_reference(ev,pts,box,p,fam,unc):
+def region_reference(ev,pts,box,p,fam,unc,post=None,index=None):
     yes=set();late=set()
-    for q in pts:
-        if in_box(q['k'],q['b'],box):
-            yes.add(q['case'])
-            if q['open']+5>p['context']['cut']:late.add(q['case'])
+    if index is None:
+        for q in pts:
+            if in_box(q['k'],q['b'],box):
+                yes.add(q['case'])
+                if q['open']+5>p['context']['cut']:late.add(q['case'])
+    else:
+        for (k,b),(known,later) in index.items():
+            if in_box(k,b,box):yes.update(known);late.update(later)
     unknown=[]
     for m in fam['members']:
         if m['id'] in yes:continue
-        hit=possible_r(unc[m['id']],box,m['w']) if ev=='R' and m['id'] in unc else possible_x(m,fam['grid'],p['context']['formed'],box) if ev=='X' else False
+        hit=possible_r(unc[m['id']],box,m['w']) if ev=='R' and m['id'] in unc else POST.possible(post[1][m['id']],p,post[0],box) if ev=='X' else False
         if hit:unknown.append(m['id'])
     return (sorted(yes),sorted(unknown),len(yes),len(unknown),len(yes-late),len(late))
 
@@ -97,8 +100,10 @@ def region_reference(ev,pts,box,p,fam,unc):
 def core_centres(pts,N,first,last):
     # Direct query of cases per rectangular footprint, not a dilation, convolution or connected region.
     anchors=sorted({(q['k']+off,q['b']) for q in pts for off in [-1,0,1] if first<=q['b']<=last},key=lambda c:(c[1],c[0]))
+    memberships=defaultdict(set)
+    for q in pts:memberships[q['k'],q['b']].add(q['case'])
     @lru_cache(None)
-    def n(k,b):return len({q['case'] for q in pts if first<=b<=last and q['b']==b and k-1<=q['k']<=k+1})
+    def n(k,b):return len(set().union(*(memberships.get((j,b),set()) for j in range(k-1,k+2)))) if first<=b<=last else 0
     candidates=[]
     for k,b in anchors:
         support=n(k,b)
@@ -158,19 +163,22 @@ def check(p,fam,requested=None,linked=None):
     ck(scale in (1,2,3,6),'scale')
     if errors:return dict(outcome='FAIL',errors=errors,checked=checked)
     ck(ts.get('definition')==dict(time_minutes=15,price_cells=3,price_cell_num=1,price_cell_den=10,atom_minutes=5,min_abs=4,min_frac_num=1,min_frac_den=20,projection='MAX_KNOWN_JOINT_CELL',temporal_growth=False),'frozen definition')
-    pts=tables(p,fam,scale);unc=r_uncertainty(p,scale)
+    pts=tables(p,fam,scale);unc=r_uncertainty(p,scale);post=(POST.prepare(p,scale,unc),{w['id']:w for w in p['sessions']})
     rkeys=('members','possible','n_known','n_possible','earlier','later')
     first=(fam['key']['window'][0]-ctx['formed'])//15;last=(ctx['end']-5-ctx['formed'])//15
     for ev in ('R','X'):
         m=ts.get('maps',{}).get(ev,{})
-        ck(m.get('event')==('PB_L' if ev=='R' else 'FINAL_X'),ev+' event identity')
+        ck(m.get('event')==('PB_L' if ev=='R' else 'POST_PB_VISIT'),ev+' event identity')
         ck(m.get('points')==pts[ev],ev+' source points')
         ck(m.get('need')==max(4,(ctx['N']+19)//20),ev+' minimum support')
         cells=sorted({(q['k'],q['b']) for q in pts[ev]},key=lambda q:(q[1],q[0]))
         ck([(v['k'],v['b']) for v in m.get('cells',[])]==cells,ev+' joint cell coverage')
-        ms=[]
+        ms=[];cell_index=defaultdict(lambda:(set(),set()));m5=defaultdict(set)
+        for q in pts[ev]:
+            cell_index[q['k'],q['b']][0].add(q['case']);m5[q['k'],q['open']].add(q['case'])
+            if q['open']+5>ctx['cut']:cell_index[q['k'],q['b']][1].add(q['case'])
         for k,t in sorted({(q['k'],q['open']) for q in pts[ev]},key=lambda q:(q[1],q[0])):
-            ids=sorted({q['case'] for q in pts[ev] if q['k']==k and q['open']==t})
+            ids=sorted(m5[k,t])
             ms.append(dict(k=k,open=t,members=ids,n_known=len(ids)))
         ck(m.get('m5')==ms,ev+' M5 cells')
         centres=core_centres(pts[ev],ctx['N'],first,last)
@@ -179,7 +187,7 @@ def check(p,fam,requested=None,linked=None):
             k,b=z['anchor'];box=[k-1,k+2,b,b+1]
             ck([z[n] for n in ('k0','k1','b0','b1')]==box and z['cell_mask']==[[j,b] for j in range(k-1,k+2)],ev+' finite core mask')
             ck((z['price_low'],z['price_high'],z['time_start'],z['time_end'])==(k-1,k+2,ctx['formed']+15*b,ctx['formed']+15*(b+1)),ev+' core bounds')
-            zid=hashlib.sha1(f"{VERSION}|{fam['snapshot_id']}|{ev}|{scale if ev=='R' else 0}|{k}|{b}".encode()).hexdigest()[:16]
+            zid=hashlib.sha1(f"{VERSION}|{fam['snapshot_id']}|{ev}|{scale}|{k}|{b}".encode()).hexdigest()[:16]
             ck(z['zone_id']==zid and z['label']==ev+str(index+1),ev+' core identity')
             use=[q for q in pts[ev] if in_box(q['k'],q['b'],box)]
             links={eid for q in use for eid in q['episodes']};epis={e['id'] for e in p['episodes'] if e['kt']>=scale}
@@ -190,18 +198,18 @@ def check(p,fam,requested=None,linked=None):
             for index in sorted({c[coordinate] for c in cells}):
                 pool=[c for c in cells if c[coordinate]==index]
                 def rank(c):
-                    support=len({q['case'] for q in pts[ev] if (q['k'],q['b'])==c})
+                    support=len(cell_index[c][0])
                     return (-support,c[1]) if axis=='price' else (-support,abs(2*c[0]+1),c[0])
                 k,b=min(pool,key=rank);expected.append((axis,index,k,k+1,b,b+1))
             ck([tuple(v[n] for n in ('axis','index','k0','k1','b0','b1')) for v in m.get(axis+'_peaks',[])]==expected,ev+' '+axis+' peak selection')
         for v in m.get('cores',[])+m.get('cells',[])+m.get('price_peaks',[])+m.get('time_peaks',[])+m.get('regions',[]):
             box=[v[n] for n in ('k0','k1','b0','b1')]
-            ck(tuple(v[n] for n in rkeys)==region_reference(ev,pts[ev],box,p,fam,unc),ev+' membership/unknown/clock '+str(box))
+            ck(tuple(v[n] for n in rkeys)==region_reference(ev,pts[ev],box,p,fam,unc,post,cell_index),ev+' membership/unknown/clock '+str(box))
         expected_regions={(k,k+1,None,None) for k,_ in cells}|{(None,k+1,None,None) for k,_ in cells}|{(k,None,None,None) for k,_ in cells}|{(None,None,b,b+1) for b in range((ctx['end']-ctx['formed'])//15)}
         if requested is not None:expected_regions|={tuple(requested),(requested[0],requested[1],None,None),(None,None,requested[2],requested[3])}
         ck({tuple(v[n] for n in ('k0','k1','b0','b1')) for v in m.get('regions',[])}==expected_regions,ev+' region coverage')
         known={q['case'] for q in pts[ev]};inz={cid for z in m.get('cores',[]) for cid in z['members']}
-        unknown=set(unc)-known if ev=='R' else {v['id'] for v in fam['members'] if v['X']['s']=='unknown'}
+        unknown=set(unc)-known if ev=='R' else {w['id'] for w in p['sessions'] if w['id'] not in known and POST.possible(w,p,post[0],[None,None,None,None])}
         cats=dict(IN_ZONES=len(inz),OUTSIDE=len(known-inz),UNKNOWN=len(unknown),NONE=ctx['N']-len(known)-len(unknown))
         ck(m.get('sessions')==cats,ev+' categories')
     sources={z['zone_id']:z for z in ts['maps']['R']['cores']};targets={z['zone_id']:z for z in ts['maps']['X']['cores']}
@@ -238,14 +246,6 @@ def check(p,fam,requested=None,linked=None):
                 wait=[e for e in es if e['status']=='NOT_YET']
                 if done:comp=dict(state='COMPLETED',b_close=done[0]['b_close'],h_open=done[0]['h_open'])
                 elif wait:comp=dict(state='IN_ZONE_NOT_UPDATED',h_open=max(e['h_open'] for e in wait))
-            else:
-                rows=[(close,row) for close,row in zip(p['grid'],T['bars']) if close>T['act']]
-                if any(row is None for _,row in rows):status='STATUS_UNKNOWN'
-                else:
-                    peak=max((row[1] for _,row in rows),default=None)
-                    first=next((close for close,row in rows if row[1]==peak),None)
-                    location=((10*peak)//T['w'],(first-5-formed)//15) if first is not None else None
-                    if location in mask:status='HOLDS'
-                    else:status='POSSIBLE' if any((peak is None or (k+1)*T['w']>10*peak) and formed+15*b+10>=cut and formed+15*b<=ctx['end']-5 for k,b in mask) and cut<=ctx['end']-5 else 'IMPOSSIBLE'
+            # Visit history is repeatable; the provisional final extreme does not prohibit another visit.
             ck(a==dict(zone_id=z['zone_id'],clock=clock,history_clock=history,visit=v,completion=comp,status=status),ev+' today joint place/completion/finality')
     return dict(outcome='FAIL' if errors else 'PASS',errors=errors,checked=checked)

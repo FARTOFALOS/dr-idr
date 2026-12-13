@@ -33,7 +33,7 @@ for carrier in mapping['bindings']:
             assert e['q4_denominator']=='N_BASE_UNIQUE_MEMBERS'
         if metric.startswith('EST:TS-'):
             assert e['q4_denominator']=='N_BASE_UNIQUE_MEMBERS'
-            assert e['q5_outcome']==('OUT:TS-POST-L' if metric=='EST:TS-LINK' else 'OUT:PB-L-1' if metric.endswith('-R') else 'OUT:FINAL-X-1')
+            assert e['q5_outcome']==('OUT:TS-POST-L' if metric=='EST:TS-LINK' else 'OUT:PB-L-1' if metric.endswith('-R') else 'OUT:TS-AFTER-PB')
     print('PASS',carrier['carrier'],carrier['profile'],carrier['claim_class'])
 for binding in mapping['fact_bindings']:
     assert set(binding['facts'])<=facts,binding['carrier']
