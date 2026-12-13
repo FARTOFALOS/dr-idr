@@ -51,7 +51,7 @@ class StopAfterRecovery:
     def is_set(self): return len(self.samples)>=2
     def clear(self): self.samples.clear()
     def wait(self, seconds):
-        assert 1 <= seconds <= 63
+        assert 0.2 <= seconds <= 5.6   # operator 08.12: a read 0.6 s after each 5-second mark (lab/live.py run); was 1..63
         self.samples.append(json.loads(self.path.read_text(encoding='utf-8')))
 calls=[]
 def source(inst):
