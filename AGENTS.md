@@ -1,23 +1,31 @@
 # DR IDR — entry for agents
 
-**Where things are right now (live checkout, branches, open PRs, known gaps): [`docs/STATE.md`](docs/STATE.md), 02.12.2026.**
+**Where things are right now (live checkout, branches, open PRs, known gaps): [`docs/STATE.md`](docs/STATE.md), 02.12.2026;
+the benchmark snapshot of 09.12 (Russian): [`docs/SNAPSHOT-2026-12-09.md`](docs/SNAPSHOT-2026-12-09.md); the audit of 13.12
+(Russian; what is broken, what is noise, what waits for the operator): [`docs/audit/2026-12-13/AUDIT.md`](docs/audit/2026-12-13/AUDIT.md).**
 
 **State of this file: 11.11.2026, after the repository cleanup; 22.11 adds the candidate layer «Слой от Anthropic» to the
-23.5 table; 02.12 the operator's working copy became `main` (see STATE).** Everything here is current. What used to be layered
+23.5 table; 02.12 the operator's working copy became `main` (see STATE); 13.12 the audit corrected the handoff pointer, the
+checks, the ports and the environment (`docs/audit/2026-12-13`).** Everything here is current. What used to be layered
 history in this file (TP-1.4, the table time × SD, the 15–21.10 integration updates, the 07.10 baseline) is in the
 decision chain [`meaning/07-cepochka-reshenij.md`](meaning/07-cepochka-reshenij.md), in `docs/DECISIONS.md` and in the
 commit `3847a70` (the last `main` before the cleanup: old designs 1–21, the 29.09–15.10 lenses and studies, the
 superseded docs). Links to removed files point there. Do not bring removed material back as a current base.
 
-**Handoff 24.11.2026 (read before touching the working copy):** what the cloud threads changed on 24.11 (PRs #32–#34,
-minute voice, mode menu), where it lives, backups and how to roll each piece back —
-[`handoff/2026-11-24/README.md`](handoff/2026-11-24/README.md).
+**Handoff 24.11.2026 (a record; its state lines no longer hold since 02.12):** what the cloud threads changed on 24.11
+(PRs #32–#34, minute voice, mode menu), the backups and how each piece could be rolled back —
+[`handoff/2026-11-24/README.md`](handoff/2026-11-24/README.md). Superseded there: the PRs are not open (#30–#35 are
+merged, 02.12) and the working copy is `main` (02.12). Its step «if the uncommitted work is missing, restore it from
+`snapshot/working-copy-2026-11-24`» must not be followed: it would roll the live checkout back to 24.11 (audit 13.12).
+It stays the record of the 24.11 decisions. The five `meaning/13` entries of PR #32 (colours by state, 24–25.11) did not
+reach `main`; their text is in git at `6a71c50`.
 
 ## Screen 23.5 · 2026-11-10: TP-2.0 (operator accepted; supersedes TP-1.4 where they differ)
 
 **Start here.** The meaning and the engineer's map: [meaning/25-tp-2-0-specifikaciya.md](meaning/25-tp-2-0-specifikaciya.md)
 (§2 ontology, §3 parameters, §4 every number with its set and denominator, §5 facets, §6 the exact screen words, §13 how
-it is implemented, §14 where each piece lives and the rules not to break). Changes against the 1.4 section below:
+it is implemented, §14 where each piece lives and the rules not to break). Changes against TP-1.4 (its section left this
+file on 11.11; the core is [meaning/23](meaning/23-tp-smyslovoe-yadro.md)):
 - an amber number (bunch, window, place of R, «вне мест», «без отката до вершины») is a share of the WHOLE family N —
   `EST:TP-MASS-R` on the family of the screen; the share inside a window is shown only in the inspector;
 - a bunch or place exists only with at least max(4, ceil(0.05 N)) sessions, N of the whole family (`tp-bands-4`, clock
@@ -78,9 +86,11 @@ today («История»). **Legacy surfaces** still served but outside the con
   first what is on the prices, then why, then what he decides. No jargon, no English terms without need.
 - **He only double-clicks the desktop shortcuts** «DR Lab 23.5» (`start-dr-lab-23-5.cmd`, his daily screen) and «DR Lab» (`start-dr-lab.cmd`). Never ask him to run
   commands, edit files or open terminals. Any change you make must keep that shortcut working from a cold start (PC
-  reboot). Verify it yourself.
+  reboot). Verify it yourself. The same launcher also runs at logon (Windows task «DR Lab 23.5 - autostart»,
+  `autostart-dr-lab-23-5.ps1`, 04.12) and from the task «DR Lab 23.5 - watchdog» (`watchdog-dr-lab-23-5.ps1`, 09.12),
+  which checks 8735 every 2 min and runs it with `-NoBrowser` when the server hangs or runs outdated code.
 - He judges the product by the screen. His interface requirements are binding: `docs/UI_RULES.md` and, for screen 24,
-  the journal of every visual rule with its reason, **`meaning/13-zhurnal-vizualizacii.md`** (written for screen 24; 23.5 keeps that drawing) (read it before any visual
+  the journal of every visual rule with its reason, **`meaning/13-zhurnal-vizualizacii.md`** (begun for screen 24; from entry 55, 22.10, the journal of 23.5, since 03.12 also of TradingView) (read it before any visual
   change; add an entry for every visual change). No new labels or numbers over the chart unless he asks; never replace
   an agreed hover behaviour.
 - **A semantic agent works with us through this repository** (his decision, 2026-09-29): it reads `meaning/` (no code)
@@ -95,7 +105,8 @@ today («История»). **Legacy surfaces** still served but outside the con
 
 ## What is normative (in this order)
 
-1. **The operator's decisions** (`docs/DECISIONS.md`, nodes of `meaning/07-cepochka-reshenij.md`). A record is evidence
+1. **The operator's decisions** (`docs/DECISIONS.md` up to 06.11.2026; since then only the nodes of
+   `meaning/07-cepochka-reshenij.md`). A record is evidence
    of a decision, not the decision: if a record and the operator disagree, the operator wins.
 2. **DR-LAB-SC-1.1** — `spec/DR-LAB-Semantic-Contract-1.1-(patched).md`, accepted on 2026-10-07. Its machine form is
    **`contract/`** (start at `contract/README.md`), enforced by `lab/contract.py` and by the pages. The text is the
@@ -154,6 +165,7 @@ docs/                      architecture, decisions, UI rules, the method, resear
 integration/               the 15.10 integration: candidate registry (candidates/), the preserved Trace/FOM reference
                            (reference/), scripts and receipts
 studies/                   the studies that code or current documents still use (aggregates only)
+handoff/2026-11-24/        the handoff of 24.11 (a record; see the top of this file)
 tests/                     checks (below)
 ```
 
@@ -211,11 +223,21 @@ Market data lives only on the operator's computer, so the data checks run there 
 
 ```bash
 python -B tests/smoke.py                 # offline: history, the screens' data, the contract state, JS syntax
-python -B tests/contract_sc11.py         # the contract: expect ALL GOOD
+python -B tests/contract_sc11.py         # the contract: expect ALL GOOD (since 03.12 it is not: /api/hh1, /api/clusters and
+                                         # /api/voice/events are not declared in contract/registry/60-surfaces.yaml;
+                                         # declaring them is the operator's decision, audit 13.12)
 ```
 
+- **No data needed** (any machine, nothing written into `lab/.runtime`; audit 13.12): `python -B tests/<name>` for
+  `prev_day235.py` (yesterday after a DST change or a holiday), `profile_edges235.py`, `hh1_tv_push.py`,
+  `runtime_hermetic.py` (the tests leave `lab/.runtime` alone), `clusters_bands.py`, `health_watchdog.py`,
+  `knots_parity.py`, `live_refresh_log.py`, `page235_build.py` (`lab/dist/23-5` = its sources), `ps1_bom.py`,
+  `sess90_rule.py`, `tp11_parity.py`, `voice_journal.py`, the older `dr_voice.py`, `passive_live.py`, `hh1_rule.py`,
+  `sweeps235.py`, `usage235.py`, `trades.py`; `node tests/sess90_page.mjs`.
+
 - **23.5:** `python design/sozvezdiya-23-5/src/build.py`; then with a server on the history
-  (`start-dr-lab-23-5.cmd -NoBrowser -HistoryOnly`) `node tests/tp235_page.mjs http://127.0.0.1:8735/23-5/` and the
+  (`start-dr-lab-23-5.cmd -NoBrowser -HistoryOnly`) `node tests/tp235_page.mjs http://127.0.0.1:8735` (the origin only: the
+  test adds `/23-5/#…`) and the
   layer checks of the table above. Open a history day (`#date=2025-12-17&inst=NQ&session=RDR`) and a live day in a
   browser tool; read the console. Never press «⟳ Обновить».
 - **Screen 24:** `python design/sozvezdiya-24/src/build.py`, `python -B tests/sem24.py`, `python -B tests/now24.py`,
@@ -225,7 +247,8 @@ python -B tests/contract_sc11.py         # the contract: expect ALL GOOD
 - **Server or `lab/*.py` touched:** restart the server (it caches modules): `stop-dr-lab-23-5.cmd`, then
   `start-dr-lab-23-5.cmd -NoBrowser`; the same for `:8767` with `stop-dr-lab.cmd` / `start-dr-lab.cmd`. Run them from
   PowerShell directly, never through a pipe.
-- Links between documents: `python -B tests/semantic_links.py`.
+- Registry words = executable definitions: `python -B tests/semantic_links.py` (it pins what the compiled registry says
+  to what the code computes; it does not check links between documents; audit 13.12).
 
 ## Repository rules
 
@@ -287,5 +310,8 @@ baseline, epochs) belong to G3; this repository keeps the tool and its own studi
 | `DR_IDR_MARKET` | `../g3-market-research/data/market` | root of the minute tape (`<inst>/close_ts_utc_ns.npy`, `open.npy`, …) |
 | `TV_MCP_DIR` | `%USERPROFILE%\Claude\tradingview-mcp` | local checkout of tradingview-mcp (CLI + CDP connection) |
 | `PYTHONUTF8` | unset | set to `1` for `contract/tools/build.py` in a cp1251 console |
+| `DR_TV_BRIDGE` | unset | `1` turns the 70 % / 50 % bridge to TradingView on without `lab/.runtime/tv_bridge.json` (`lab/tv_bridge.py`) |
+| `DRLAB_WATCHDOG` | unset | set by `watchdog-dr-lab-23-5.ps1` for the launcher it runs; only tags its lines in `logs/launch.log` |
 
-Ports: 8767 (DR Lab), 9222 (TradingView debugging).
+Ports: 8735 (23.5), 8767 (DR Lab: screen 24 classic, integration), 9222 (TradingView debugging); 8741, 8748, 8749, 8773,
+9334 — `docs/STACK-23-5.md` §3.7; 8747 — the crosshair bridge of `tv-palette` for «TV ⌖» (09.12, `docs/SNAPSHOT-2026-12-09.md`).

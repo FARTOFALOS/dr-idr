@@ -4,6 +4,10 @@ Dated, with where each came from. "Operator" = the human trader, in the live cha
 2026-09-24. Paraphrases, not quotes. A decision here is evidence of what was agreed, not a new authority: if a record
 and the operator disagree, the operator wins.
 
+The last entry here is of 2026-11-06. Later decisions are the nodes of
+[`meaning/07-cepochka-reshenij.md`](../meaning/07-cepochka-reshenij.md) and the entries of
+[`meaning/13-zhurnal-vizualizacii.md`](../meaning/13-zhurnal-vizualizacii.md) (audit 13.12).
+
 | Date | Decision | Source |
 |---|---|---|
 | 2026-09-24 | Build a clone of the M7 "DR lab" idea on our own 20-year data: same DR/IDR rules, statistics of where price went after similar inputs ("кластеры"). Jev (a probabilistic model) may be attached later, not now. | operator |
