@@ -1,9 +1,10 @@
-"""The previous trading day on 23.5 after a clock change (audit 13.12.2026, B1).
+"""The previous trading day on 23.5 after a clock change and after a holiday (audit 13.12.2026, B1 and B3).
 
 Offline, synthetic M5 tapes; no data, no server, nothing written to lab/.runtime.
 - B1: the Monday after a DST change. «Yesterday's RDR» (scene21.day_view prev and its candles at -870), PDH / PDL
   (scene21._refs), the sessions of script 90 (sess90) and the previous RDR of «Профиль дня» and of the voice
   (day_profile, dr_voice) must be Friday 09:30 New York time, not 08:30 or 10:30.
+- B3: the Monday after a Friday when CME was closed (Christmas): PDH / PDL come from the last day that traded.
 """
 import sys
 import tempfile
@@ -88,4 +89,13 @@ for name, fri, sun, fetched, dm in cases:
     assert hits == [200.0], (name, hits)
     print(f'PASS: {name}: yesterday = RDR {dm} 09:30 New York (box, candles at -870, PDH/PDL, sessions 90, profile, voice)')
 
+# B3: Christmas 2026. CME closed from 13:15 on Thursday 24.12 to 18:00 on Sunday 27.12.
+xmas = lambda t: (at(t, '2026-12-24', 795, 1440) or str(t.date()) in ('2026-12-25', '2026-12-26'))
+raw = dict(instrument='NQ', fetched_at=pd.Timestamp('2026-12-28 11:00', tz=NY).tz_convert('UTC').isoformat(),
+           bars=tape('2026-12-21 18:00', '2026-12-28 11:00',
+                     lambda t: (100.0, 300.0, 10.0, 101.0) if at(t, '2026-12-24', 570, 630) else None, xmas))
+v = view(raw)
+assert v['prev']['name'] == 'RDR 24.12', v['prev']
+assert v['refs'].get('PDH') == 300 and v['refs'].get('PDL') == 10, v['refs']
+print('PASS: holiday: on Monday 28.12.2026 PDH / PDL are those of Thursday 24.12, the last day that traded')
 print('ALL GOOD')
