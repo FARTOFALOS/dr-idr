@@ -19,3 +19,10 @@ _backup-*/
 Claude outputs/
 trans/
 debug.log
+# audit 13.12: local artefacts that no commit needs
+lab/.q1-pilot/
+.worktrees/
+.claude/settings.local.json
+.claude/worktrees/
+*.orig
+*.rej
