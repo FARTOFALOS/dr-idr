@@ -13,7 +13,21 @@
   let CL_ON = false;
   try { CL_ON = localStorage.getItem(CL_KEY) === '1'; } catch (e) { CL_ON = false; }
   const clOn = () => CL_ON && A.src === 'live';
-  addEventListener('storage', e => { if (e.key === CL_KEY) { CL_ON = e.newValue === '1'; if (CL_ON) clPoll(); render(true); } });
+  // 10.12 (operator, after the author's videos): «тянутся сначала … сессии» — a band starts at its own session's start and
+  // goes only to the right; and, as the author groups them («Current Week / Week 1 / 2 / 3 Prior DR Levels» in the object
+  // tree, Ahi_DVIVNN8 1:06), the weeks are switched on and off: this trading week (from Sunday 18:00) and 1, 2, 3 back
+  const CL_WKEY = 'drlab.d235.clusters.weeks', CL_WN = ['Эта неделя', '1 неделя назад', '2 недели назад', '3 недели назад'];
+  let CL_W = [true, true, true, true];
+  try { const w = localStorage.getItem(CL_WKEY); if (w && /^[01]{4}$/.test(w)) CL_W = [...w].map(x => x === '1'); } catch (e) { /* all on */ }
+  function clWeek(i) {
+    CL_W[i] = !CL_W[i];
+    try { localStorage.setItem(CL_WKEY, CL_W.map(x => x ? '1' : '0').join('')); } catch (x) { /* not kept */ }
+    st.hover = null; render(true);
+  }
+  addEventListener('storage', e => {
+    if (e.key === CL_KEY) { CL_ON = e.newValue === '1'; if (CL_ON) clPoll(); render(true); }
+    if (e.key === CL_WKEY && e.newValue && /^[01]{4}$/.test(e.newValue)) { CL_W = [...e.newValue].map(x => x === '1'); render(true); }
+  });
   function clToggle() {
     CL_ON = !CL_ON;
     try { localStorage.setItem(CL_KEY, CL_ON ? '1' : '0'); } catch (x) { /* not kept */ }
@@ -41,12 +55,13 @@
   function clDraw(c, ctx) {
     const r = CL.d[A.inst];
     if (!r || !r.bands) return;
-    const col = (r.inputs && r.inputs.color) || 'rgba(61, 123, 255, 0.14)', inf = !r.inputs || r.inputs.infinite !== false;
+    const col = (r.inputs && r.inputs.color) || 'rgba(61, 123, 255, 0.14)';
     c.save(); c.fillStyle = col;
     for (const b of r.bands) {
+      if (b.week != null && !CL_W[b.week]) continue;
       const ya = pxY(V.Y(b.hi)), yb = pxY(V.Y(b.lo));
       if (Math.max(ya, yb) < 0 || Math.min(ya, yb) > V.plot.h) continue;
-      const xa = inf ? 0 : Math.max(0, pxX(V.X(clMinute(b, ctx.D))));
+      const xa = Math.max(0, pxX(V.X(clMinute(b, ctx.D))));          // from its session's start, to the right only
       if (xa >= V.plot.w) continue;
       c.fillRect(xa, Math.min(ya, yb), V.plot.w - xa, Math.max(1, Math.abs(yb - ya)));
     }
@@ -62,10 +77,21 @@
     const eye = on ? '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1 8s2.6-4.6 7-4.6S15 8 15 8s-2.6 4.6-7 4.6S1 8 1 8z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="2.1" fill="currentColor"/></svg>'
       : '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1 8s2.6-4.6 7-4.6S15 8 15 8s-2.6 4.6-7 4.6S1 8 1 8z" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".7"/><path d="M2.5 13.5l11-11" stroke="currentColor" stroke-width="1.3"/></svg>';
     b.innerHTML = eye + '<span>Кластеры DR</span>';
+    const w = dom('clw');
+    if (w) {
+      w.hidden = !on;
+      if (on) {
+        const n = [0, 1, 2, 3].map(i => r && r.bands ? new Set(r.bands.filter(q => q.week === i).map(q => q.t1)).size : 0);
+        w.innerHTML = CL_W.map((x, i) => '<button type="button" data-w="' + i + '" class="' + (x ? 'on' : '') + '" aria-pressed="' + x +
+          '" title="' + CL_WN[i] + ': ' + n[i] + ' сессий ADR / ODR / RDR' + (i ? '' : ' (неделя открывается в воскресенье в 18:00 Нью-Йорка)') + '">' +
+          '<i>' + (x ? '✓' : '') + '</i>' + i + '</button>').join('');
+      }
+    }
     const inp = r && r.inputs, kinds = inp ? [inp.adr && 'ADR', inp.odr && 'ODR', inp.rdr && 'RDR'].filter(Boolean).join(', ') : '';
     b.title = A.src !== 'live' ? 'Кластеры DR — только на живом дне: у TradingView нет минут 2006–2025'
       : 'Кластеры DR — как скрипт «Кластеры DR» на TradingView: полосы IDR → DR законченных сессий' +
-        (inp ? ' (' + kinds + ', ' + inp.days + ' торговых дней)' : '') + ', тем темнее, чем больше дней легло друг на друга. ' +
+        (inp ? ' (' + kinds + ')' : '') + ' этой недели и трёх недель до неё, каждая от начала своей сессии вправо; ' +
+        'тем темнее, чем больше сессий легло друг на друга. Недели включаются галочками справа. ' +
         'Остальное скрыто, как глазом на TradingView. Нажмите ещё раз — 23.5 как было.' +
         (on && CL.busy[A.inst] && !r ? '\nСчитается на TradingView…' : '') + (on && err ? '\nTradingView: ' + err : '');
   }

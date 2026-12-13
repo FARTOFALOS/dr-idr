@@ -41,6 +41,13 @@ button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer
 #clb:hover{background:var(--hover)}
 #clb.on{background:rgba(126,87,194,.22);color:#E4D9FA;box-shadow:inset 0 0 0 1px rgba(160,128,220,.7)}
 #clb:disabled{opacity:.45;cursor:default}
+#clw{display:flex;gap:1px;align-items:center;margin-left:-4px}
+#clw[hidden]{display:none}
+#clw button{height:20px;border-radius:3px;background:none;color:var(--muted, #9AA3AE);display:flex;align-items:center;gap:2px;padding:0 3px;font-size:10px}
+#clw button i{width:9px;height:9px;border:1px solid rgba(160,128,220,.7);border-radius:2px;font-style:normal;font-size:7px;line-height:8px;text-align:center;color:#E4D9FA}
+#clw button.on{color:var(--text)}
+#clw button.on i{background:rgba(126,87,194,.55)}
+#clw button:hover{background:var(--hover)}
 #tvcb{height:28px;border-radius:6px;background:var(--raised);color:var(--text2,var(--text));padding:0 9px;font-size:11.5px}
 #tvcb:hover{background:var(--hover)}
 #tvcb.on{color:var(--text);box-shadow:inset 0 0 0 1px rgba(150,160,175,.55)}
@@ -443,6 +450,7 @@ html.win235 .seg button{padding:0 6px}
   <div id="draw235-tools" role="toolbar" aria-label="Инструменты графика"></div>
   <button type="button" id="draw235-objects" aria-expanded="false" aria-controls="draw235-object-panel">Объекты</button>
   <button type="button" id="clb" aria-pressed="false" aria-label="Кластеры DR"><span>Кластеры DR</span></button>
+  <span id="clw" hidden aria-label="Кластеры DR по неделям"></span>
   <button type="button" id="tvcb" aria-pressed="true" aria-label="Крестик из TradingView" title="Крестик из TradingView: мышь в TradingView ставит крестик 23.5 на то же время и цену (все окна, как своя мышь). Нажмите — выключить.">TV ⌖</button>
   <div class="sp"></div>
   <div id="apibar"></div>

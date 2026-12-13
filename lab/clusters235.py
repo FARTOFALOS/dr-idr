@@ -14,7 +14,7 @@ import json
 import subprocess
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent
 NY = ZoneInfo('America/New_York')
 SYMBOLS = {'NQ': 'CME_MINI:NQ1!', 'ES': 'CME_MINI:ES1!', 'YM': 'CBOT_MINI:YM1!'}
 FRESH = 90            # s: a new band can appear only when a session's hour closes; the page asks once a minute at most
+WEEKS = 3             # 23.5 (operator 10.12): the current trading week and 1, 2, 3 weeks back, each switched on its own
 _cache: dict[str, tuple[float, dict]] = {}
 _locks = {k: threading.Lock() for k in SYMBOLS}
 
@@ -61,6 +62,15 @@ def bands_of(bars, inputs, now=None):
     return bands, cnt
 
 
+def week_back(t: float, now: float) -> int:
+    """How many trading weeks before the current one the moment t lies: 0 = this week. A trading week opens on Sunday
+    18:00 New York (the author's groups «Current Week / Week 1 / 2 / 3 Prior DR Levels», Ahi_DVIVNN8 1:06)."""
+    def monday(x):
+        d = (datetime.fromtimestamp(x, NY).replace(tzinfo=None) + timedelta(hours=6)).date()
+        return d - timedelta(days=d.weekday())
+    return (monday(now) - monday(t)).days // 7
+
+
 def _fetch(inst: str) -> dict:
     try:
         r = subprocess.run(['node', str(ROOT / 'tv_clusters.mjs'), SYMBOLS[inst]], capture_output=True, text=True,
@@ -74,7 +84,14 @@ def _fetch(inst: str) -> dict:
     if not d.get('success'):
         return dict(status='error', message=str(d.get('error'))[:200])
     bars = d.get('bars') or []
-    bands, cnt = bands_of(bars, d['inputs'])
+    # 23.5 (operator 10.12): instead of the script's N days, every finished session of this trading week and the three
+    # before it; the page switches the weeks on and off and draws each band from its session's start to the right
+    now = time.time()
+    bands, _ = bands_of(bars, dict(d['inputs'], days=60), now)
+    for b in bands:
+        b['week'] = week_back(b['t1'], now)
+    bands = [b for b in bands if b['week'] <= WEEKS]
+    cnt = {k: len({b['t1'] for b in bands if b['kind'] == n}) for k, n in ((1, 'ADR'), (2, 'ODR'), (3, 'RDR'))}
     return dict(status='ok', instrument=inst, symbol=d.get('symbol'), inputs=d.get('inputs'), from_pane=d.get('from_pane'),
                 bars=len(bars), first_bar=bars[0][0] if bars else None, last_bar=bars[-1][0] if bars else None,
                 sessions={'ADR': cnt[1], 'ODR': cnt[2], 'RDR': cnt[3]}, computed_at=time.time(), bands=bands)
