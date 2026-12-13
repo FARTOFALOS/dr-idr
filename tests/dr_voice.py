@@ -62,8 +62,8 @@ with tempfile.TemporaryDirectory() as folder:
         assert q.qsize()==1
         voice.observe('ES',raw());voice.observe('YM',raw())
         assert q.qsize()==3
-    with patch.object(voice,'_queue',q), patch.object(voice,'_started',stamp+1):
-        voice.observe('NQ',raw())
+    with patch.object(voice,'RUNTIME',Path(folder)), patch.object(voice,'_queue',q), patch.object(voice,'_started',stamp+1):
+        voice.observe('NQ',raw())       # audit 13.12: RUNTIME patched here too, the journal stays in the temporary folder
         assert q.qsize()==3
     level_queue=queue.Queue()
     with patch.object(voice,'RUNTIME',Path(folder)), patch.object(voice,'_queue',level_queue), \
@@ -72,8 +72,8 @@ with tempfile.TemporaryDirectory() as folder:
         voice.observe('NQ',sample)
         assert level_queue.qsize()==1  # 1 SD was reached on a full M5 after startup (0.7 SD is not said: 04.12)
         assert [level_queue.get_nowait()['sd'] for _ in range(1)]==[1]
-    with patch.object(voice,'_queue',level_queue), patch.object(voice,'_started',stamp-301), \
-         patch.object(voice.time,'time',return_value=reaches[-1]['closed_at']+181):
+    with patch.object(voice,'RUNTIME',Path(folder)), patch.object(voice,'_queue',level_queue), \
+         patch.object(voice,'_started',stamp-301), patch.object(voice.time,'time',return_value=reaches[-1]['closed_at']+181):
         voice.observe('YM',sample)
         assert level_queue.empty()  # old observations cannot turn into fresh announcements
 # The voice additions of 04.12 (dr_voice.more_events). Box 09:30-10:30: open 92, close 108 (green), IDR 92-108, DR 90-110.
