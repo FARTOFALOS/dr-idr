@@ -22,7 +22,7 @@ The full working stack of 23.5 (processes, ports, voice, TradingView, rules) is 
 
 | What | From | Port / entry |
 |---|---|---|
-| Screen 23.5 (the working screen; ▥ = 1/2/3 instrument windows YM · ES · NQ, ⤢ = one window on the whole page) | the main checkout `C:\Users\Admin\Claude\dr-idr`, branch `main` | `127.0.0.1:8735/23-5/`, shortcut «DR Lab 23.5» → `start-dr-lab-23-5.cmd` |
+| Screen 23.5 (the working screen; ▥ = 1/2/3 instrument windows YM · ES · NQ, ⤢ = one window on the whole page) | the main checkout `C:\Users\Admin\Claude\dr-idr`, branch `dev` (since 14.12; `main` = weekly reviewed merges of `dev`) | `127.0.0.1:8735/23-5/`, shortcut «DR Lab 23.5» → `start-dr-lab-23-5.cmd` |
 | Screen 24 with R9 (for practice) | worktree `.worktrees/ekran-24-r9`, branch `ekran-24-r9` | `127.0.0.1:8741`, shortcut «DR Lab 24» |
 | Screen 24 classic / integration | the main checkout | `start-dr-lab.cmd` (8767), shortcut «DR Lab — интеграция» |
 | 23.5 → TradingView bridge (70 % / 50 % levels into «Dark» and, since 07.12 on the operator's word, BASE; dashed once touched) | `lab/tv_bridge.py` inside the 23.5 server; receiver `push-levels` in the local repo `tv-palette` | writes only its own rays (label «70% · +1.1», since 07.12 night without « · 23.5»; an earlier window's reached level dim «W1 · 70% · +0.6»; one ray per pair of panes sharing drawings) |

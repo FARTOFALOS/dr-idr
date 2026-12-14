@@ -229,8 +229,14 @@ python -B tests/contract_sc11.py         # the contract: expect ALL GOOD
 
 ## Repository rules
 
-- **`main` is the line, and the main checkout runs 23.5 live.** Never switch its branch, reset or clean it; build and
-  test in a worktree (`.worktrees/<name>`), then land the commit on `main`. Push to `main` only on the operator's word. Every commit carries the chain
+- **Every change goes to `dev` at once (operator 14.12.2026, all his repositories).** Commit each change as soon as it
+  is made, with a message that says what and why, and push it: `git push origin HEAD:dev`. Work done in a worktree or a
+  side branch is merged into `dev` and pushed the same way. Never push to `main` and never force-push `dev`. Once a
+  week, or when the operator says, one pull request `dev → main` is reviewed and merged. A change the operator rejects
+  is undone with `git revert` and the reason in its message, so the next agent sees it was tried. Never commit
+  secrets, tokens, passwords or market data (see `.gitignore`). Codex and Claude follow the same rule.
+- **The main checkout runs 23.5 live and is on branch `dev` (since 14.12).** Never reset or clean it, and never switch
+  it to a branch with other files; build and test in a worktree (`.worktrees/<name>`), then land the commit on `dev`. Every commit carries the chain
   of decisions (what changed in meaning, who decided, on what basis, what stays open); the same node goes into
   `meaning/07-cepochka-reshenij.md`.
 - **Pull requests #15–#18 and #26–#28 are superseded by `main`** (decision of 11.11); #30–#35 are merged into `main`
