@@ -33,7 +33,9 @@
   // «Клетки» of 30.10 is a view of that table: its shortcut «DR Lab 23.5 · клетки» keeps opening it); '#tpw=W2' fixes a window.
   const TP = { on: !/(?:^|[#&])(?:tp=0|cells=1)(?:&|$)/.test(location.hash), pin: (/(?:^|[#&])tpw=(BEFORE|W1|W2|LATE)(?:&|$)/.exec(location.hash) || [])[1] || null, last: null };
   const TP_WINDOWS = ['BEFORE', 'W1', 'W2', 'LATE'];
-  const TP_NAME = { BEFORE: 'до окна', W1: 'W1', W2: 'W2', LATE: 'позже' };
+  // operator 15.12: the window after 70 % is called «late» wherever he reads its name (the band, 70 / 50 words, 🔒, TV:,
+  // the tips, the panel); its logic is unchanged
+  const TP_NAME = { BEFORE: 'до окна', W1: 'W1', W2: 'W2', LATE: 'late' };
   const tpOn = () => TP.on;
   const tpFlags = w => ':rpre:held' + (w ? ':tw=' + w : '');
   const tpKey = (D, s, w) => famKey(D, s, 'conf') + '|tp|' + (w || 'T');
@@ -817,9 +819,47 @@
     }
     c.restore();
     for (const f of later) f();          // the capsules at the top of the chart, outside the band's clip
+    tpHoldMarks(c, F, ctx, h);
     V.bandCy = cy;
     c.fillStyle = C.axis; c.fillRect(V.plot.w, B0.y, V.W - V.plot.w, B0.h);
     c.fillStyle = C.grid; c.fillRect(V.plot.w, B0.y, V.W - V.plot.w, 1); c.fillRect(V.plot.w, B0.y, 1, B0.h);
+  }
+  // operator 15.12: «где будет инвалидирована граница V1, V2 … мне не нужна линия» — the window's own name, small, at the
+  // candle that holds its pullback: the M5 that set today's deepest point while that window held it (tpHeldWindows), over
+  // its high for a short session, under its low for a long one. Price beyond that point moves the pullback on: the window
+  // is overtaken. Only windows that have held today's deepest point have one; coloured by their state (ACTIVE green,
+  // OVER dim red as on the band); always shown, brighter while the window is hovered. No line, no frame.
+  function tpHoldPts(F, tdy) {
+    if (tdy._pts) return tdy._pts;
+    const tp = F._tp.clock, f = (F._tp.A || F).f, pts = {};
+    let lo = Infinity;
+    for (const r of tdy.rows || []) if (r.lo < lo) {
+      lo = r.lo;
+      const b = Math.floor((r.T - 5 - f) / 15), w = TP_WINDOWS.find(k => tp.windows[k] && b >= tp.windows[k][0] && b < tp.windows[k][1]);
+      if (w) pts[w] = r.T;
+    }
+    return (tdy._pts = pts);
+  }
+  function tpHoldMarks(c, F, ctx, h) {
+    const tdy = F._tp && F._tp.today;
+    if (!tdy || !ctx || !ctx.D) return;
+    const pts = tpHoldPts(F, tdy), up = F.d0 < 0, ST = TP_STATE_C();
+    c.save(); c.beginPath(); c.rect(0, 0, V.plot.w, V.plot.h); c.clip();
+    c.textAlign = 'center'; c.textBaseline = up ? 'bottom' : 'top';
+    for (const w of TP_WINDOWS) {
+      const T = pts[w], S = T != null && tpWindowState(F, ctx, w);
+      if (!S || (S.state !== 'ACTIVE' && S.state !== 'OVER')) continue;
+      const b = ctx.D.bars.find(q => q.t + 5 === T);
+      if (!b) continue;
+      const x = V.X(b.t + 2.5), y = up ? V.Y(b.h) - 4 : V.Y(b.l) + 4;
+      const hov = !!(h && (h.k === 'tpwin' || h.k === 'tpzone') && h.id === w), act = S.state === 'ACTIVE';
+      c.font = (hov ? '700 10px ' : '600 9.5px ') + FONT;
+      const t = TP_NAME[w], tw = c.measureText(t).width;
+      c.fillStyle = 'rgba(11,12,16,' + (hov ? 0.6 : 0.4) + ')'; c.fillRect(x - tw / 2 - 2, up ? y - 11 : y, tw + 4, 11);
+      c.fillStyle = rgba(ST[S.state], hov ? 1 : act ? 0.85 : 0.5);
+      c.fillText(t, x, y + 0.5);
+    }
+    c.restore();
   }
   function tpHit(x, y) {
     const inBox = a => x >= a.box[0] && x <= a.box[0] + a.box[2] && y >= a.box[1] && y <= a.box[1] + a.box[3];
