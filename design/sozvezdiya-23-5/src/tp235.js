@@ -439,7 +439,10 @@
   // rest (pressed, else today's), the window at rest keeps its 70 % / 50 % as they are and the hovered window's come up
   // beside them from nothing, named by their window («W2 · 70% · +1,4»); off it they fade out. Frames are asked only while
   // a fade runs. Only the drawing: the voice and TradingView still take the window at rest (tpVoice).
-  const TP_FADE_IN = 1000, TP_FADE_OUT = 500;
+  // operator 15.12 (later): «они не просто проявляются, они пульсируют … те, которые не в замочке … чтобы я именно видел,
+  // на которые я держу мышку, но не кликаю» — once come up, the hovered window's lines breathe between full and
+  // 1 − TP_PULSE_DEPTH every TP_PULSE_MS while the mouse stays; the pressed (or at rest) window's lines stay steady
+  const TP_FADE_IN = 1000, TP_FADE_OUT = 500, TP_PULSE_MS = 1200, TP_PULSE_DEPTH = 0.45;
   let TP_FADE = { w: null, G: null, dir: null, t0: 0, a0: 0 };
   const tpEase = x => x * x * (3 - 2 * x);
   function tpFadeA(now) {
@@ -458,11 +461,14 @@
         TP_FADE = { w: tp.w, G: F, dir: 'in', t0: now, a0: a };
       }
       TP_FADE.G = F;
-      const fa = tpFadeA(now);
-      if (fa < 1) requestAnimationFrame(() => redraw());
+      let fa = tpFadeA(now);
+      const up = TP_FADE.t0 + TP_FADE_IN * (1 - TP_FADE.a0);              // come up by then; from then on it pulses
+      if (now >= up) fa = 1 - TP_PULSE_DEPTH * (1 - Math.cos(2 * Math.PI * (now - up) / TP_PULSE_MS)) / 2;
+      TP_FADE.last = fa;
+      requestAnimationFrame(() => redraw());                              // frames only while the mouse is on the window
       return { base, fa, ghost: null };
     }
-    if (TP_FADE.dir === 'in') TP_FADE = { w: TP_FADE.w, G: TP_FADE.G, dir: 'out', t0: now, a0: tpFadeA(now) };
+    if (TP_FADE.dir === 'in') TP_FADE = { w: TP_FADE.w, G: TP_FADE.G, dir: 'out', t0: now, a0: TP_FADE.last != null ? TP_FADE.last : tpFadeA(now) };
     if (TP_FADE.dir === 'out') {
       const ga = tpFadeA(now);
       if (ga > 0.002 && TP_FADE.G && TP_FADE.G !== F) { requestAnimationFrame(() => redraw()); return { base: null, fa: 1, ghost: TP_FADE.G, ga }; }
