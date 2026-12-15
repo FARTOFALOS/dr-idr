@@ -9447,7 +9447,14 @@
     // operator 07.12 (night): the earlier windows' levels price already reached (tpPrior) go to TradingView too, dim and
     // named by their window; never said by the voice (they are reached already)
     const pr = tpPrior(F, ctx, true), prior = pr ? pr.map(L => ({ w: L.w, q: L.q, price: L.G.u2p(L.k / 10) })) : undefined;   // undefined: not sent
-    const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels, w1, prior }), t = Date.now();
+    // operator 15.12: «если мы инвалидируем V2 … голосом … на всех инструментах» — the active window's hold (its name and the
+    // high / low of the M5 holding today's deepest pullback, as the window's mark on the chart, tpHoldMarks) and the
+    // windows' clock in day minutes; the server says once when a closed M5 goes beyond it in another window
+    const tdy = F._tp.today, hb = tdy && tdy.w && tpHoldPts(F, tdy)[tdy.w], hbar = hb != null ? ctx.D.bars.find(q => q.t + 5 === hb) : null;
+    const hold = hbar ? { w: tdy.w, t: hbar.t, price: F.d0 < 0 ? hbar.h : hbar.l } : null;
+    const wins = {};
+    for (const w of TP_WINDOWS) { const W = F._tp.clock && F._tp.clock.windows[w]; if (W) wins[w] = [F.f + 15 * W[0], F.f + 15 * W[1]]; }
+    const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels, w1, prior, hold, wins }), t = Date.now();
     if (body === TP_VOICE.sig && t - TP_VOICE.t < 60000) return;
     TP_VOICE = { sig: body, t };
     fetch('/api/voice/levels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch(() => { /* no voice, the chart stays */ });
@@ -11107,7 +11114,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '19d2f40bceed';
+  const BUILD235 = '29b2ef573966';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }

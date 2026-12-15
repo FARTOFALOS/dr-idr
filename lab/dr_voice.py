@@ -19,6 +19,9 @@ Operator 04.12 (voice additions, all agreed but the cluster break: «класт�
   level     price comes to ADR mid (IDR mid of today's ADR) or yesterday's RDR DR / IDR high / low — once per part of
             the day (to 03:00, 03:00–09:30, from 09:30), and only when it comes to it (the M5 before did not trade there);
   window    the pullback window W1 of the family begins / ends (the page's clock, handed over with the 70 / 50 levels).
+Operator 15.12: «boxsoon» is one phrase for all three instruments (no instrument named), and
+  invalid   the active pullback window is overtaken: a closed M5 beyond its hold (the page's window mark) in another
+            window — «O D R, window W 2 invalidated, late active.»
 """
 import json
 import queue
@@ -77,7 +80,12 @@ def set_levels(req):
             if q not in (70, 50): raise ValueError('level q')
             levels.append((q, p, keep.get((q, p), now)))
             hits[(q, p)] = x.get('hit')     # None: a page built before 07.12 does not say
-        _levels[(inst, session)] = dict(side=side, edge=edge, width=width, levels=levels, w1=w1)
+        # operator 15.12: the active window's hold and the windows' clock (day minutes) for the «window invalidated» phrase
+        hold, wins = req.get('hold'), {}
+        hold = (hold['w'], float(hold['t']), float(hold['price'])) if isinstance(hold, dict) and hold.get('w') in SAY_WIN else None
+        for k, v in (req.get('wins') or {}).items():
+            if k in SAY_WIN and isinstance(v, (list, tuple)) and len(v) == 2: wins[k] = (float(v[0]), float(v[1]))
+        _levels[(inst, session)] = dict(side=side, edge=edge, width=width, levels=levels, w1=w1, hold=hold, wins=wins)
         # operator 07.12 (night): the 70 % / 50 % of an EARLIER pullback window that price already reached (tp235.js::tpPrior)
         # — only for TradingView (dim, named by the window); the voice never says them: they are reached already
         # a page built before that (no field) says nothing about them: None keeps what TradingView has
@@ -177,6 +185,8 @@ def session_events(inst, raw, levels=None):
 
 
 SAY_SESSION = {'ADR': 'A D R', 'ODR': 'O D R', 'RDR': 'R D R'}
+SAY_WIN = {'BEFORE': 'before', 'W1': 'W 1', 'W2': 'W 2', 'LATE': 'late'}    # the pullback windows (tp235.js TP_NAME)
+TEXT_WIN = {'BEFORE': 'до окна', 'W1': 'W1', 'W2': 'W2', 'LATE': 'late'}
 LEVEL_NAME = {'adr_mid': ('A D R mid', 'ADR mid'), 'rdr_dh': ('yesterday R D R high', 'вчерашняя RDR · DR high'),
               'rdr_dl': ('yesterday R D R low', 'вчерашняя RDR · DR low'),
               'rdr_ih': ('yesterday R D R, I D R high', 'вчерашняя RDR · IDR high'),
@@ -222,9 +232,11 @@ def more_events(inst, raw, levels=None):
         key = f'{dkey}:{session}'
         S = SAY_SESSION[session]
         base = dict(instrument=inst, session=session)
+        # operator 15.12: «пять минут до DR-бокса» was said three times, once per instrument — the sessions' clock is the same
+        # for YM, ES and NQ, so it is one phrase per session and day, no instrument (the id has none: said once)
         if formed - 5 <= now < formed:
-            events.append(dict(base, id=f'{key}:boxsoon', kind='boxsoon', closed_at=at(formed - 5), live=False,
-                               say=f'{S}, five minutes to the box close.', text='5 минут до закрытия коробки'))
+            events.append(dict(base, id=f'{day.date()}:{session}:boxsoon', kind='boxsoon', closed_at=at(formed - 5), live=False,
+                               raw=True, say='Five minutes to D R box.', text='5 минут до закрытия коробки'))
         if now < formed: continue
         state = scene21._state(bars, session, int(now), now, True)
         if not state.get('complete'): continue
@@ -266,6 +278,25 @@ def more_events(inst, raw, levels=None):
                     if m <= now:
                         events.append(dict(base, id=f'{key}:{tag}:{int(m)}', kind='window', closed_at=at(m), live=False,
                                            say=f'{S}, {say}', text=text))
+            # operator 15.12: «если мы инвалидируем V2 … голосом … на всех инструментах» — the active pullback window's hold
+            # (the page's mark: the high (short) / low (long) of the M5 holding today's deepest pullback) is overtaken when a
+            # closed M5 after it goes beyond that price inside another window; said once per window and price. A deeper M5
+            # in the same window only moves the hold (the page hands over the new one).
+            hold = reg.get('hold') if reg else None
+            if failed is None and hold and (reg['side'], reg['edge'], reg['width']) == (side, edge, w):
+                hw, ht, hp = hold
+                win_of = lambda m: next((k for k, (a, b) in (reg.get('wins') or {}).items() if a <= m < b), None)
+                for minute in range(int(ht) + 5, end, 5):
+                    x = closed.get(minute)
+                    if x is None: break
+                    if (x[3] < hp) if side == 1 else (x[2] > hp):
+                        nw = win_of(minute)
+                        if nw != hw:
+                            events.append(dict(base, id=f'{key}:inv:{hw}:{hp}', kind='invalid', closed_at=at(minute + 5), live=False,
+                                               side=side, price=hp,
+                                               say=f'{S}, window {SAY_WIN[hw]} invalidated' + (f', {SAY_WIN[nw]} active.' if nw else '.'),
+                                               text=f'окно {TEXT_WIN[hw]} перебито' + (f' · действует {TEXT_WIN[nw]}' if nw else '')))
+                        break
     # the cycle's levels: ADR mid, yesterday's RDR
     lv = {}
     A = day_profile._box(closed_rows, None, -270)
