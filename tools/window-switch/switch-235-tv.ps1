@@ -29,6 +29,8 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool f);
   [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
   [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   public static List<IntPtr> TopLevel() {
     var l = new List<IntPtr>();
     EnumWindows((h, p) => { if (IsWindowVisible(h) && GetWindow(h, 4) == IntPtr.Zero) l.Add(h); return true; }, IntPtr.Zero);
@@ -65,6 +67,7 @@ $cfg = [pscustomobject]@{
   b235Exclude  = 'voice|голос'  # скрытая голосовая страница: никогда не трогаем
   restoreMinimizedTV = $true    # свёрнутые окна TradingView разворачивать
   restoreMinimized235 = $false  # свёрнутые окна 23.5 разворачивать (у владельца в config.json = true)
+  fullscreenLeft235 = $true     # окно 23.5 на левом мониторе всегда в полноэкранном режиме (F11)
 }
 if (Test-Path $cfgPath) {
   $j = Get-Content $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -107,6 +110,31 @@ function Show-Group($list, $restore) {
   foreach ($h in $arr) { [W]::Raise($h, $restore) }
 }
 
+# Окно 23.5 на самом левом мониторе: если оно не во весь монитор, нажать ему F11.
+function Ensure-LeftFullscreen($list) {
+  if (-not $cfg.fullscreenLeft235) { return }
+  $best = [IntPtr]::Zero; $bx = [int]::MaxValue
+  foreach ($h in @($list)) {
+    if ([W]::IsIconic($h)) { continue }
+    $sc = [System.Windows.Forms.Screen]::FromHandle($h)
+    if ($sc.Bounds.X -lt $bx) { $bx = $sc.Bounds.X; $best = $h }
+  }
+  if ($best -eq [IntPtr]::Zero) { return }
+  $sc = [System.Windows.Forms.Screen]::FromHandle($best); $r = New-Object W+RECT
+  [void][W]::GetWindowRect($best, [ref]$r)
+  # полный экран = ровно границы монитора; развёрнутое окно Windows выходит на 8 px за край, поэтому сравниваем точно
+  $full = ($r.L -eq $sc.Bounds.Left -and $r.T -eq $sc.Bounds.Top -and $r.R -eq $sc.Bounds.Right -and $r.B -eq $sc.Bounds.Bottom)
+  if ($full) { return }
+  [W]::Raise($best, $false); Start-Sleep -Milliseconds 150
+  if ([W]::GetForegroundWindow() -eq $best) { [System.Windows.Forms.SendKeys]::SendWait('{F11}'); Log "23.5 слева: F11 (полный экран)" }
+  else { Log "23.5 слева: не в фокусе, F11 не нажат" }
+}
+
+function Show-235($g) {
+  Show-Group $g.b $cfg.restoreMinimized235
+  Ensure-LeftFullscreen $g.b
+}
+
 function Toggle {
   try {
     $g = Groups
@@ -114,7 +142,7 @@ function Toggle {
     $tvOnTop = ($g.firstTv -ge 0) -and ($g.firstB -lt 0 -or $g.firstTv -lt $g.firstB)
     if ($tvOnTop) {
       if ($g.b.Count -eq 0) { Log "нет окон 23.5"; Flash 'нет 23.5'; return }
-      Show-Group $g.b $cfg.restoreMinimized235; Log ("-> 23.5 ({0} окон)" -f $g.b.Count); Set-Label '23.5'
+      Show-235 $g; Log ("-> 23.5 ({0} окон)" -f $g.b.Count); Set-Label '23.5'
     } else {
       if ($g.tv.Count -eq 0) { Log "нет окон TradingView"; Flash 'нет TV'; return }
       Show-Group $g.tv $cfg.restoreMinimizedTV; Log ("-> TV ({0} окон)" -f $g.tv.Count); Set-Label 'TV'
@@ -147,11 +175,24 @@ $lbl.Dock = 'Fill'
 $lbl.TextAlign = 'MiddleCenter'
 $lbl.ForeColor = [System.Drawing.Color]::FromArgb(220, 225, 235)
 $lbl.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
-$lbl.Text = '23.5 ⇄ TV'
+$lbl.Text = '⇄'
 $lbl.Cursor = [System.Windows.Forms.Cursors]::Hand
 $form.Controls.Add($lbl)
 
-function Set-Label($now) { $lbl.Text = if ($now -eq 'TV') { 'TV → 23.5' } else { '23.5 → TV' } }
+# Надпись = куда переключит клик. На экране 23.5 (тёмный) -> белая кнопка «TV»;
+# на экране TradingView (светлый) -> тёмная кнопка «23.5».
+$script:shown = ''
+function Set-Label($now) {
+  if ($script:shown -eq $now) { return }
+  $script:shown = $now
+  if ($now -eq 'TV') {
+    $lbl.Text = '23.5'
+    $form.BackColor = [System.Drawing.Color]::FromArgb(20, 22, 28); $lbl.ForeColor = [System.Drawing.Color]::White
+  } else {
+    $lbl.Text = 'TV'
+    $form.BackColor = [System.Drawing.Color]::White; $lbl.ForeColor = [System.Drawing.Color]::FromArgb(20, 22, 28)
+  }
+}
 function Flash($t) { $old = $lbl.Text; $lbl.Text = $t; $tm = New-Object System.Windows.Forms.Timer; $tm.Interval = 1500; $l = $lbl; $tm.add_Tick({ $l.Text = $old; $this.Stop() }.GetNewClosure()); $tm.Start() }
 
 # перетаскивание: зажать и тянуть; короткий клик = переключить; правый клик = меню
@@ -173,7 +214,7 @@ $lbl.add_MouseEnter({ $form.Opacity = 1.0 })
 $lbl.add_MouseLeave({ $form.Opacity = 0.88 })
 
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
-[void]$menu.Items.Add('Показать 23.5', $null, { $g = Groups; Show-Group $g.b $cfg.restoreMinimized235; Set-Label '23.5' })
+[void]$menu.Items.Add('Показать 23.5', $null, { $g = Groups; Show-235 $g; Set-Label '23.5' })
 [void]$menu.Items.Add('Показать TradingView', $null, { $g = Groups; Show-Group $g.tv $cfg.restoreMinimizedTV; Set-Label 'TV' })
 [void]$menu.Items.Add('Закрыть кнопку', $null, { $form.Close() })
 $lbl.ContextMenuStrip = $menu
