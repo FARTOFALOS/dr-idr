@@ -315,9 +315,15 @@
   // the voice of these levels (operator 24.11: «уведомления про достижение 70 % и 50 %»): the page hands the levels it
   // shows for the running session to the local server, whose minute poll says when the price reaches them
   // (lab/dr_voice.py; a level reached before it was handed over is not said)
-  let TP_VOICE = { sig: null, t: 0 };
+  let TP_VOICE = { sig: null, t: 0 }, TP_VOICE_PAGE = null;
   function tpVoice(ctx) {
     let F = ctx.F;
+    // operator 16.12 (the choice left to us: «я хочу, чтобы решения принимали вы»): the voice and TradingView take their
+    // levels and window points ONLY from the hidden voice page (lab/voice_page.mjs, its own Edge profile marks itself
+    // with drlab.voice235 = 1); the operator's own tabs draw as before and hand over nothing, so two pages that see the
+    // day differently (15.12 21:05: TradingView flipped between 26 089,25 and 26 036,95) can no longer fight
+    if (TP_VOICE_PAGE === null) { try { TP_VOICE_PAGE = localStorage.getItem('drlab.voice235') === '1'; } catch (e) { TP_VOICE_PAGE = false; } }
+    if (!TP_VOICE_PAGE) return;
     if (!F || A.src !== 'live' || st.rp != null || !ctx.s) return;
     // operator 07.12 (later): «50-70 не удаляется, даже если DR сломан … остаются до конца временного окна» — after the
     // break the page hands over the lines kept from before it (tpKeep), so TradingView keeps them too until the session
@@ -347,7 +353,7 @@
     const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels, w1, prior, hold, wins }), t = Date.now();
     if (body === TP_VOICE.sig && t - TP_VOICE.t < 60000) return;
     TP_VOICE = { sig: body, t };
-    fetch('/api/voice/levels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch(() => { /* no voice, the chart stays */ });
+    fetch('/api/voice/levels', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DRLab-Voice': '1' }, body }).catch(() => { /* no voice, the chart stays */ });
   }
   // operator 04.12: «яркость сделай синего цвета больше … более визуально привлекателен, насыщенный» — the 70 % / 50 % lines
   // and their words in a saturated, brighter blue of their own (the band's X columns keep cfg.X)

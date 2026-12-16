@@ -65,6 +65,11 @@ try {
     } elseif ($tries -gt 1) {
         Note "server answered only on try $tries (slow, not restarted)"
     }
+    # operator 16.12: the voice and TradingView take their levels only from the hidden voice page — its keeper
+    # (lab/voice_page.mjs, one instance holding 127.0.0.1:8748) is started again whenever it is gone
+    if ($health -and -not @(Get-NetTCPConnection -LocalPort 8748 -State Listen -ErrorAction SilentlyContinue).Count) {
+        try { Start-Process -FilePath 'node' -ArgumentList @('voice_page.mjs') -WorkingDirectory $lab -WindowStyle Hidden; Note 'voice page keeper started again' } catch { Note "voice page keeper: $($_.Exception.Message)" }
+    }
     if (-not $reason) { exit 0 }
 
     Note "restart: $reason"

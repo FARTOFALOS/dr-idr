@@ -355,6 +355,11 @@ class Handler(SimpleHTTPRequestHandler):
                 if not self.same_origin(): return self.json({'error': 'only the page of this server'}, 403)
                 n = int(self.headers.get('Content-Length') or 0)
                 if n > 10_000: raise ValueError('body too large')
+                # operator 16.12: only the hidden voice page (lab/voice_page.mjs) hands over the levels; any other tab
+                # (an older build) is ignored, so the voice and TradingView follow one page
+                if self.headers.get('X-DRLab-Voice') != '1':
+                    self.rfile.read(n)
+                    return self.json({'ok': False, 'ignored': 'not the hidden voice page'})
                 import dr_voice
                 return self.json(dr_voice.set_levels(json.loads(self.rfile.read(n).decode('utf-8') or '{}')))
             if url.path != '/api/d24/verify':

@@ -50,12 +50,15 @@ async function evaluate(t, expression) {
 // the page's state: 'ok' when the three windows have their day drawn, else what is missing
 const CHECK = `(() => {
   if (!location.href.startsWith(${JSON.stringify(URL_)})) return 'away';
+  if (localStorage.getItem('drlab.voice235') !== '1') { localStorage.setItem('drlab.voice235', '1'); location.reload(); return 'voice mark set'; }
   const fr = [...document.querySelectorAll('iframe')];
   if (fr.length !== 3) return 'frames ' + fr.length;
   for (const f of fr) { const d = f.contentWindow && f.contentWindow.__d24; if (!d || !d.A || !d.A.day || d.A.day.status !== 'ok') return 'loading ' + (d && d.A && d.A.inst); }
   return 'ok';
 })()`;
-const OPEN = `(() => { localStorage.setItem('drlab.d235.layout', '{"n":3,"v":2}'); localStorage.setItem('drlab.usage235.off', '1');
+// operator 16.12: drlab.voice235 marks this profile as the one page whose levels the voice and TradingView take
+// (tp235.js::tpVoice, lab/server.py); the operator's own tabs never carry it
+const OPEN = `(() => { localStorage.setItem('drlab.d235.layout', '{"n":3,"v":2}'); localStorage.setItem('drlab.usage235.off', '1'); localStorage.setItem('drlab.voice235', '1');
   location.href = ${JSON.stringify(URL_)}; return 1; })()`;
 
 let bad = 0, last = '';
