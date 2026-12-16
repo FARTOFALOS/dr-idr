@@ -6680,13 +6680,19 @@
     const Rch = reachOf(F, ctx), sl = Rch.sl, gone = { R: new Map(), X: new Map() };
     if (F._mx) { for (const ev of ['R', 'X']) for (const [k, v] of PV[ev]) if (F.f + 15 * (v.b + 1) <= sl) gone[ev].set(k, v.n); }   // a cell whose window has passed
     else for (const ev of ['R', 'X']) for (const q of F.ev[ev].pts) if (q.t + 5 <= sl) gone[ev].set(q.k, (gone[ev].get(q.k) || 0) + 1);
-    const okRow = (ev, k) => F._mx && PV[ev].get(k) ? Rch.okCell(ev, k, PV[ev].get(k).b) : Rch.okK(ev, k);
+    // operator 16.12: «зелёное — только тогда, когда действительно логически активно» — the column is green only where
+    // today's pullback can still come: from today's deepest point against the move (the window holding it, its mark on the
+    // chart) and beyond; everything price has already gone through is spent. With R before the top (29.10) the
+    // definition and every number stay as they are: only this colour reads the plain rule (okK0); the row of the pullback
+    // before the top (Rch.preQ) keeps a thin neutral frame and its time instead of green.
+    const okRow = (ev, k) => F._mx && PV[ev].get(k) ? Rch.okCell0(ev, k, PV[ev].get(k).b) : Rch.okK0(ev, k);
     // operator 16.12: «цена уже там, а блок ещё зелёный … поминутно». A row still valid on the closed M5 that the forming
     // M5 (its minutes so far) has already made spent turns at once to the spent colour with a fine green hatch: «по минуте,
     // ждём закрытия M5». On the close it stays spent, or turns back green if the candle closed back. Only this look: the
     // confirmation, the windows, the voice and 70 / 50 for TradingView stay on the closed M5.
     const fm = ctx.live && ctx.D.bars.some(b => b.t === sl && b.t + 5 > F.act0) && sl < F.end ? reachOf(F, ctx, true) : null;
-    const okRowLive = (ev, k) => !fm || (F._mx && PV[ev].get(k) ? fm.okCell(ev, k, PV[ev].get(k).b) : fm.okK(ev, k));
+    const okRowLive = (ev, k) => !fm || (F._mx && PV[ev].get(k) ? fm.okCell0(ev, k, PV[ev].get(k).b) : fm.okK0(ev, k));
+    const preRow = (ev, k) => ev === 'R' && F.rbx && Rch.preQ && Rch.preQ.k === k && !okRow(ev, k);
     // audit 2026-10-06: a band where today's final event can no longer lie (today's R is already deeper, today's X already
     // further) is faded whole and its label grey: this is what «the level has traded today» means
     const labels = [], focus = V.tpFocus?.shown && F === V.ctx.F ? V.tpFocus : null;
@@ -6721,6 +6727,10 @@
           c.strokeStyle = rgba(cfg.okC, 0.55); c.lineWidth = 1; c.beginPath();
           for (let s = -hh; s < len; s += 4) { c.moveTo(x + s, top + 0.5 + hh); c.lineTo(x + s + hh, top + 0.5); }
           c.stroke(); c.restore();
+        }
+        if (preRow(ev, k)) {                                               // the pullback before the top: a frame and its time
+          c.strokeStyle = 'rgba(209,212,220,.7)'; c.lineWidth = 1; c.strokeRect(Math.round(x) + 0.5, Math.round(top) + 0.5, Math.max(4, Math.round(len) - 1), Math.max(2, Math.round(hh) - 1));
+          if (Rch.preQ.T != null) { c.save(); c.font = '600 9px ' + FONT; c.textBaseline = 'middle'; c.fillStyle = 'rgba(209,212,220,.8)'; c.fillText('R ' + clk(Rch.preQ.T - 5), x + len + 3, (top + bot) / 2); c.restore(); }
         }
         c.fillStyle = rgba(cfg[ev], Math.min(1, 0.35 + a)); c.fillRect(x, top + 0.5, Math.min(2, len), hh);
         if (g) {
@@ -7200,9 +7210,12 @@
       ext.R = 10 * rows[jR].lo; ext.X = 10 * rows[jX].hi;
       cur.R = { k: fdiv(ext.R, w), b: Math.floor((rows[jR].T - 5 - F.f) / 15) }; cur.X = { k: fdiv(ext.X, w), b: Math.floor((rows[jX].T - 5 - F.f) / 15) };
     }
-    const okK = (ev, k) => F._pb && ev === 'R' ? sl <= last : !known || (cur[ev] && k === cur[ev].k) || (sl <= last && (ext[ev] == null || (ev === 'R' ? k * w < ext[ev] : (k + 1) * w > ext[ev])));
-    const okCell = (ev, k, b) => F._pb && ev === 'R' ? F.f + 15 * b + 10 >= sl && F.f + 15 * b <= last : !known || (cur[ev] && k === cur[ev].k && b === cur[ev].b) || (okK(ev, k) && F.f + 15 * b + 10 >= sl && F.f + 15 * b <= last);
-    if (!F.rbx) return { sl, known, ext, cur, okK, okCell };
+    // the plain rule reads its own copy: the R-before-X branch below replaces cur.R / ext.R for its own rule
+    const cur0 = { ...cur }, ext0 = { ...ext };
+    const okK = (ev, k) => F._pb && ev === 'R' ? sl <= last : !known || (cur0[ev] && k === cur0[ev].k) || (sl <= last && (ext0[ev] == null || (ev === 'R' ? k * w < ext0[ev] : (k + 1) * w > ext0[ev])));
+    const okCell = (ev, k, b) => F._pb && ev === 'R' ? F.f + 15 * b + 10 >= sl && F.f + 15 * b <= last : !known || (cur0[ev] && k === cur0[ev].k && b === cur0[ev].b) || (okK(ev, k) && F.f + 15 * b + 10 >= sl && F.f + 15 * b <= last);
+    // okK0 / okCell0: the plain rule (today's deepest point so far and deeper) — the column's colour (operator 16.12)
+    if (!F.rbx) return { sl, known, ext, cur, okK, okCell, okK0: okK, okCell0: okCell };
     // R before the extreme: the candidate's cell, a low after the running high while an M5 is left for a new high, or a
     // strictly lower later low that leaves one more M5 for it (lab/contract.py::_reach_k, ref_reach_before_x)
     const pre = known ? preToday(F, rows) : null, past = new Set(pre ? pre.past.map(c => c.k + '|' + c.b) : []), pastK = new Set(pre ? pre.past.map(c => c.k) : []);
@@ -7211,7 +7224,7 @@
     const okKR = (ev, k) => ev !== 'R' ? okK(ev, k) : !known || (cur.R && k === cur.R.k) || (sl <= last && pastK.has(k)) || (sl <= last - 5 && deeper(k));
     const okCellR = (ev, k, b) => ev !== 'R' ? okCell(ev, k, b) : !known || (cur.R && k === cur.R.k && b === cur.R.b) || (sl <= last && past.has(k + '|' + b)) ||
       (deeper(k) && Math.max(sl, F.f + 15 * b) <= Math.min(F.f + 15 * b + 10, last - 5));
-    return { sl, known, ext, cur, okK: okKR, okCell: okCellR };
+    return { sl, known, ext, cur, okK: okKR, okCell: okCellR, okK0: okK, okCell0: okCell, preQ: pre && pre.q };
   }
   // today's R before the extreme from the closed M5 after the activation (lab/zonemap24.py::pre_today): q = the cell of the
   // deepest point before the first M5 of the running high (null when that high is on the first M5); past = the cell of
@@ -7221,7 +7234,7 @@
     let jh = 0, cand = null;
     for (let i = 1; i < rows.length; i++) if (rows[i].hi > rows[jh].hi) jh = i;
     for (let i = 0; i < jh; i++) if (!cand || rows[i].lo < cand.lo) cand = rows[i];
-    const cell = r => ({ k: fdiv(10 * r.lo, F.w0t), b: Math.floor((r.T - 5 - F.f) / 15) }), past = [];
+    const cell = r => ({ k: fdiv(10 * r.lo, F.w0t), b: Math.floor((r.T - 5 - F.f) / 15), T: r.T }), past = [];
     let low = cand ? cand.lo : null;
     // operator 16.12 (NQ, window late: «зелёные светятся на откате 9,1 % выше, чем сейчас цена — это же невозможно»): R before X is the lowest low of ALL the M5 before the new high, so only the lowest of the successive
     // lower lows after the running high (the last) can still become R (lab/contract.py::ref_today_before_x, the same)
@@ -11137,7 +11150,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '8e38bcb06a4e';
+  const BUILD235 = '7cd39937c5af';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
