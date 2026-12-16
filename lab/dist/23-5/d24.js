@@ -11120,7 +11120,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = 'bcd707fa7279';
+  const BUILD235 = 'f237778e4cf1';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -13701,12 +13701,25 @@
     return (g('hour') % 24) * 60 + g('minute') + g('second') / 60;
   }
   function running() { const k = sessionNow(); return A.src === 'live' && A.day && A.day.status === 'ok' && NOW >= SESS[k].start && NOW < SESS[k].end; }
+  // operator 16.12: «когда 1 минута заканчивается … 5 минут сама свечка не отрисовывается так быстро … задержка в полминуты,
+  // а то и больше. Мне нужно моментально». The page took the day once a minute at :03 and with refresh=1, i.e. one more
+  // TradingView read queued behind the server's own (lab/live.py reads every 5 s, at :00.6 after the minute), so the forming
+  // M5 stood still for up to a minute and a closed minute came seconds late. Now the page takes the server's saved day
+  // at :02.2 and :04.5 after each minute and then every 5 s (just after the server's reads land): a closed minute shows
+  // in the M5 at ≈ :02–:05 and the forming M5 follows within 5 s. No refresh=1 on schedule (the server keeps the file fresh; a day older than
+  // 3 min still asks for one, see loadDay). A hidden tab keeps the old once-a-minute pace.
   function schedule() {
     clearTimeout(A.timer);
     if (!A.auto || A.src !== 'live') return;
-    const m = etMinute(), wait = (Math.floor(m) + 1 + 3 / 60 - m) * 60000;
-    A.timer = setTimeout(() => loadDay(true), A.error ? Math.min(15000, Math.max(5000, wait)) : Math.max(5000, wait));
+    // marks in ms after the minute: the server's read after a minute's close lands at ≈ :02–:05, so :02.2 and :04.5 both
+    // look, then every 5 s
+    const now = Date.now(), hidden = document.visibilityState !== 'visible', m0 = now - now % 60000;
+    const marks = hidden ? [2200] : [2200, 4500, 7200, 12200, 17200, 22200, 27200, 32200, 37200, 42200, 47200, 52200, 57200];
+    const next = [...marks.map(x => m0 + x), m0 + 60000 + marks[0]].find(t => t > now + 500);
+    const wait = next - now;
+    A.timer = setTimeout(() => loadDay(false), A.error ? Math.max(5000, wait) : wait);
   }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && A.auto && A.src === 'live' && !A.busy) loadDay(false); });
   window.addEventListener('online', () => { if (A.auto && A.src === 'live') loadDay(true); });
   function takeDay(x, first) {
     A.day = x;
