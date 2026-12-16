@@ -556,17 +556,19 @@ def ref_reachability(cells, ev, q, v10, w, t_next, formed, last_open):
 
 def ref_today_before_x(rows, w, formed):
     """Today's R before the extreme from closed M5 rows (close, low_u, high_u): (q, past, v10) — q the cell of the lowest
-    low before the first M5 of the running high (None when that high is on the first M5), past the cells of the M5 from
-    the running high on that undercut it and every low since (each R if a new high follows), v10 = 10 x the lowest of
+    low before the first M5 of the running high (None when that high is on the first M5), past the cell of the lowest M5
+    from the running high on that undercuts it (the only past low that becomes R if a new high follows), v10 = 10 x the lowest of
     them (a later M5 must go strictly below; None without rows)."""
     if not rows: return None, set(), None
     h = max(r[2] for r in rows)
     jh = next(i for i, r in enumerate(rows) if r[2] == h)
     cand = min(rows[:jh], key=lambda r: r[1]) if jh else None
     low, past = (cand[1] if cand else None), set()
+    # operator 16.12 (NQ, window late: «зелёные светятся на откате 9,1 % выше, чем сейчас цена — это же невозможно»): R before X is the lowest low of ALL the M5 before the new high, so of the successive lower lows after
+    # the running high only the lowest (the last) can still become R; a shallower earlier one never can
     for r in rows[jh:]:
         if low is None or r[1] < low:
-            past.add((ref_cell(r[1], w), (r[0] - 5 - formed) // 15)); low = r[1]
+            past = {(ref_cell(r[1], w), (r[0] - 5 - formed) // 15)}; low = r[1]
     q = None if cand is None else (ref_cell(cand[1], w), (cand[0] - 5 - formed) // 15)
     return q, past, 10 * low
 

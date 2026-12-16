@@ -4171,8 +4171,8 @@
     return { sl, known, ext, cur, okK: okKR, okCell: okCellR };
   }
   // today's R before the extreme from the closed M5 after the activation (lab/zonemap24.py::pre_today): q = the cell of the
-  // deepest point before the first M5 of the running high (null when that high is on the first M5); past = the cells of
-  // the M5 from the running high on that undercut it and every low since; v10 = 10 x the lowest of them (null: no M5)
+  // deepest point before the first M5 of the running high (null when that high is on the first M5); past = the cell of
+  // the lowest M5 from the running high on that undercuts it (16.12: only it can become R); v10 = 10 x the lowest of them (null: no M5)
   function preToday(F, rows) {
     if (!rows.length) return { q: null, past: [], v10: null };
     let jh = 0, cand = null;
@@ -4180,7 +4180,9 @@
     for (let i = 0; i < jh; i++) if (!cand || rows[i].lo < cand.lo) cand = rows[i];
     const cell = r => ({ k: fdiv(10 * r.lo, F.w0t), b: Math.floor((r.T - 5 - F.f) / 15) }), past = [];
     let low = cand ? cand.lo : null;
-    for (let i = jh; i < rows.length; i++) if (low == null || rows[i].lo < low) { past.push(cell(rows[i])); low = rows[i].lo; }
+    // operator 16.12 (NQ, window late: «зелёные светятся на откате 9,1 % выше, чем сейчас цена — это же невозможно»): R before X is the lowest low of ALL the M5 before the new high, so only the lowest of the successive
+    // lower lows after the running high (the last) can still become R (lab/contract.py::ref_today_before_x, the same)
+    for (let i = jh; i < rows.length; i++) if (low == null || rows[i].lo < low) { past.length = 0; past.push(cell(rows[i])); low = rows[i].lo; }
     return { q: cand && cell(cand), past, v10: 10 * low };
   }
   // DR-LAB-NOW-1.0 F2 (2026-10-06): two independent axes, never one state.
