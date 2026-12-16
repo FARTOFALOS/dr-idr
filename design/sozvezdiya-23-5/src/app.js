@@ -794,8 +794,10 @@
   }
   const tk = p => Math.round(p / ((A.day && A.day.tick) || 0.25));
   // today's closed M5 after today's activation up to the slice (spec §8 «Сегодняшние факты»), directed ticks
-  function todayRows(F, ctx) {
-    const sl = sliceOf(ctx), out = [];
+  // extra = 5 takes the forming M5 too (its high / low up to the last minute): only for the price column's «already there
+  // by the minute» look (operator 16.12), never for anything the method fixes on an M5 close
+  function todayRows(F, ctx, extra = 0) {
+    const sl = sliceOf(ctx) + extra, out = [];
     for (const b of ctx.D.bars) {
       const T = b.t + 5;
       if (T <= F.act0 || T > sl) continue;
@@ -3636,6 +3638,12 @@
     if (F._mx) { for (const ev of ['R', 'X']) for (const [k, v] of PV[ev]) if (F.f + 15 * (v.b + 1) <= sl) gone[ev].set(k, v.n); }   // a cell whose window has passed
     else for (const ev of ['R', 'X']) for (const q of F.ev[ev].pts) if (q.t + 5 <= sl) gone[ev].set(q.k, (gone[ev].get(q.k) || 0) + 1);
     const okRow = (ev, k) => F._mx && PV[ev].get(k) ? Rch.okCell(ev, k, PV[ev].get(k).b) : Rch.okK(ev, k);
+    // operator 16.12: «цена уже там, а блок ещё зелёный … поминутно». A row still valid on the closed M5 that the forming
+    // M5 (its minutes so far) has already made spent turns at once to the spent colour with a fine green hatch: «по минуте,
+    // ждём закрытия M5». On the close it stays spent, or turns back green if the candle closed back. Only this look: the
+    // confirmation, the windows, the voice and 70 / 50 for TradingView stay on the closed M5.
+    const fm = ctx.live && ctx.D.bars.some(b => b.t === sl && b.t + 5 > F.act0) && sl < F.end ? reachOf(F, ctx, true) : null;
+    const okRowLive = (ev, k) => !fm || (F._mx && PV[ev].get(k) ? fm.okCell(ev, k, PV[ev].get(k).b) : fm.okK(ev, k));
     // audit 2026-10-06: a band where today's final event can no longer lie (today's R is already deeper, today's X already
     // further) is faded whole and its label grey: this is what «the level has traded today» means
     const labels = [], focus = V.tpFocus?.shown && F === V.ctx.F ? V.tpFocus : null;
@@ -3657,7 +3665,7 @@
         if (I.hzi != null) a = z === I.hzi ? Math.max(a, 0.6) : a * 0.4;
         if (mv && !mv.ans) a *= 0.3;
         if (on || inA) a = 1;
-        const spent = !okRow(ev, k);
+        const liveSpent = okRow(ev, k) && !okRowLive(ev, k), spent = !okRow(ev, k) || liveSpent;
         const len = Math.max(2, blen * n / mx), g = F._tp || F._ts || !spent ? Math.min(n, gone[ev].get(k) || 0) : n, la = len * (n - g) / n, hh = Math.max(1, bot - top - 1);
         // a withheld band share (its passport «—», SWPC-1.1 M14): no bar; the next segment keeps its place, the label says «—»
         if (mv ? ppHeld(F, 'EST:B-RX-REGION-' + ev, { k0: k, k1: k + 1, b0: mv.b, b1: mv.b + 1 }) : ppHeld(F, 'EST:B-RX-BAND-' + ev, { k0: k, k1: k + 1 })) { labels.push({ ev, k, y: (top + bot) / 2, xe: x + len, n, ahead: n - g, pk: false, on, z, rowH: bot - top, ok: okRow(ev, k), mv }); x += len; continue; }
@@ -3665,6 +3673,12 @@
         c.fillStyle = spent ? rgba(F._tp ? mixW(cfg.projDoneC, 0.28) : SPENT, Math.min(1, a * cfg.projA / 90) * cfg.passedA / 100 * 1.8)
           : rgba(cfg.okC, Math.min(1, a * cfg.projA / 90));
         c.fillRect(x, top + 0.5, la, hh);
+        if (liveSpent) {                                                   // the hatch: by the minute, the M5 not closed yet
+          c.save(); c.beginPath(); c.rect(x, top + 0.5, len, hh); c.clip();
+          c.strokeStyle = rgba(cfg.okC, 0.55); c.lineWidth = 1; c.beginPath();
+          for (let s = -hh; s < len; s += 4) { c.moveTo(x + s, top + 0.5 + hh); c.lineTo(x + s + hh, top + 0.5); }
+          c.stroke(); c.restore();
+        }
         c.fillStyle = rgba(cfg[ev], Math.min(1, 0.35 + a)); c.fillRect(x, top + 0.5, Math.min(2, len), hh);
         if (g) {
           c.fillStyle = spent ? rgba(SPENT, Math.min(1, Math.min(1, a * cfg.projA / 90) * cfg.passedA / 100 * 1.8))
@@ -4133,8 +4147,9 @@
   // stay exactly where it is, at the band's lower edge too and after the end of the block; only another band needs a
   // strictly further new extreme still in time (the server's zone status, lab/zonemap24.py, already did so)
   // DR-LAB-SWPC-1.1 M14: with today's zone status withheld ('today.zones'), today's reachability is not asserted either
-  function reachOf(F, ctx) {
-    const sl = sliceOf(ctx), rows = todayRows(F, ctx), w = F.w0t, last = F.end - 5, known = !F.held.has('today.zones') && rows.length === Math.max(0, (sl - F.act0) / 5);
+  // live: the forming M5 counts as if closed (price only; the slice and every clock condition stay on the closed M5)
+  function reachOf(F, ctx, live) {
+    const sl = sliceOf(ctx), ex = live ? 5 : 0, rows = todayRows(F, ctx, ex), w = F.w0t, last = F.end - 5, known = !F.held.has('today.zones') && rows.length === Math.max(0, (sl - F.act0) / 5) + (live ? 1 : 0);
     const ext = { R: null, X: null }, cur = { R: null, X: null };
     if (known && rows.length) {
       let jR = 0, jX = 0;
