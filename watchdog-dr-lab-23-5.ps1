@@ -45,6 +45,9 @@ try {
     $launch.Dispose()
     if ($busy) { exit 0 }
 
+    # operator 09.12 21:13 (TradingView hung, nothing kept why): a line on TradingView's pages every run, logs\tv-health.log
+    try { & node (Join-Path $lab 'tv_health.mjs') 2>$null | Out-Null } catch {}
+
     $health = $null; $tries = 0
     for (; $tries -lt 3 -and -not $health; $tries++) {
         try { $health = Invoke-RestMethod "http://127.0.0.1:$Port/api/health" -TimeoutSec 10 } catch { $err = $_.Exception.Message }
@@ -61,6 +64,11 @@ try {
         $reason = "server runs outdated code or history (newest change: $($newest.Name) $($newest.LastWriteTime.ToString('HH:mm:ss')))"
     } elseif ($tries -gt 1) {
         Note "server answered only on try $tries (slow, not restarted)"
+    }
+    # operator 16.12: the voice and TradingView take their levels only from the hidden voice page — its keeper
+    # (lab/voice_page.mjs, one instance holding 127.0.0.1:8748) is started again whenever it is gone
+    if ($health -and -not @(Get-NetTCPConnection -LocalPort 8748 -State Listen -ErrorAction SilentlyContinue).Count) {
+        try { Start-Process -FilePath 'node' -ArgumentList @('voice_page.mjs') -WorkingDirectory $lab -WindowStyle Hidden; Note 'voice page keeper started again' } catch { Note "voice page keeper: $($_.Exception.Message)" }
     }
     if (-not $reason) { exit 0 }
 

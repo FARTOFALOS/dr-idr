@@ -306,9 +306,8 @@ def status(cells, e, q, v10, w, t_next, formed, last_open):
 def pre_today(rows):
     """Today's R before the extreme (lab/scene24.py, module note) from closed M5 [(close, low, high)] after the
     activation, directed ticks. Returns (candidate, past, low): candidate = (close, low) of the lowest low before the
-    first M5 of the running high (None when that high is on the first M5); past = every M5 from the running high on
-    whose low undercuts the candidate and all lows since the running high before it (each becomes R if a new high
-    follows); low = the lowest of these, which a later M5 must undercut to become R (None before any M5)."""
+    first M5 of the running high (None when that high is on the first M5); past = the lowest M5 from the running high on
+    that undercuts the candidate (the only one that becomes R if a new high follows; 16.12); low = the lowest of these, which a later M5 must undercut to become R (None before any M5)."""
     if not rows: return None, [], None
     jh = 0
     for i, r in enumerate(rows):
@@ -317,8 +316,10 @@ def pre_today(rows):
     for r in rows[:jh]:
         if cand is None or r[1] < cand[1]: cand = (r[0], r[1])
     past, low = [], None if cand is None else cand[1]
+    # operator 16.12 (NQ, window late: «зелёные светятся на откате 9,1 % выше, чем сейчас цена — это же невозможно»): R before X is the lowest low of ALL the M5 before the new high: of the successive lower lows after the
+    # running high only the lowest (the last) can still become R
     for r in rows[jh:]:
-        if low is None or r[1] < low: past.append((r[0], r[1])); low = r[1]
+        if low is None or r[1] < low: past = [(r[0], r[1])]; low = r[1]
     return cand, past, low
 
 

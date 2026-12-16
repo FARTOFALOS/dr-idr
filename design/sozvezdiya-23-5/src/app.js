@@ -794,8 +794,10 @@
   }
   const tk = p => Math.round(p / ((A.day && A.day.tick) || 0.25));
   // today's closed M5 after today's activation up to the slice (spec §8 «Сегодняшние факты»), directed ticks
-  function todayRows(F, ctx) {
-    const sl = sliceOf(ctx), out = [];
+  // extra = 5 takes the forming M5 too (its high / low up to the last minute): only for the price column's «already there
+  // by the minute» look (operator 16.12), never for anything the method fixes on an M5 close
+  function todayRows(F, ctx, extra = 0) {
+    const sl = sliceOf(ctx) + extra, out = [];
     for (const b of ctx.D.bars) {
       const T = b.t + 5;
       if (T <= F.act0 || T > sl) continue;
@@ -1200,6 +1202,7 @@
   const leftMostW = w => { const lim = rightEdge(), m = CMP() ? 19 : 30; return -870 - Math.max(5, m * (lim + 870) / (w - m)); };
   const leftMost = () => leftMostW(V && V.plot && V.plot.w > 80 ? V.plot.w : 400);
   function anchorRight(v0) {
+    st.sessionFrame = false;
     const lim = rightEdge(), maxSpan = lim - leftMost(), minSpan = Math.min(lim - (SESS[st.session].start - 25), maxSpan);
     st.v1 = lim; st.v0 = lim - clamp(lim - v0, minSpan, maxSpan); st.free = false;
   }
@@ -1221,7 +1224,7 @@
   // bar settle later), so geom() sets it again with the real width until the operator moves the view (st.wide)
   function wideIfWins() { if (CMP()) { anchorRight(leftMost()); anchorRight(leftMost()); st.wide = true; st.wideV0 = st.v0; } }
   function panFree(v0, span) { const lim = rightEdge(); st.v0 = clamp(v0, leftMost(), lim - span); st.v1 = st.v0 + span; }
-  function fitSession(k) { const S = SESS[k]; st.v0 = S.start - 25; st.v1 = S.end + cfg.rightPad; st.v1 = rightEdge(); st.auto = true; st.p0 = st.p1 = null; st.free = false; halfAhead(k); }
+  function fitSession(k) { st.sessionFrame = true; const S = SESS[k]; st.v0 = S.start - 25; st.v1 = S.end + cfg.rightPad; st.v1 = rightEdge(); st.auto = true; st.p0 = st.p1 = null; st.free = false; halfAhead(k); }
   // operator 07.12 (night): once the box has formed, the empty time up to the session end took most of the chart; «пустота
   // мне не так информативна, как … предыдущие там ночной лоу … делай его хотя бы в половину, а остальное дай под масштаб
   // предыдущим». The right edge stays at the session end; the default view reaches back so that the time still ahead is
@@ -1294,7 +1297,7 @@
     G.X = t => plot.x + (t - st.v0) / (st.v1 - st.v0) * plot.w;
     G.T = x => st.v0 + (x - plot.x) / plot.w * (st.v1 - st.v0);
     let p0 = st.p0, p1 = st.p1;
-    if (st.auto || p0 == null) { const r = autoRange(ctx); p0 = r[0]; p1 = r[1]; }
+    if (st.auto || p0 == null) { const r = autoRange(ctx, plot.h); p0 = r[0]; p1 = r[1]; }
     G.p0 = p0; G.p1 = p1;
     G.Y = p => plot.y + (p1 - p) / (p1 - p0) * plot.h;
     G.P = y => p1 - (y - plot.y) / plot.h * (p1 - p0);
@@ -1310,7 +1313,7 @@
   // operator 04.12 (later): only in two or three windows side by side — the single window is where the details are read,
   // its band stays whole however far it is zoomed out
   function farView() { return CMP() && !st.free && st.v0 < SESS[st.session].start - 30; }
-  function autoRange(ctx) {
+  function autoRange(ctx, height) {
     let lo = Infinity, hi = -Infinity;
     const inV = t => t + 5 >= st.v0 && t <= st.v1;
     for (const b of ctx.D.bars) if (inV(b.t)) { lo = Math.min(lo, b.l); hi = Math.max(hi, b.h); }
@@ -1372,8 +1375,17 @@
     // the frame's margins 1.5 % above the top content and 2 % below the bottom (were 7 % and 5 %); zone names that do
     // not fit above their constellation move to its side (drawZones)
     const rng = hi - lo;
-    if (ctx.F && st.mode === 'bounds' && st.L.strip) lo -= rng * cfg.bandRoom / 100 * (farView() ? 0.5 : 1);   // half in the far view (04.12)
-    return [lo - rng * cfg.padBot / 100, hi + rng * cfg.padTop / 100];
+    const bandPad = ctx.F && st.mode === 'bounds' && st.L.strip ? rng * cfg.bandRoom / 100 * (farView() ? 0.5 : 1) : 0;
+    const bottom = lo - bandPad - rng * cfg.padBot / 100, top = hi + rng * cfg.padTop / 100;
+    if (!st.sessionFrame || st.free || s.idrL == null || s.idrH == null || !(rng > 0 && height > 80)) return [bottom, top];
+
+    // Use empty margin on the box side first. Keep the price scale and all the fitted candles and levels.
+    const perPixel = (top - bottom) / height;
+    const inset = height - navTop(height) - 3; // button inside the plate's border and padding
+    const boxBelow = hi - s.idrH >= s.idrL - lo;
+    const shift = boxBelow ? s.idrL - inset * perPixel - bottom : s.idrH + inset * perPixel - top;
+    const delta = clamp(shift, Math.min(0, hi + 2 * perPixel - top), Math.max(0, lo - 2 * perPixel - bottom));
+    return [bottom + delta, top + delta];
   }
   const bodyW = S => { if (S >= 2.5 && S <= 4) return 3; const c = 1 - 0.12 * Math.atan(Math.max(4, S) - 4) / (Math.PI * 0.5); let w = Math.max(1, Math.min(Math.floor(S * c), Math.floor(S))); if (w >= 2 && w % 2 === 0) w -= 1; return w; };
 
@@ -3625,7 +3637,19 @@
     const Rch = reachOf(F, ctx), sl = Rch.sl, gone = { R: new Map(), X: new Map() };
     if (F._mx) { for (const ev of ['R', 'X']) for (const [k, v] of PV[ev]) if (F.f + 15 * (v.b + 1) <= sl) gone[ev].set(k, v.n); }   // a cell whose window has passed
     else for (const ev of ['R', 'X']) for (const q of F.ev[ev].pts) if (q.t + 5 <= sl) gone[ev].set(q.k, (gone[ev].get(q.k) || 0) + 1);
-    const okRow = (ev, k) => F._mx && PV[ev].get(k) ? Rch.okCell(ev, k, PV[ev].get(k).b) : Rch.okK(ev, k);
+    // operator 16.12: «зелёное — только тогда, когда действительно логически активно» — the column is green only where
+    // today's pullback can still come: from today's deepest point against the move (the window holding it, its mark on the
+    // chart) and beyond; everything price has already gone through is spent. With R before the top (29.10) the
+    // definition and every number stay as they are: only this colour reads the plain rule (okK0); the row of the pullback
+    // before the top (Rch.preQ) keeps a thin neutral frame and its time instead of green.
+    const okRow = (ev, k) => F._mx && PV[ev].get(k) ? Rch.okCell0(ev, k, PV[ev].get(k).b) : Rch.okK0(ev, k);
+    // operator 16.12: «цена уже там, а блок ещё зелёный … поминутно». A row still valid on the closed M5 that the forming
+    // M5 (its minutes so far) has already made spent turns at once to the spent colour with a fine green hatch: «по минуте,
+    // ждём закрытия M5». On the close it stays spent, or turns back green if the candle closed back. Only this look: the
+    // confirmation, the windows, the voice and 70 / 50 for TradingView stay on the closed M5.
+    const fm = ctx.live && ctx.D.bars.some(b => b.t === sl && b.t + 5 > F.act0) && sl < F.end ? reachOf(F, ctx, true) : null;
+    const okRowLive = (ev, k) => !fm || (F._mx && PV[ev].get(k) ? fm.okCell0(ev, k, PV[ev].get(k).b) : fm.okK0(ev, k));
+    const preRow = (ev, k) => ev === 'R' && F.rbx && Rch.preQ && Rch.preQ.k === k && !okRow(ev, k);
     // audit 2026-10-06: a band where today's final event can no longer lie (today's R is already deeper, today's X already
     // further) is faded whole and its label grey: this is what «the level has traded today» means
     const labels = [], focus = V.tpFocus?.shown && F === V.ctx.F ? V.tpFocus : null;
@@ -3647,7 +3671,7 @@
         if (I.hzi != null) a = z === I.hzi ? Math.max(a, 0.6) : a * 0.4;
         if (mv && !mv.ans) a *= 0.3;
         if (on || inA) a = 1;
-        const spent = !okRow(ev, k);
+        const liveSpent = okRow(ev, k) && !okRowLive(ev, k), spent = !okRow(ev, k) || liveSpent;
         const len = Math.max(2, blen * n / mx), g = F._tp || F._ts || !spent ? Math.min(n, gone[ev].get(k) || 0) : n, la = len * (n - g) / n, hh = Math.max(1, bot - top - 1);
         // a withheld band share (its passport «—», SWPC-1.1 M14): no bar; the next segment keeps its place, the label says «—»
         if (mv ? ppHeld(F, 'EST:B-RX-REGION-' + ev, { k0: k, k1: k + 1, b0: mv.b, b1: mv.b + 1 }) : ppHeld(F, 'EST:B-RX-BAND-' + ev, { k0: k, k1: k + 1 })) { labels.push({ ev, k, y: (top + bot) / 2, xe: x + len, n, ahead: n - g, pk: false, on, z, rowH: bot - top, ok: okRow(ev, k), mv }); x += len; continue; }
@@ -3655,6 +3679,16 @@
         c.fillStyle = spent ? rgba(F._tp ? mixW(cfg.projDoneC, 0.28) : SPENT, Math.min(1, a * cfg.projA / 90) * cfg.passedA / 100 * 1.8)
           : rgba(cfg.okC, Math.min(1, a * cfg.projA / 90));
         c.fillRect(x, top + 0.5, la, hh);
+        if (liveSpent) {                                                   // the hatch: by the minute, the M5 not closed yet
+          c.save(); c.beginPath(); c.rect(x, top + 0.5, len, hh); c.clip();
+          c.strokeStyle = rgba(cfg.okC, 0.55); c.lineWidth = 1; c.beginPath();
+          for (let s = -hh; s < len; s += 4) { c.moveTo(x + s, top + 0.5 + hh); c.lineTo(x + s + hh, top + 0.5); }
+          c.stroke(); c.restore();
+        }
+        if (preRow(ev, k)) {                                               // the pullback before the top: a frame and its time
+          c.strokeStyle = 'rgba(209,212,220,.7)'; c.lineWidth = 1; c.strokeRect(Math.round(x) + 0.5, Math.round(top) + 0.5, Math.max(4, Math.round(len) - 1), Math.max(2, Math.round(hh) - 1));
+          if (Rch.preQ.T != null) { c.save(); c.font = '600 9px ' + FONT; c.textBaseline = 'middle'; c.fillStyle = 'rgba(209,212,220,.8)'; c.fillText('R ' + clk(Rch.preQ.T - 5), x + len + 3, (top + bot) / 2); c.restore(); }
+        }
         c.fillStyle = rgba(cfg[ev], Math.min(1, 0.35 + a)); c.fillRect(x, top + 0.5, Math.min(2, len), hh);
         if (g) {
           c.fillStyle = spent ? rgba(SPENT, Math.min(1, Math.min(1, a * cfg.projA / 90) * cfg.passedA / 100 * 1.8))
@@ -4123,8 +4157,9 @@
   // stay exactly where it is, at the band's lower edge too and after the end of the block; only another band needs a
   // strictly further new extreme still in time (the server's zone status, lab/zonemap24.py, already did so)
   // DR-LAB-SWPC-1.1 M14: with today's zone status withheld ('today.zones'), today's reachability is not asserted either
-  function reachOf(F, ctx) {
-    const sl = sliceOf(ctx), rows = todayRows(F, ctx), w = F.w0t, last = F.end - 5, known = !F.held.has('today.zones') && rows.length === Math.max(0, (sl - F.act0) / 5);
+  // live: the forming M5 counts as if closed (price only; the slice and every clock condition stay on the closed M5)
+  function reachOf(F, ctx, live) {
+    const sl = sliceOf(ctx), ex = live ? 5 : 0, rows = todayRows(F, ctx, ex), w = F.w0t, last = F.end - 5, known = !F.held.has('today.zones') && rows.length === Math.max(0, (sl - F.act0) / 5) + (live ? 1 : 0);
     const ext = { R: null, X: null }, cur = { R: null, X: null };
     if (known && rows.length) {
       let jR = 0, jX = 0;
@@ -4132,9 +4167,12 @@
       ext.R = 10 * rows[jR].lo; ext.X = 10 * rows[jX].hi;
       cur.R = { k: fdiv(ext.R, w), b: Math.floor((rows[jR].T - 5 - F.f) / 15) }; cur.X = { k: fdiv(ext.X, w), b: Math.floor((rows[jX].T - 5 - F.f) / 15) };
     }
-    const okK = (ev, k) => F._pb && ev === 'R' ? sl <= last : !known || (cur[ev] && k === cur[ev].k) || (sl <= last && (ext[ev] == null || (ev === 'R' ? k * w < ext[ev] : (k + 1) * w > ext[ev])));
-    const okCell = (ev, k, b) => F._pb && ev === 'R' ? F.f + 15 * b + 10 >= sl && F.f + 15 * b <= last : !known || (cur[ev] && k === cur[ev].k && b === cur[ev].b) || (okK(ev, k) && F.f + 15 * b + 10 >= sl && F.f + 15 * b <= last);
-    if (!F.rbx) return { sl, known, ext, cur, okK, okCell };
+    // the plain rule reads its own copy: the R-before-X branch below replaces cur.R / ext.R for its own rule
+    const cur0 = { ...cur }, ext0 = { ...ext };
+    const okK = (ev, k) => F._pb && ev === 'R' ? sl <= last : !known || (cur0[ev] && k === cur0[ev].k) || (sl <= last && (ext0[ev] == null || (ev === 'R' ? k * w < ext0[ev] : (k + 1) * w > ext0[ev])));
+    const okCell = (ev, k, b) => F._pb && ev === 'R' ? F.f + 15 * b + 10 >= sl && F.f + 15 * b <= last : !known || (cur0[ev] && k === cur0[ev].k && b === cur0[ev].b) || (okK(ev, k) && F.f + 15 * b + 10 >= sl && F.f + 15 * b <= last);
+    // okK0 / okCell0: the plain rule (today's deepest point so far and deeper) — the column's colour (operator 16.12)
+    if (!F.rbx) return { sl, known, ext, cur, okK, okCell, okK0: okK, okCell0: okCell };
     // R before the extreme: the candidate's cell, a low after the running high while an M5 is left for a new high, or a
     // strictly lower later low that leaves one more M5 for it (lab/contract.py::_reach_k, ref_reach_before_x)
     const pre = known ? preToday(F, rows) : null, past = new Set(pre ? pre.past.map(c => c.k + '|' + c.b) : []), pastK = new Set(pre ? pre.past.map(c => c.k) : []);
@@ -4143,19 +4181,21 @@
     const okKR = (ev, k) => ev !== 'R' ? okK(ev, k) : !known || (cur.R && k === cur.R.k) || (sl <= last && pastK.has(k)) || (sl <= last - 5 && deeper(k));
     const okCellR = (ev, k, b) => ev !== 'R' ? okCell(ev, k, b) : !known || (cur.R && k === cur.R.k && b === cur.R.b) || (sl <= last && past.has(k + '|' + b)) ||
       (deeper(k) && Math.max(sl, F.f + 15 * b) <= Math.min(F.f + 15 * b + 10, last - 5));
-    return { sl, known, ext, cur, okK: okKR, okCell: okCellR };
+    return { sl, known, ext, cur, okK: okKR, okCell: okCellR, okK0: okK, okCell0: okCell, preQ: pre && pre.q };
   }
   // today's R before the extreme from the closed M5 after the activation (lab/zonemap24.py::pre_today): q = the cell of the
-  // deepest point before the first M5 of the running high (null when that high is on the first M5); past = the cells of
-  // the M5 from the running high on that undercut it and every low since; v10 = 10 x the lowest of them (null: no M5)
+  // deepest point before the first M5 of the running high (null when that high is on the first M5); past = the cell of
+  // the lowest M5 from the running high on that undercuts it (16.12: only it can become R); v10 = 10 x the lowest of them (null: no M5)
   function preToday(F, rows) {
     if (!rows.length) return { q: null, past: [], v10: null };
     let jh = 0, cand = null;
     for (let i = 1; i < rows.length; i++) if (rows[i].hi > rows[jh].hi) jh = i;
     for (let i = 0; i < jh; i++) if (!cand || rows[i].lo < cand.lo) cand = rows[i];
-    const cell = r => ({ k: fdiv(10 * r.lo, F.w0t), b: Math.floor((r.T - 5 - F.f) / 15) }), past = [];
+    const cell = r => ({ k: fdiv(10 * r.lo, F.w0t), b: Math.floor((r.T - 5 - F.f) / 15), T: r.T }), past = [];
     let low = cand ? cand.lo : null;
-    for (let i = jh; i < rows.length; i++) if (low == null || rows[i].lo < low) { past.push(cell(rows[i])); low = rows[i].lo; }
+    // operator 16.12 (NQ, window late: «зелёные светятся на откате 9,1 % выше, чем сейчас цена — это же невозможно»): R before X is the lowest low of ALL the M5 before the new high, so only the lowest of the successive
+    // lower lows after the running high (the last) can still become R (lab/contract.py::ref_today_before_x, the same)
+    for (let i = jh; i < rows.length; i++) if (low == null || rows[i].lo < low) { past.length = 0; past.push(cell(rows[i])); low = rows[i].lo; }
     return { q: cand && cell(cand), past, v10: 10 * low };
   }
   // DR-LAB-NOW-1.0 F2 (2026-10-06): two independent axes, never one state.
@@ -4549,6 +4589,10 @@
     if (!el) { el = document.createElement('script'); el.type = 'application/json'; el.id = 'geo'; document.body.appendChild(el); }
     el.textContent = JSON.stringify(G);
   }
+  function navTop(height, overlay = 0) {
+    const nh = nav._h || 28;
+    return Math.round(clamp(height - overlay - nh - 8, 24, height - nh - 4));
+  }
   function placeNav() {
     if (!V) return;
     // operator 04.12: − + ↺ stood in the middle of the chart's bottom over the band's columns and showed only with the
@@ -4559,11 +4603,11 @@
     if (st.navHover) return;
     // its size is read once (07.12 evening, speed: offsetWidth after the panel's new HTML forced a layout every frame, ~10 ms)
     if (!nav._w && nav.offsetWidth) { nav._w = nav.offsetWidth; nav._h = nav.offsetHeight; }
-    const nw = nav._w || 80, nh = nav._h || 26, ctx = V.ctx;
+    const nw = nav._w || 80, ctx = V.ctx;
     const right = (V.projW ? V.proj.x : V.plot.w) - nw - 64;                  // the level names at the right edge stay free
     const t = ctx && ctx.D && ctx.D.bars && ctx.D.bars.length ? Math.min(ctx.live ? NOW : ctx.obs, ctx.D.bars[ctx.D.bars.length - 1].t + 5) : null;
     const x = t != null && isFinite(V.X(t)) ? V.X(t) + 14 : V.plot.w * 0.7;
-    const L = Math.round(clamp(x, 8, Math.max(8, right))) + 'px', T = Math.round(clamp(V.plot.h - (V.bandOv || 0) - nh - 8, 24, V.plot.h - nh - 4)) + 'px';
+    const L = Math.round(clamp(x, 8, Math.max(8, right))) + 'px', T = navTop(V.plot.h, V.bandOv) + 'px';
     if (nav.style.left !== L) nav.style.left = L;
     if (nav.style.top !== T) nav.style.top = T;
     if (!nav.classList.contains('show')) nav.classList.add('show');
@@ -4952,12 +4996,25 @@
     return (g('hour') % 24) * 60 + g('minute') + g('second') / 60;
   }
   function running() { const k = sessionNow(); return A.src === 'live' && A.day && A.day.status === 'ok' && NOW >= SESS[k].start && NOW < SESS[k].end; }
+  // operator 16.12: «когда 1 минута заканчивается … 5 минут сама свечка не отрисовывается так быстро … задержка в полминуты,
+  // а то и больше. Мне нужно моментально». The page took the day once a minute at :03 and with refresh=1, i.e. one more
+  // TradingView read queued behind the server's own (lab/live.py reads every 5 s, at :00.6 after the minute), so the forming
+  // M5 stood still for up to a minute and a closed minute came seconds late. Now the page takes the server's saved day
+  // at :02.2 and :04.5 after each minute and then every 5 s (just after the server's reads land): a closed minute shows
+  // in the M5 at ≈ :02–:05 and the forming M5 follows within 5 s. No refresh=1 on schedule (the server keeps the file fresh; a day older than
+  // 3 min still asks for one, see loadDay). A hidden tab keeps the old once-a-minute pace.
   function schedule() {
     clearTimeout(A.timer);
     if (!A.auto || A.src !== 'live') return;
-    const m = etMinute(), wait = (Math.floor(m) + 1 + 3 / 60 - m) * 60000;
-    A.timer = setTimeout(() => loadDay(true), A.error ? Math.min(15000, Math.max(5000, wait)) : Math.max(5000, wait));
+    // marks in ms after the minute: the server's read after a minute's close lands at ≈ :02–:05, so :02.2 and :04.5 both
+    // look, then every 5 s
+    const now = Date.now(), hidden = document.visibilityState !== 'visible', m0 = now - now % 60000;
+    const marks = hidden ? [2200] : [2200, 4500, 7200, 12200, 17200, 22200, 27200, 32200, 37200, 42200, 47200, 52200, 57200];
+    const next = [...marks.map(x => m0 + x), m0 + 60000 + marks[0]].find(t => t > now + 500);
+    const wait = next - now;
+    A.timer = setTimeout(() => loadDay(false), A.error ? Math.max(5000, wait) : wait);
   }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && A.auto && A.src === 'live' && !A.busy) loadDay(false); });
   window.addEventListener('online', () => { if (A.auto && A.src === 'live') loadDay(true); });
   function takeDay(x, first) {
     A.day = x;

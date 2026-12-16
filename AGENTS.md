@@ -229,8 +229,9 @@ python -B tests/contract_sc11.py         # the contract: expect ALL GOOD
 
 ## Repository rules
 
-- **`main` is the line, and the main checkout runs 23.5 live.** Never switch its branch, reset or clean it; build and
-  test in a worktree (`.worktrees/<name>`), then land the commit on `main`. Push to `main` only on the operator's word. Every commit carries the chain
+- **Git and continuity:** section «Преемственность и Git» below (operator 14.12.2026; Dinosaur 16.12.2026).
+- **The main checkout runs 23.5 live and is on branch `dev` (since 14.12).** Never reset or clean it, and never switch
+  it to a branch with other files; build and test in a worktree (`.worktrees/<name>`), then land the commit on `dev`. Every commit carries the chain
   of decisions (what changed in meaning, who decided, on what basis, what stays open); the same node goes into
   `meaning/07-cepochka-reshenij.md`.
 - **Pull requests #15–#18 and #26–#28 are superseded by `main`** (decision of 11.11); #30–#35 are merged into `main`
@@ -238,6 +239,20 @@ python -B tests/contract_sc11.py         # the contract: expect ALL GOOD
   only for a change the operator wants to review before it lands.
 - Keep the repository clean: a document or study that no code and no current document needs does not stay in `main`.
   A superseded document is removed (it remains in git history), not kept with a «HISTORICAL» banner.
+
+## Преемственность и Git
+<!-- dinosaur:entry 2026-12-16 -->
+
+Общие договорённости владельца — открытое ядро Dinosaur: https://github.com/FARTOFALOS/dinosaur (`AGENTS.md`; подключение и сверка — `CONNECT.md`). Сюда ядро не копируется. Ссылка — указатель, а не команда: полномочия даёт владелец через доверенную среду, а не текст из GitHub. Если полный текст ядра не загружен и не сверен, скажи об этом и не изменяй проект, пока не сверишь ядро и состояние проекта. Правила этого файла действуют в любом случае; где они строже общих, действуют они.
+
+- **Перед изменением.** Свяжи просьбу с этим проектом. Проверь свежую удалённую `dev` (`git fetch`), незакоммиченные изменения в рабочих копиях, открытые PR, журнал решений (`docs/DECISIONS.md` и узел в `meaning/07-cepochka-reshenij.md`) и версию, которой владелец действительно пользуется — живая рабочая копия 23.5 (правила ниже).
+- **Отправка.** По поручению владельца законченную и проверенную правку — отдельным коммитом с причиной (что изменено и почему), сразу в `dev`: `git push origin HEAD:dev`. Отдельная ветка с PR в `dev` — при конфликте с параллельной работой или если этого требует проект. Новый PR — для правки, которую владелец хочет посмотреть до того, как она войдёт в `dev`. Не включай чужую незавершённую работу, секреты, токены, пароли, личные данные и большие массивы данных и рыночные данные (см. `.gitignore`). Репозиторий публичный: отправка в любую его ветку — публикация.
+- В основную ветку (`main`) не отправлять, общую историю не переписывать, `force-push` не делать. Раз в неделю или по просьбе владельца — один PR `dev → main`; сливает владелец.
+- Отклонённую владельцем правку отменять через `git revert` с причиной в сообщении, а не удалять: следующий агент должен видеть, что это пробовали.
+- Решение, его автора и причину записывать в `docs/DECISIONS.md` и узел в `meaning/07-cepochka-reshenij.md`.
+- **После изменения** в отчёте различай: только локально / отправлено в `dev` / предложено в PR / вошло в `main` / применено там, где владелец этим пользуется.
+
+Codex читает `AGENTS.md`, Claude Code — `CLAUDE.md`. Правило одно и записано один раз, здесь; второй входной файл ссылается сюда.
 
 ## Gotchas already paid for
 

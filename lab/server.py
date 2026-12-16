@@ -4,6 +4,8 @@ import functools
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import re
+import threading
+import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 import importlib
@@ -18,6 +20,50 @@ ROOT = Path(__file__).resolve().parent
 DATA_KIND = 'SYNTHETIC'
 INTEGRATION = False
 PASSIVE_LIVE_REFRESH = False
+
+
+class _Memo:
+    """One computation for many identical polls (operator 09.12: 23.5 «перестаёт отвечать»). Every window of every 23.5
+    tab, the voice page and the TradingView bridge poll the same routes (/api/hh1 every 2 s per window, /api/d24/day per
+    instrument per window); each poll was computed on its own and they queued behind each other on one interpreter, so a
+    0.1–0.6 s answer took 2–16 s and the page's 25 s limit left windows empty. Now an answer computed less than TTL
+    seconds ago is sent again byte for byte, and a request that comes while the same one is being computed waits for it.
+    A refresh (new candles) empties the memo. Only the read-only routes of MEMO_PATHS; the key is the whole address."""
+    TTL = 2.0
+
+    def __init__(self):
+        self.lock = threading.Lock(); self.items = {}
+
+    def take(self, key):
+        """The fresh bytes, or None: then the caller computes and must put() or drop()."""
+        for _ in range(3):
+            with self.lock:
+                it = self.items.get(key)
+                if it and it['data'] is not None and time.monotonic() - it['t'] < self.TTL: return it['data']
+                if not it or it['data'] is not None:
+                    self.items[key] = dict(t=time.monotonic(), data=None, ev=threading.Event()); return None
+                ev = it['ev']
+            ev.wait(30)
+        return None
+
+    def put(self, key, data):
+        with self.lock:
+            it = self.items.get(key)
+            if it and it['data'] is None: it.update(t=time.monotonic(), data=data); it['ev'].set()
+
+    def drop(self, key):
+        with self.lock:
+            it = self.items.get(key)
+            if it and it['data'] is None: del self.items[key]; it['ev'].set()
+
+    def clear(self):
+        with self.lock:
+            for it in self.items.values(): it['ev'].set()
+            self.items.clear()
+
+
+MEMO = _Memo()
+MEMO_PATHS = {'/api/hh1', '/api/profile', '/api/d24/day', '/api/d24/family', '/api/d24/now', '/api/voice/events', '/api/clusters'}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -50,6 +96,7 @@ class Handler(SimpleHTTPRequestHandler):
         except serverlog.DISCONNECT as exc:
             serverlog.error(path, exc)
         finally:
+            if getattr(self, '_memo', None): MEMO.drop(self._memo); self._memo = None
             serverlog.end(path, self._status, method)
 
     def _fail(self, exc):
@@ -63,6 +110,11 @@ class Handler(SimpleHTTPRequestHandler):
 
     def json(self, value, status=200):
         data = json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf-8')
+        if status == 200 and getattr(self, '_memo', None):
+            MEMO.put(self._memo, data); self._memo = None
+        self._send_json(data, status)
+
+    def _send_json(self, data, status=200):
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(data)))
@@ -95,7 +147,14 @@ class Handler(SimpleHTTPRequestHandler):
     def _get(self):
         url = urlparse(self.path)
         params = {k:v[-1] for k,v in parse_qs(url.query).items()}
+        self._memo = None
         try:
+            if url.path in MEMO_PATHS and not params.get('refresh') and not params.get('force'):
+                hit = MEMO.take(self.path)
+                if hit is not None: return self._send_json(hit)
+                self._memo = self.path
+            elif params.get('refresh') or params.get('force') or url.path.endswith('/refresh'):
+                MEMO.clear()   # a refresh brings new candles: nothing computed before it is served after it
             if url.path == '/integration-config.js':
                 import integration24
                 data=('window.DR_INTEGRATION='+json.dumps(integration24.configuration(INTEGRATION),ensure_ascii=False)+';').encode('utf-8')
@@ -296,6 +355,11 @@ class Handler(SimpleHTTPRequestHandler):
                 if not self.same_origin(): return self.json({'error': 'only the page of this server'}, 403)
                 n = int(self.headers.get('Content-Length') or 0)
                 if n > 10_000: raise ValueError('body too large')
+                # operator 16.12: only the hidden voice page (lab/voice_page.mjs) hands over the levels; any other tab
+                # (an older build) is ignored, so the voice and TradingView follow one page
+                if self.headers.get('X-DRLab-Voice') != '1':
+                    self.rfile.read(n)
+                    return self.json({'ok': False, 'ignored': 'not the hidden voice page'})
                 import dr_voice
                 return self.json(dr_voice.set_levels(json.loads(self.rfile.read(n).decode('utf-8') or '{}')))
             if url.path != '/api/d24/verify':

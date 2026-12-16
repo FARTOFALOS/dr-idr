@@ -52,7 +52,7 @@ def start_minute_refresh():
         try:
             data = fetch(inst)
             status = dict(ok=True, fetched_at=data['fetched_at'], switched=False,
-                          voice_source='M1' if data.get('minute_bars') else 'M5 snapshot')
+                          voice_source=('M1 (канал данных)' if data.get('minute_source') else 'M1') if data.get('minute_bars') else 'M5 snapshot')
             try:
                 dr_voice.observe(inst, data)
             except Exception as exc:
@@ -103,6 +103,16 @@ def start_minute_refresh():
 
 
 _last_state = {}
+_seam_tried = {}   # (instrument, (last old bar, first new bar)) -> time of the last fill attempt
+
+
+def _log_line(text):
+    try:
+        LIVE.mkdir(parents=True, exist_ok=True)
+        with open(LIVE / 'refresh.log', 'a', encoding='utf-8') as f:
+            f.write(f"{pd.Timestamp.now(tz='UTC').isoformat(timespec='seconds')} {text}\n")
+    except OSError:
+        pass
 
 
 def _log_changes(status):
@@ -111,7 +121,8 @@ def _log_changes(status):
     .runtime/live/refresh.log (one line per change, so a quiet day adds nothing)."""
     lines = []
     for inst, s in status.items():
-        state = 'ok' if s.get('ok') else 'нет свечей: ' + str(s.get('error', ''))[:240]
+        # operator 09.12: the minutes' source too — without M1 the voice of 1HH and of minute touches is late
+        state = ('ok · ' + str(s.get('voice_source'))) if s.get('ok') else 'нет свечей: ' + str(s.get('error', ''))[:240]
         if _last_state.get(inst) != state:
             _last_state[inst] = state
             lines.append(f"{pd.Timestamp.now(tz='UTC').isoformat(timespec='seconds')} {inst} {state}\n")
@@ -209,6 +220,15 @@ def _fetch(inst):
     # operator 2026-10-06: the screen shows the previous trading day back to its RDR, so older M5 are never dropped: the
     # previous file's bars before the new window are kept whatever the interval of this fetch (four days at most)
     old = _load(inst)
+    seam = None
+    if old and old.get("bars") and bars:
+        # operator 14.12: after TradingView restarted on Monday morning ES and YM ended on Friday on 23.5 while NQ showed the
+        # Asian session. Their 1-minute panes had reloaded only ~300 minutes (from 01:05 ET), the cache ended on Friday,
+        # and the hole between them (Sunday 18:00 – Monday 01:05 ET) was never read: the daily backfill below runs only
+        # when less than 22 hours are known. Such a seam is filled from M5 (an M5 pane or the data channel) right away.
+        before = [b[0] for b in old["bars"] if b[0] < bars[0][0]]
+        if before and bars[0][0] - before[-1] > 300:
+            seam = (before[-1], bars[0][0])
     if old and bars:
         keep_from = bars[-1][0] - 4 * 86400
         merged = {b[0]: b for b in old["bars"] if keep_from <= b[0] < bars[-1][0]}
@@ -227,6 +247,26 @@ def _fetch(inst):
                     LIVE.mkdir(parents=True, exist_ok=True); flag.write_text(today, encoding="utf-8")
             except Exception:
                 pass
+    # the same for any older hole of the kept days (an hour of Friday missing on ES/YM, 14.12): every 10 min at most, one M5
+    # read fills whatever M5 it has inside the holes; a weekend or a minute without trades simply gets nothing
+    holes = [(a[0], b[0]) for a, b in zip(bars, bars[1:]) if b[0] - a[0] > 300]
+    now_t = time.time()
+    if holes and (seam and now_t - _seam_tried.get((inst, seam), 0) > 600 or now_t - _seam_tried.get(inst, 0) > 600):
+        _seam_tried[inst] = now_t
+        if seam: _seam_tried[(inst, seam)] = now_t
+        try:
+            d5 = json.loads(_tv(inst, ("need5",)).stdout.strip().splitlines()[-1])
+            if d5.get("success"):
+                have = {b[0] for b in bars}
+                inside = lambda t: any(a < t < b for a, b in holes)
+                fill = [[int(x[0]), float(x[1]), float(x[2]), float(x[3]), float(x[4])] for x in d5["bars"]
+                        if int(x[0]) not in have and inside(int(x[0]))]
+                if fill:
+                    bars = sorted(bars + fill, key=lambda b: b[0])
+                    _log_line(f"{inst} holes filled with {len(fill)} M5, from {pd.Timestamp(fill[0][0], unit='s', tz='UTC'):%m-%d %H:%M} UTC"
+                              + (f" (seam {pd.Timestamp(seam[0], unit='s', tz='UTC'):%m-%d %H:%M}–{pd.Timestamp(seam[1], unit='s', tz='UTC'):%m-%d %H:%M})" if seam else ''))
+        except Exception as exc:
+            _log_line(f"{inst} hole fill failed: {exc}")
     try:   # operator 07.12: 1HH (lab/hh1.py) keeps its own minutes of the third bar, before they are trimmed to two hours
         import hh1
         hh1.feed(inst, minute_all, bars, now)
@@ -234,6 +274,7 @@ def _fetch(inst):
         LIVE.mkdir(parents=True, exist_ok=True); (LIVE / 'hh1_error.txt').write_text(str(exc), encoding='utf-8')
     out = dict(instrument=inst, symbol=SYMBOLS[inst], feed=d.get("feed"), switched=bool(d.get("switched")), source_interval=interval,
                fetched_at=pd.Timestamp(now, unit='s', tz="UTC").isoformat(), bars=bars, minute_bars=minute_bars,
+               minute_source=d.get('minute_source'),
                # operator 02.12: the reference levels of TradingView's script «90» on that pane (read, never changed)
                refs={k: float(v) for k, v in (d.get("refs") or {}).items() if isinstance(v, (int, float))})
     LIVE.mkdir(parents=True, exist_ok=True)

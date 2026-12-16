@@ -29,11 +29,11 @@ export function paneExpression(symbol, count, need5 = false) {
 // open anywhere. TradingView's own data channel (the one its charts use) gives the candles of any symbol and timeframe
 // without a chart: a session of our own, two series (M5 and, unless only M5 is wanted, M1), read once, then removed.
 // No chart is opened, switched or changed.
-export function apiExpression(symbol, count, need5 = false) {
+export function apiExpression(symbol, count, need5 = false, only1 = false) {
  return `(async () => {
   const ca=window.TradingViewApi&&window.TradingViewApi._chartApiInstance; if(!ca)return {error:'нет канала данных'};
   const got={}, done={}, sids=[];
-  const want=${JSON.stringify(need5 ? [['m5', '5']] : [['m5', '5'], ['m1', '1']])};
+  const want=${JSON.stringify(only1 ? [['m1', '1']] : need5 ? [['m5', '5']] : [['m5', '5'], ['m1', '1']])};
   try{
    // one chart session per timeframe: a session carries one main series, as a chart does
    for(const [key,res] of want){
@@ -95,5 +95,17 @@ export async function collectPassive(conn, targets, symbol, count, need5=false) 
  if(!candidates.length)return {success:false,switched:false,error:`Нет готовой панели ${symbol} ${need5?'M5':'M5/M1'} в открытых окнах TradingView${why.length?' ('+why.slice(0,3).join('; ')+')':''}. Графики не изменены.`};
  const m1=candidates.find(q=>q.interval==='1'&&bucket(q)>=bucket(candidates[0])-1);
  const withRefs=candidates.find(q=>q.refs&&Object.keys(q.refs).length);
- return {success:true,symbol,...candidates[0],...(m1?{minute_bars:m1.bars}:{}),refs:(withRefs&&withRefs.refs)||refsSeen,switched:false};
+ const out={success:true,symbol,...candidates[0],...(m1?{minute_bars:m1.bars}:{}),refs:(withRefs&&withRefs.refs)||refsSeen,switched:false};
+ // operator 09.12 («голосовые к 1HH я сегодня не слышал», ES 1H): with the symbol on 5m (or an hour chart) and no 1m pane
+ // open, the minutes were missing; the voice (1HH A / B, touches on the minute) saw them only once a 1m pane came back,
+ // too late to be said. The minutes then come from TradingView's data channel, no chart touched.
+ if(!m1&&!need5){
+  const t=candidates[0].target&&targets.find(x=>x.id===candidates[0].target);
+  try{await conn.reconnectTo(t?t.id:targets.find(x=>x.type==='page'&&/tradingview\.com\/chart/i.test(x.url||'')).id);
+   const r=await conn.evaluate(apiExpression(symbol,Math.min(count,240),false,true),{awaitPromise:true});
+   if(r&&Array.isArray(r.minute)&&r.minute.length>=10&&r.minute.every(b=>b.length===5&&b.every(Number.isFinite))){
+    out.minute_bars=r.minute; out.minute_source='tv-data-channel';}
+  }catch(_){}
+ }
+ return out;
 }

@@ -22,6 +22,7 @@ LOG = logging.getLogger('drlab.server')
 _active = {}     # thread id -> [path, started, dumped]
 _lock = threading.Lock()
 _fault_file = None
+_stats = {}     # path -> [requests, seconds] since the last load line
 DISCONNECT = (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)
 
 
@@ -53,6 +54,8 @@ def begin(path):
 def end(path, status, method='GET'):
     with _lock: item = _active.pop(threading.get_ident(), None)
     took = time.monotonic() - item[1] if item else 0.0
+    with _lock:
+        s = _stats.setdefault(path, [0, 0.0]); s[0] += 1; s[1] += took
     if took >= SLOW or (status and status >= 500):
         LOG.warning('%s %s -> %s in %.1f s', method, path, status, took)
 
@@ -65,13 +68,22 @@ def error(path, exc):
 
 
 def _watch():
-    beat = time.monotonic()
+    beat = last = time.monotonic()
     while True:
         time.sleep(5)
         now = time.monotonic()
         if now - beat > 60:   # the process was frozen (sleep of the laptop or a stall of the whole interpreter)
             LOG.info('woke after %.0f s without a beat (sleep or a stall)', now - beat)
         beat = now
+        if now - last >= 60:
+            # one line a minute: how many requests and how many request-seconds each route took (the load behind slowness)
+            with _lock:
+                stats = sorted(_stats.items(), key=lambda kv: -kv[1][1]); _stats.clear()
+            if stats:
+                LOG.info('load %.0f s: %d requests, %.0f request-s, threads %d; %s', now - last, sum(v[0] for _, v in stats),
+                         sum(v[1] for _, v in stats), threading.active_count(),
+                         ', '.join(f'{p} {n}x{s / n:.1f}s' for p, (n, s) in stats[:6]))
+            last = now
         frames = sys._current_frames()
         with _lock:
             items = [(tid, v) for tid, v in _active.items() if not v[2] and now - v[1] >= HUNG]
