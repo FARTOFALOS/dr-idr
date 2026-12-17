@@ -1190,9 +1190,14 @@
     const S = SESS[st.session];
     let end = S.end;
     if (A.src === 'live' && NOW > S.start && NOW <= S.end + 60) end = Math.max(end, Math.ceil(NOW / 5) * 5);
-    const span = st.v1 > st.v0 ? st.v1 - st.v0 : S.end - S.start + 25, w = V && V.plot && V.plot.w > 50 ? V.plot.w : 600;
+    const span = st.v1 > st.v0 ? st.v1 - st.v0 : S.end - S.start + 25, w = plotW(50, 600);
     return end + Math.max(cfg.rightPad, LBL_PX() * span / w);
   };
+  // operator 17.12: after the button 23.5 ⇄ TV (a window restored, F11) the chart stood shifted left for a few seconds.
+  // The view was set with the PREVIOUS frame's plot width (V.plot.w), i.e. the narrow one of the window still being
+  // restored, until the next data tick. geom() now gives this frame's width (PW_NOW) to every edge of the view.
+  let PW_NOW = 0;
+  const plotW = (min, dflt) => PW_NOW > min ? PW_NOW : V && V.plot && V.plot.w > min ? V.plot.w : dflt;
   // operator 2026-10-06: the left edge goes back no further than the previous trading day's RDR (its box at 09:30
   // yesterday, minute −870, plus a quarter of an hour): further left there is nothing to read, only black
   const LEFT_MOST_1 = -885;
@@ -1200,7 +1205,7 @@
   // (~30 px) left of yesterday's RDR box — «буквально пару процентов», the chart keeps its area
   // operator 03.12 (later): in 2–3 windows half of that — the step numbers («0,5», «1,5» …) touch the window's left edge
   const leftMostW = w => { const lim = rightEdge(), m = CMP() ? 19 : 30; return -870 - Math.max(5, m * (lim + 870) / (w - m)); };
-  const leftMost = () => leftMostW(V && V.plot && V.plot.w > 80 ? V.plot.w : 400);
+  const leftMost = () => leftMostW(plotW(80, 400));
   function anchorRight(v0) {
     st.sessionFrame = false;
     const lim = rightEdge(), maxSpan = lim - leftMost(), minSpan = Math.min(lim - (SESS[st.session].start - 25), maxSpan);
@@ -1273,12 +1278,15 @@
   function geom(ctx) {
     // the plot width of THIS frame (V.plot.w is the previous frame's, which in a window just opened is the page's)
     const pw = cv.clientWidth - (CMP() ? 38 : 66) - (!continuationMode() && st.L.proj && ctx.F && ctx.F.N ? (st.mode === 'bounds' ? 116 : 96) : 0);
-    if (st.wide) {
-      if (!CMP() || st.free || Math.abs(st.v0 - st.wideV0) > 0.5 || pw < 80) st.wide = false;     // the operator moved the view
+    PW_NOW = pw;
+    // a window minimized or hidden for a moment (pw < 80) leaves the view as the operator left it (17.12): before, it
+    // dropped the automatic wide view of 2–3 windows as if the operator had moved it
+    if (st.wide && pw >= 80) {
+      if (!CMP() || st.free || Math.abs(st.v0 - st.wideV0) > 0.5) st.wide = false;     // the operator moved the view
       else for (let i = 0; i < 3; i++) { st.v1 = rightEdge(); st.v0 = st.wideV0 = leftMostW(pw); }
     }
     // the anchored view keeps its right edge where it belongs now: the field after the live candle moves with time
-    if (!st.free && st.v1 > st.v0) { const r = rightEdge(); if (Math.abs(r - st.v1) > 0.5) { const sp = st.v1 - st.v0; st.v1 = r; st.v0 = Math.max(pw > 80 ? leftMostW(pw) : leftMost(), r - sp); if (st.wide) st.wideV0 = st.v0; } }
+    if (pw >= 80 && !st.free && st.v1 > st.v0) { const r = rightEdge(); if (Math.abs(r - st.v1) > 0.5) { const sp = st.v1 - st.v0; st.v1 = r; st.v0 = Math.max(pw > 80 ? leftMostW(pw) : leftMost(), r - sp); if (st.wide) st.wideV0 = st.v0; } }
     const W = cv.clientWidth, H = cv.clientHeight, handleH = st.L.det ? 22 : 0, axisW = CMP() ? 38 : 58, timeH = 28;   // operator 03.12: 66 → 58, the tags as wide as a price   // a window of the split screen: the scale ~half as wide (operator 02.12)
     const bounds = !!(ctx.F && ctx.F.N) && st.mode === 'bounds';
     // the price column holds R and X in one column in «Границы хода» (each its own 100 %; operator 2026-10-06: one
