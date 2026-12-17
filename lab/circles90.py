@@ -18,6 +18,13 @@ present on the previous read disappeared; otherwise it is new and said. Before 1
 on the previous read (an older locked setup, or the copy of the same green on the other NQ pane) silenced a new green
 for good. The same green on two panes of one instrument (NQ M1 and NQ M5: same price, its minute inside that 5-min
 candle) is said once. The first read after start only primes. Needs TradingView Desktop started with the CDP port.
+
+1m against 5m (17.12.2026, operator: «путаница между минуткой и 5-минуткой»): on a 5m pane «90» decides the
+reversal sync on the close of the 5-min candle (the last minute's close of all three) and recomputes the candle on
+every tick until it closes, so a green there can show mid-candle and vanish, and can stand where the 1m pane already
+locked or invalidated the setup. So the voice takes a 5m pane only for an instrument with no 1m pane of «90» (YM and ES
+on BASE), and only from the read after a 5-min close, when that candle is final; NQ is said from its 1m pane alone.
+The page still draws every pane's greens.
 """
 import json
 import subprocess
@@ -62,13 +69,20 @@ def should_read(closed):
     return _root(closed) in (3, 6, 9) or closed.minute % 5 == 4
 
 
+def m5_final(closed):
+    """True when minute `closed` ends a 5-min candle: a 5m pane read after it shows that candle final."""
+    return closed.minute % 5 == 4
+
+
 def _wait_for_read_minute():
+    """Sleeps until 3 s after the next minute worth reading; returns that minute (its open time, New York)."""
     while True:
         now = pd.Timestamp.now(tz='America/New_York')
         nxt = now.floor('min') + pd.Timedelta(minutes=1, seconds=3)
         time.sleep(max(0.5, (nxt - now).total_seconds()))
-        if should_read(nxt.floor('min') - pd.Timedelta(minutes=1)):
-            return
+        closed = nxt.floor('min') - pd.Timedelta(minutes=1)
+        if should_read(closed):
+            return closed
 
 
 def _pane_id(c):
@@ -85,8 +99,26 @@ class Speaker:
         self.said_bucket = set() # (instrument, price, 5-min bucket): the same green on another pane of the instrument
         self.prev = {}           # pane -> set of active green keys on the last read where that pane was complete
 
-    def feed(self, circles, skipped=()):
-        greens = [c for c in circles if c.get('active') and c.get('color') == 'green']
+    def feed(self, circles, skipped=(), panes=(), m5_final=True):
+        """`panes`: every pane of «90» ({instrument, interval, target, pane}); `m5_final`: this read follows a 5-min
+        close. A 5m pane speaks only for an instrument with no 1m pane, and only when `m5_final`; on any other read
+        it is left out as if skipped, so its state is judged at the candle's close."""
+        has1m = {p['instrument'] for p in panes if str(p.get('interval')) == '1'}
+        has1m |= {c['instrument'] for c in circles if str(c.get('interval', '1')) == '1'}
+        skipped = list(skipped)
+
+        def voiced(c):
+            if str(c.get('interval', '1')) != '5':
+                return True
+            return c['instrument'] not in has1m and m5_final
+
+        for c in circles:
+            if not voiced(c):
+                skipped.append(_pane_id(c))
+        for p in panes:
+            if str(p.get('interval')) == '5' and not voiced(p):
+                skipped.append(_pane_id(p))
+        greens = [c for c in circles if c.get('active') and c.get('color') == 'green' and voiced(c)]
         cur = {}
         for c in greens:
             cur.setdefault(_pane_id(c), set()).add((round(float(c['price']), 6), int(c['time'])))
@@ -129,7 +161,7 @@ def _one_per_place(circles):
 def _loop():
     sp = Speaker()
     while True:
-        if sp.primed: _wait_for_read_minute()
+        final = m5_final(_wait_for_read_minute()) if sp.primed else True
         try:
             data = _read()
             for _ in range(RETRIES):
@@ -140,7 +172,8 @@ def _loop():
             with _lock:
                 _state.update(ok=bool(data.get('success')), circles=_one_per_place(circles), read_at=time.time(), error=data.get('error'),
                               skipped=data.get('skipped', []))
-            for inst in sp.feed(circles, [(p.get('target'), p.get('pane')) for p in data.get('skipped', [])]):
+            for inst in sp.feed(circles, [(p.get('target'), p.get('pane')) for p in data.get('skipped', [])],
+                                data.get('panes', []), final):
                 _say('Green circle ' + ' '.join(inst))
         except Exception as exc:
             with _lock:

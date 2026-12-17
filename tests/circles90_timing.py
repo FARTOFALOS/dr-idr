@@ -88,8 +88,13 @@ for inst, case in (('NQ', '1m: виден в течение минуты T'), ('
 
 
 # ---------- B. which green is said ----------
-def g(inst, price, t, pane=('w1', 0), active=True):
-    return dict(instrument=inst, color='green', active=active, price=price, time=t, target=pane[0], pane=pane[1])
+def g(inst, price, t, pane=('w1', 0), active=True, interval='1'):
+    return dict(instrument=inst, color='green', active=active, price=price, time=t, target=pane[0], pane=pane[1],
+                interval=interval)
+
+
+def pane(inst, p, interval):
+    return dict(instrument=inst, target=p[0], pane=p[1], interval=interval)
 
 
 def old_rule(reads):
@@ -111,9 +116,10 @@ def old_rule(reads):
     return out
 
 
-def new_rule(reads, skipped=None):
+def new_rule(reads, skipped=None, panes=(), finals=None):
     sp = c90.Speaker()
-    return [sp.feed(r, (skipped or {}).get(i, ())) for i, r in enumerate(reads)]
+    return [sp.feed(r, (skipped or {}).get(i, ()), panes, True if finals is None else finals[i])
+            for i, r in enumerate(reads)]
 
 
 M1, M5 = ('w1', 0), ('w1', 1)
@@ -125,9 +131,9 @@ scen = {
     'новый сетап при старом зелёном': [[g('NQ', 50, t0 - 3600)], [g('NQ', 50, t0 - 3600)],
                                        [g('NQ', 50, t0 - 3600), g('NQ', 70, t0)]],
     # NQ: the same green on the M1 pane and its copy on the M5 pane in one read
-    'NQ: M1 и M5 в одном чтении': [[], [g('NQ', 70, t0, M1), g('NQ', 70, t0 - 120, M5)]],
+    'NQ: M1 и M5 в одном чтении': [[], [g('NQ', 70, t0, M1), g('NQ', 70, t0 - 120, M5, interval='5')]],
     # NQ: the M5 copy shows up a read later
-    'NQ: копия M5 позже': [[], [g('NQ', 70, t0, M1)], [g('NQ', 70, t0, M1), g('NQ', 70, t0 - 120, M5)]],
+    'NQ: копия M5 позже': [[], [g('NQ', 70, t0, M1)], [g('NQ', 70, t0, M1), g('NQ', 70, t0 - 120, M5, interval='5')]],
 }
 want_new = {'новый, потом переезд': [[], ['YM'], []],
             'новый сетап при старом зелёном': [[], [], ['NQ']],
@@ -140,6 +146,25 @@ for name, reads in scen.items():
     assert n == want_new[name], (name, n)
 assert old_rule(scen['новый сетап при старом зелёном'])[-1] == []          # the old rule stayed silent
 assert old_rule(scen['NQ: M1 и M5 в одном чтении'])[-1] == ['NQ', 'NQ']   # the old rule said NQ twice
+
+# 1m against 5m (operator 17.12: «на минутке уже перебили, а на 5-минутке показывался»)
+NQP = [pane('NQ', M1, '1'), pane('NQ', M5, '5')]
+YMP = [pane('YM', M1, '5')]
+cases = {
+    # NQ: the M1 pane shows nothing (its setup invalidated), the M5 pane still shows a green: not said
+    'NQ: зелёный только на M5': (new_rule([[], [g('NQ', 70, t0 - 120, M5, interval='5')]], panes=NQP), [[], []]),
+    # YM (only M5): a green seen mid-candle is said only at the 5-min close, once
+    'YM M5: посреди свечи, потом закрытие': (new_rule([[], [g('YM', 100, t0, M1, interval='5')],
+                                                       [g('YM', 100, t0, M1, interval='5')]], panes=YMP,
+                                                      finals=[True, False, True]), [[], [], ['YM']]),
+    # YM: shown mid-candle, gone by the close (TradingView rolled the candle back): never said
+    'YM M5: посреди свечи и пропал к закрытию': (new_rule([[], [g('YM', 100, t0, M1, interval='5')], []], panes=YMP,
+                                                          finals=[True, False, True]), [[], [], []]),
+}
+print('\n1m против 5m:')
+for name, (got, want) in cases.items():
+    print(f'  {name}: {got}')
+    assert got == want, (name, got)
 
 # a pane skipped on one read keeps its previous greens: a green that moved meanwhile is not taken for a new one
 reads = [[], [g('YM', 100, t0)], [], [g('YM', 99, t0 + 180)]]
