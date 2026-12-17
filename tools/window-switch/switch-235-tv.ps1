@@ -18,6 +18,7 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr p);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint cmd);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -85,7 +86,11 @@ function ProcOf($h) {
   $procName[$pid_]
 }
 
+# Окна браузера, которые кнопка уже видела с 23.5 в заголовке (дескрипторы живут, пока окно открыто).
+$script:known = New-Object 'System.Collections.Generic.HashSet[long]'
+
 function Groups {
+  [void]$script:known.RemoveWhere([Predicate[long]]{ param($v) -not [W]::IsWindow([IntPtr]$v) })
   $tv = New-Object System.Collections.Generic.List[IntPtr]
   $b = New-Object System.Collections.Generic.List[IntPtr]
   $firstTv = -1; $firstB = -1; $i = 0
@@ -95,7 +100,11 @@ function Groups {
     $p = ProcOf $h
     if ($p -match "^($($cfg.tvProcess))$" -and ($cfg.tvTitle -eq '' -or $t -match $cfg.tvTitle)) {
       $tv.Add($h); if ($firstTv -lt 0 -and -not [W]::IsIconic($h)) { $firstTv = $i }
-    } elseif ($p -match "^($($cfg.b235Process))$" -and $t -match $cfg.b235Title -and -not ($cfg.b235Exclude -and $t -match $cfg.b235Exclude)) {
+    } elseif ($p -match "^($($cfg.b235Process))$" -and -not ($cfg.b235Exclude -and $t -match $cfg.b235Exclude) -and
+              ($t -match $cfg.b235Title -or $script:known.Contains([long]$h))) {
+      # Окно, хоть раз показавшее 23.5, остаётся окном 23.5 и после перехода в нём на другую страницу:
+      # иначе кнопка его теряет и экран остаётся на TradingView (баг 17.12).
+      [void]$script:known.Add([long]$h)
       $ic = [W]::IsIconic($h)
       if ($cfg.restoreMinimized235 -or -not $ic) { $b.Add($h); if ($firstB -lt 0 -and -not $ic) { $firstB = $i } }
     }
@@ -120,6 +129,8 @@ function Ensure-LeftFullscreen($list) {
     if ($sc.Bounds.X -lt $bx) { $bx = $sc.Bounds.X; $best = $h }
   }
   if ($best -eq [IntPtr]::Zero) { return }
+  # F11 только самому 23.5: если в левом окне сейчас другая страница, полный экран ей не навязываем.
+  if ([W]::Title($best) -notmatch $cfg.b235Title) { Log "23.5 слева на другой странице: F11 не нажат"; return }
   $sc = [System.Windows.Forms.Screen]::FromHandle($best); $r = New-Object W+RECT
   [void][W]::GetWindowRect($best, [ref]$r)
   # полный экран = ровно границы монитора; развёрнутое окно Windows выходит на 8 px за край, поэтому сравниваем точно
