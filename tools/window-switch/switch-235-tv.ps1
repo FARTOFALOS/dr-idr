@@ -7,6 +7,7 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 
 Add-Type @"
 using System;
@@ -69,6 +70,7 @@ $cfg = [pscustomobject]@{
   restoreMinimizedTV = $true    # свёрнутые окна TradingView разворачивать
   restoreMinimized235 = $false  # свёрнутые окна 23.5 разворачивать (у владельца в config.json = true)
   fullscreenLeft235 = $true     # окно 23.5 на левом мониторе всегда в полноэкранном режиме (F11)
+  b235Url      = 'http://127.0.0.1:8735/23-5/'  # если в окне 23.5 нет вкладки 23.5, открыть этот адрес новой вкладкой
 }
 if (Test-Path $cfgPath) {
   $j = Get-Content $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -165,7 +167,48 @@ function Ensure-LeftFullscreen($list) {
   else { Log "23.5 слева: не в фокусе, F11 не нажат" }
 }
 
+# Окно 23.5 показывает другую вкладку или страницу -> вернуть в нём сам 23.5 (оператор 17.12: кнопка «23.5»
+# всегда ведёт на страницу DR Lab, а не на ту вкладку браузера, что открыта сейчас).
+# Сначала ищем вкладку 23.5 в этом окне и выбираем её (UI Automation, без клавиш). Если такой вкладки нет —
+# открываем 23.5 новой вкладкой этого окна (Ctrl+T, адрес b235Url, Enter), только если окно точно в фокусе.
+function Select-235Tab($h) {
+  try {
+    $w = [Windows.Automation.AutomationElement]::FromHandle($h)
+    $tc = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::TabItem)
+    foreach ($t in $w.FindAll([Windows.Automation.TreeScope]::Descendants, $tc)) {
+      $n = $t.Current.Name
+      if ($n -match $cfg.b235Title -and -not ($cfg.b235Exclude -and $n -match $cfg.b235Exclude)) {
+        $t.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        Log "вкладка 23.5 выбрана: '$n'"; return $true
+      }
+    }
+  } catch { Log ("вкладка 23.5: " + $_.Exception.Message) }
+  $false
+}
+function Open-235Tab($h) {
+  if (-not $cfg.b235Url) { return }
+  [W]::Raise($h, $true); Start-Sleep -Milliseconds 150
+  if ([W]::GetForegroundWindow() -ne $h) { Log "нет вкладки 23.5, окно не в фокусе: новая не открыта"; return }
+  [System.Windows.Forms.SendKeys]::SendWait('^t'); Start-Sleep -Milliseconds 250
+  if ([W]::GetForegroundWindow() -ne $h) { Log "нет вкладки 23.5: фокус ушёл, адрес не введён"; return }
+  # адрес вставляем в строку адреса через UI Automation: набор клавишами зависит от раскладки (русская его ломает)
+  try {
+    $f = [Windows.Automation.AutomationElement]::FocusedElement
+    $f.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($cfg.b235Url)
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    Log ("нет вкладки 23.5: открыта новая " + $cfg.b235Url)
+  } catch { Log ("нет вкладки 23.5: адрес не вставлен: " + $_.Exception.Message) }
+}
+function Ensure-235Page($list) {
+  foreach ($h in @($list)) {
+    if ([W]::Title($h) -match $cfg.b235Title) { continue }
+    if (-not (Select-235Tab $h)) { Open-235Tab $h }
+  }
+  Start-Sleep -Milliseconds 200  # заголовок окна успевает смениться до проверки F11
+}
+
 function Show-235($g) {
+  Ensure-235Page $g.b
   Show-Group $g.b $cfg.restoreMinimized235
   Ensure-LeftFullscreen $g.b
 }
