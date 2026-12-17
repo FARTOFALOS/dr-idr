@@ -11158,7 +11158,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '671043f24fb8';
+  const BUILD235 = 'b7e4bbadc029';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -12133,14 +12133,19 @@
   const CL_WKEY = 'drlab.d235.clusters.weeks', CL_WN = ['Эта неделя', '1 неделя назад', '2 недели назад', '3 недели назад'];
   let CL_W = [true, true, true, true];
   try { const w = localStorage.getItem(CL_WKEY); if (w && /^[01]{4}$/.test(w)) CL_W = [...w].map(x => x === '1'); } catch (e) { /* all on */ }
+  // operator 17.12: «нажимаю кластеры, а оно вообще не показывает … показывает с нулём … минимальное хотя бы одна»:
+  // with every week unticked the eye showed nothing and stayed so at the next start. At least one week is always on:
+  // all off at the start → this week (0); the last ticked week cannot be unticked.
+  if (!CL_W.some(Boolean)) { CL_W[0] = true; try { localStorage.setItem(CL_WKEY, '1000'); } catch (e) { /* not kept */ } }
   function clWeek(i) {
+    if (CL_W[i] && CL_W.filter(Boolean).length === 1) return;
     CL_W[i] = !CL_W[i];
     try { localStorage.setItem(CL_WKEY, CL_W.map(x => x ? '1' : '0').join('')); } catch (x) { /* not kept */ }
     st.hover = null; render(true);
   }
   addEventListener('storage', e => {
     if (e.key === CL_KEY) { CL_ON = e.newValue === '1'; if (CL_ON) clPoll(); render(true); }
-    if (e.key === CL_WKEY && e.newValue && /^[01]{4}$/.test(e.newValue)) { CL_W = [...e.newValue].map(x => x === '1'); render(true); }
+    if (e.key === CL_WKEY && e.newValue && /^[01]{4}$/.test(e.newValue)) { CL_W = [...e.newValue].map(x => x === '1'); if (!CL_W.some(Boolean)) CL_W[0] = true; render(true); }
   });
   function clToggle() {
     CL_ON = !CL_ON;

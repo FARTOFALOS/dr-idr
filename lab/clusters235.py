@@ -97,9 +97,47 @@ def _fetch(inst: str) -> dict:
                 sessions={'ADR': cnt[1], 'ODR': cnt[2], 'RDR': cnt[3]}, computed_at=time.time(), bands=bands)
 
 
+def _due(computed: float, now: float) -> bool:
+    """Operator 17.12: «кластеры … очень долго … я нажал и ждал». A band changes only when an ADR / ODR / RDR hour has
+    closed (20:30, 04:00, 10:30 New York); the inputs on TradingView may change any time, so at most hourly as well.
+    Before, the bands were read again after 90 s, i.e. every press of the eye after a pause waited for TradingView
+    (1.3 s, up to 45 s when it was busy) and every read took 9000 M5 from TradingView, a load on its own speed."""
+    if now - computed > 3600:
+        return True
+    nd = datetime.fromtimestamp(now, NY)
+    for back in (0, 1):
+        d = nd - timedelta(days=back)
+        for m in (240, 630, 1230):
+            edge = datetime(d.year, d.month, d.day, m // 60, m % 60, tzinfo=NY).timestamp() + 20   # the closing M5 read
+            if computed < edge <= now:
+                return True
+    return False
+
+
+_refreshing: set[str] = set()
+
+
+def _refresh(inst: str) -> None:
+    try:
+        with _locks[inst]:
+            hit = _cache.get(inst)
+            value = _fetch(inst)
+            if value['status'] == 'ok' or not hit:
+                _cache[inst] = (time.time(), value)
+    finally:
+        _refreshing.discard(inst)
+
+
 def state(inst: str, force: bool = False) -> dict:
     if inst not in SYMBOLS:
         raise ValueError('instrument: NQ, ES or YM')
+    hit = _cache.get(inst)
+    if hit and not force:
+        # the last bands at once; a new read, when one is due, runs in the background for the next ask
+        if _due(hit[0], time.time()) and inst not in _refreshing:
+            _refreshing.add(inst)
+            threading.Thread(target=_refresh, args=(inst,), daemon=True).start()
+        return hit[1]
     with _locks[inst]:
         hit = _cache.get(inst)
         if hit and not force and time.time() - hit[0] < FRESH:
