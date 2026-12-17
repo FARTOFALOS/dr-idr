@@ -58,7 +58,7 @@ const main = async () => {
   }
   if (!inp) { console.log(JSON.stringify({success: false, error: 'на графиках TradingView нет скрипта «Кластеры DR»'})); return; }
   const v = inp.v, days = +v['Сколько торговых дней назад'] || 15;
-  const n = Math.min(20000, Math.max(6000, Math.round((days * 1.45 + 6) * 288)));
+  const n = Math.min(20000, Math.max(9000, Math.round((days * 1.45 + 6) * 288)));   // 9000 M5 ≈ 6 weeks: 23.5 groups up to 3 weeks back (operator 10.12)
   await conn.reconnectTo(page);
   const r = await conn.evaluate(BARS(symbol, n), {awaitPromise: true});
   if (!r || r.error || !Array.isArray(r.bars) || r.bars.length < 50) { console.log(JSON.stringify({success: false, error: (r && r.error) || 'TradingView не отдал свечи M5'})); return; }
