@@ -86,29 +86,53 @@ function ProcOf($h) {
   $procName[$pid_]
 }
 
-# Окна браузера, которые кнопка уже видела с 23.5 в заголовке (дескрипторы живут, пока окно открыто).
+# Окна браузера, которые кнопка уже считала окнами 23.5 (дескрипторы живут, пока окно открыто).
+# Список хранится в known.json, чтобы перезапуск кнопки его не терял.
+$knownPath = Join-Path $dir 'known.json'
 $script:known = New-Object 'System.Collections.Generic.HashSet[long]'
+if (Test-Path $knownPath) { try { $arr = ConvertFrom-Json (Get-Content $knownPath -Raw); foreach ($v in $arr) { [void]$script:known.Add([long]$v) } } catch {} }
+function Save-Known { try { ConvertTo-Json -InputObject @($script:known) -Compress | Set-Content $knownPath -Encoding ASCII } catch {} }
 
 function Groups {
-  [void]$script:known.RemoveWhere([Predicate[long]]{ param($v) -not [W]::IsWindow([IntPtr]$v) })
+  $changed = $script:known.RemoveWhere([Predicate[long]]{ param($v) -not [W]::IsWindow([IntPtr]$v) }) -gt 0
   $tv = New-Object System.Collections.Generic.List[IntPtr]
-  $b = New-Object System.Collections.Generic.List[IntPtr]
-  $firstTv = -1; $firstB = -1; $i = 0
+  $bi = New-Object System.Collections.Generic.List[object]    # (глубина, окно) окон 23.5
+  $spare = New-Object System.Collections.Generic.List[object] # прочие окна браузера, не свёрнутые
+  $firstTv = -1; $i = 0
   foreach ($h in [W]::TopLevel()) {
     $t = [W]::Title($h)
     if ($t -eq '') { $i++; continue }
     $p = ProcOf $h
     if ($p -match "^($($cfg.tvProcess))$" -and ($cfg.tvTitle -eq '' -or $t -match $cfg.tvTitle)) {
       $tv.Add($h); if ($firstTv -lt 0 -and -not [W]::IsIconic($h)) { $firstTv = $i }
-    } elseif ($p -match "^($($cfg.b235Process))$" -and -not ($cfg.b235Exclude -and $t -match $cfg.b235Exclude) -and
-              ($t -match $cfg.b235Title -or $script:known.Contains([long]$h))) {
+    } elseif ($p -match "^($($cfg.b235Process))$" -and -not ($cfg.b235Exclude -and $t -match $cfg.b235Exclude)) {
+      $ic = [W]::IsIconic($h)
       # Окно, хоть раз показавшее 23.5, остаётся окном 23.5 и после перехода в нём на другую страницу:
       # иначе кнопка его теряет и экран остаётся на TradingView (баг 17.12).
-      [void]$script:known.Add([long]$h)
-      $ic = [W]::IsIconic($h)
-      if ($cfg.restoreMinimized235 -or -not $ic) { $b.Add($h); if ($firstB -lt 0 -and -not $ic) { $firstB = $i } }
+      if ($t -match $cfg.b235Title -or $script:known.Contains([long]$h)) {
+        if ($script:known.Add([long]$h)) { $changed = $true }
+        if ($cfg.restoreMinimized235 -or -not $ic) { $bi.Add(@($i, $h)) }
+      } elseif (-not $ic) { $spare.Add(@($i, $h)) }
     }
     $i++
+  }
+  # Запасное правило: на мониторе, где есть TradingView, но нет окна 23.5, окном 23.5 считается
+  # верхнее окно браузера этого монитора (кнопку запустили, когда 23.5 там уже был на другой странице).
+  $have = @{}; foreach ($x in $bi) { $have[[System.Windows.Forms.Screen]::FromHandle($x[1]).DeviceName] = 1 }
+  foreach ($h in $tv) {
+    $dev = [System.Windows.Forms.Screen]::FromHandle($h).DeviceName
+    if ($have.ContainsKey($dev)) { continue }
+    foreach ($x in $spare) {
+      if ([System.Windows.Forms.Screen]::FromHandle($x[1]).DeviceName -eq $dev) {
+        $bi.Add($x); [void]$script:known.Add([long]$x[1]); $changed = $true; $have[$dev] = 1
+        Log ("окно браузера на {0} принято за 23.5: '{1}'" -f $dev, [W]::Title($x[1])); break
+      }
+    }
+  }
+  if ($changed) { Save-Known }
+  $b = New-Object System.Collections.Generic.List[IntPtr]; $firstB = -1
+  foreach ($x in @($bi | Sort-Object { $_[0] })) {
+    $b.Add($x[1]); if ($firstB -lt 0 -and -not [W]::IsIconic($x[1])) { $firstB = $x[0] }
   }
   [pscustomobject]@{ tv = $tv; b = $b; firstTv = $firstTv; firstB = $firstB }
 }
