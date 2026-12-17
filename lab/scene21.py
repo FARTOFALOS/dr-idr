@@ -91,7 +91,7 @@ def day_view(inst):
     bars = [[int(round(t)), float(o), float(h), float(l), float(c)] for t, (o, h, l, c) in zip(m[keep], b[keep, 1:5])]
     prev = None                                               # the previous trading day's RDR, from the same fetch
     for back in range(1, 6):
-        P = D - pd.Timedelta(days=back)
+        P = D - pd.DateOffset(days=back)                      # calendar days: 00:00 ET also after a DST change
         if P.weekday() > 4: continue
         mp = ((d["et"] - P) / pd.Timedelta(minutes=1)).to_numpy()
         rows = [[int(round(t)), float(o), float(h), float(l), float(c)] for t, (o, h, l, c) in zip(mp, b[:, 1:5]) if 570 <= t < 630]
@@ -134,11 +134,12 @@ def _refs(d, raw):
         except (OSError, ValueError, KeyError, TypeError):
             pass
     for back in range(1, 6):
-        P = D - pd.Timedelta(days=back)
+        P = D - pd.DateOffset(days=back)                      # calendar days, as in day_view
         if P.weekday() > 4: continue
         m = ((et - P) / pd.Timedelta(minutes=1)).to_numpy()
         w = (m >= -360) & (m < 1020)
-        if w.any() and m[w].min() < -300:                       # the day must be there from its start
+        if not w.any(): continue                                # audit 13.12: a holiday without candles, as day_view
+        if m[w].min() < -300:                                   # the day must be there from its start
             out["PDH"], out["PDL"] = float(b[w, 2].max()), float(b[w, 3].min())
         break
     return out

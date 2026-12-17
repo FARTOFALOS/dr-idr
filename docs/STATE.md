@@ -1,4 +1,4 @@
-# State of the repository · 02.12.2026 (updated 07.12.2026)
+# State of the repository · 02.12.2026 (updated 07.12.2026; gaps 2 and 11 and the branch note checked by the audit of 13.12)
 
 The short answer to «what is where, right now». Update this file whenever branches, the live checkout or the
 running screens change. Meaning and decisions stay in [`meaning/07`](../meaning/07-cepochka-reshenij.md) and
@@ -45,7 +45,10 @@ result back as a commit on `main`.
   earlier screens, Codex and Claude work branches). A tag keeps the exact head; `git checkout archive/<name>` or
   `git branch <name> archive/<name>` brings it back. Branches already contained in `main` were deleted without a tag.
 - **On GitHub now:** `main`, `codex/agent-trading-stack-spec` (PR #29), `ekran-24-r9`, and 24 `archive/*` tags. All other
-  remote branches were deleted on 02.12 after checking that each is in `main` or in its tag.
+  remote branches were deleted on 02.12 after checking that each is in `main` or in its tag. *(Audit 13.12: no longer
+  complete. Since then `claude/project-thread-m84bpg` (already in `main`), the tag `checkpoint/2026-12-07` and six
+  `backup/*` branches (the laptop's `local-main-2026-12-13` and `local-wip-2026-12-13` among them) are there too; the list
+  and what each holds: [`docs/audit/2026-12-13/round1/3-branches.md`](audit/2026-12-13/round1/3-branches.md).)*
 - **Local worktrees still present** (not removed: they may hold uncommitted files or serve a shortcut): `.worktrees/`
   ekran-23-5, ekran-24-r9, fom, trade-journal, usage-23-5, xreach; `.claude/worktrees/` modest-volhard, upbeat-leakey;
   two Codex worktrees under `C:\Users\Admin\.codex\worktrees`. Their branches are in `main` or in `archive/*`.
@@ -56,8 +59,12 @@ result back as a commit on `main`.
 
 1. Closed 02.12: the live checkout equals `main` (contract fix and rebuilt pages applied while 23.5 ran; the server
    reloads `contract/build/registry.json` by its mtime, so no restart was needed — an open page needs a browser reload).
-2. `meaning/13-zhurnal-vizualizacii.md` has two entries numbered 64 (05.11 and 06.11) and no 69–70; entries after
-   27.11 carry dates only. Refer to entries by date and title, not by number.
+2. `meaning/13-zhurnal-vizualizacii.md` has two entries numbered 64 (05.11 and 06.11) and no 69–70; from 25.11 the
+   entries carry dates only, except 71 and 72 (25–26.11). Refer to entries by date and title, not by number. Why 69–70
+   are empty (audit 13.12): the five colour entries of PR #32 (24–25.11) were numbered 66–70 in its branch; on 02.12 the
+   working copy became `main` without them (the merge `7fe9cd1` records #32 as merged; its code and
+   `spec/ekran-24/18` came with the working copy, these five entries did not). Their text is in git at `6a71c50`;
+   bringing them back is the operator's decision (`docs/audit/2026-12-13/CANDIDATES.md`).
 3. `integration/candidates/build/*` was last built with LinkML 1.12.1; the local `.venv-linkml` has 1.11.1, which
    writes a slightly different JSON Schema. Rebuild candidates only with 1.12.1, or the diff is noise.
 4. Three old `git stash` entries (SWPC-1.0 drafts, pre-time-SD rollback) are superseded by `main` and by
@@ -86,3 +93,7 @@ result back as a commit on `main`.
 10. Level tracker (03.12): `lab/knots235.py` records the STD knots of 23.5 and their touches each minute into the
     private `lab/.runtime/levels-23-5.sqlite3`; the usage export carries it under `levels`. Backtest of the knots:
     `lab/knots_backtest.py`, results `studies/uzly_std_2026_12_03/`.
+11. Routes without a contract declaration (audit 13.12): `lab/server.py` serves `/api/hh1` (07.12), `/api/clusters`
+    (09.12) and `/api/voice/events` (03.12), which `contract/registry/60-surfaces.yaml` does not declare: the server
+    marks their answers `profile=UNDECLARED; status=VIOLATION`, and `tests/contract_sc11.py::test_routes_and_encodings`
+    fails on them. Declaring them is a contract change: the operator's decision.

@@ -1,0 +1,73 @@
+diff --git a/docs/STATE.md b/docs/STATE.md
+index 586dcbf..4d74347 100644
+--- a/docs/STATE.md
++++ b/docs/STATE.md
+@@ -1,4 +1,4 @@
+-# State of the repository · 02.12.2026 (updated 07.12.2026)
++# State of the repository · 02.12.2026 (updated to 09.12.2026; facts checked by the audit of 13.12)
+ 
+ The short answer to «what is where, right now». Update this file whenever branches, the live checkout or the
+ running screens change. Meaning and decisions stay in [`meaning/07`](../meaning/07-cepochka-reshenij.md) and
+@@ -29,8 +29,11 @@ The full working stack of 23.5 (processes, ports, voice, TradingView, rules) is
+ | Trade journal | `lab/trades.py` every 15 min (Windows task `lab/trades_task.ps1`) | private output in `lab/.runtime/trades/` |
+ | NinjaTrader M1 archive | `lab/nt_market_archive.py --launch-daily`, started by the 23.5 launcher | private output in `lab/.runtime/nt-market/` |
+ | Autostart (04.12) | Windows task «DR Lab 23.5 - autostart» (`autostart-dr-lab-23-5.ps1`): the 23.5 launcher 5 s after logon (server first, TradingView after; 07.12) | log `lab/.runtime/autostart.log` |
+-| Clusters' eye (04.12) | `lab/tv_solo.mjs`, started by the 23.5 launcher | guard 127.0.0.1:8749, log `lab/.runtime/tv_solo.log` |
++| Clusters' eye on TradingView (04.12; the eye on 23.5 itself is the button «Кластеры DR», 09.12) | `lab/tv_solo.mjs`, started by the 23.5 launcher | guard 127.0.0.1:8749, log `lab/.runtime/tv_solo.log` |
+ | Hidden voice page (04.12) | `lab/voice_page.mjs` → headless Edge with 23.5 in 3 windows, started by the 23.5 launcher | guard 8748, Edge CDP 9334 |
++| TradingView crosshair → 23.5 (09.12; button «TV ⌖») | `tv-palette/tools/cursor-bridge.mjs` (private repo), reads TradingView only, started by the 23.5 launcher | SSE 127.0.0.1:8747 |
++| Watchdog (09.12) | Windows task «DR Lab 23.5 - watchdog» (`watchdog-dr-lab-23-5.ps1 -Register`, run through `watchdog-dr-lab-23-5.vbs` that `-Register` writes beside it; `.gitignore` does not cover it): every 2 min it runs the launcher `-NoBrowser` when 8735 does not answer, or runs older `lab/*.py` than on disk and the code has been still 60 s; whether the task is registered on the PC is not visible from the repository | log `lab/.runtime/logs/launch.log` |
++| Journals of the launch and the server (09.12) | the launcher; `lab/serverlog.py` inside the server; `lab/live.py` | `lab/.runtime/logs/launch.log` (every launcher line), `logs/server-<port>.log` (slow, failed and hung requests, 120 s client timeout), `live/refresh.log` (candles came / no candles, per instrument) |
+ 
+ The main checkout is a live tool. Never switch its branch, reset or clean it while 23.5 runs: the server reads
+ its files. Build and test in a separate worktree (`git worktree add .worktrees/<name> main`) and bring the
+@@ -44,8 +47,10 @@ result back as a commit on `main`.
+ - **Archived as tags** `archive/<branch>`: every other branch that existed on 02.12 (closed PRs, lenses, studies,
+   earlier screens, Codex and Claude work branches). A tag keeps the exact head; `git checkout archive/<name>` or
+   `git branch <name> archive/<name>` brings it back. Branches already contained in `main` were deleted without a tag.
+-- **On GitHub now:** `main`, `codex/agent-trading-stack-spec` (PR #29), `ekran-24-r9`, and 24 `archive/*` tags. All other
+-  remote branches were deleted on 02.12 after checking that each is in `main` or in its tag.
++- **On GitHub now:** `main`, `codex/agent-trading-stack-spec` (PR #29), `ekran-24-r9`, `claude/project-thread-m84bpg`
++  (head `f7a4845`, 02.12 evening, already contained in `main`), 24 `archive/*` tags and the tag `checkpoint/2026-12-07`. All
++  other remote branches were deleted on 02.12 after checking that each is in `main` or in its tag. The audit of 13.12
++  works on the branch `audit/23-5-2026-12-13` (a separate PR, `docs/audit/2026-12-13/`).
+ - **Local worktrees still present** (not removed: they may hold uncommitted files or serve a shortcut): `.worktrees/`
+   ekran-23-5, ekran-24-r9, fom, trade-journal, usage-23-5, xreach; `.claude/worktrees/` modest-volhard, upbeat-leakey;
+   two Codex worktrees under `C:\Users\Admin\.codex\worktrees`. Their branches are in `main` or in `archive/*`.
+@@ -56,8 +61,12 @@ result back as a commit on `main`.
+ 
+ 1. Closed 02.12: the live checkout equals `main` (contract fix and rebuilt pages applied while 23.5 ran; the server
+    reloads `contract/build/registry.json` by its mtime, so no restart was needed — an open page needs a browser reload).
+-2. `meaning/13-zhurnal-vizualizacii.md` has two entries numbered 64 (05.11 and 06.11) and no 69–70; entries after
+-   27.11 carry dates only. Refer to entries by date and title, not by number.
++2. `meaning/13-zhurnal-vizualizacii.md` has two entries numbered 64 (05.11 and 06.11) and no 69–70; entries from
++   25.11 on carry dates only. Refer to entries by date and title, not by number. Why 69–70 are empty (audit 13.12): the
++   five colour entries of PR #32 (24–25.11) were numbered 66–70 in its branch and were to be renumbered on merge; on
++   02.12 the working copy became `main` without them (the merge `7fe9cd1` only records #32 as merged; its code and
++   `spec/ekran-24/18` did come with the working copy), while 71–72 had been taken on 25–26.11. Their texts are in git at
++   `6a71c50`.
+ 3. `integration/candidates/build/*` was last built with LinkML 1.12.1; the local `.venv-linkml` has 1.11.1, which
+    writes a slightly different JSON Schema. Rebuild candidates only with 1.12.1, or the diff is noise.
+ 4. Three old `git stash` entries (SWPC-1.0 drafts, pre-time-SD rollback) are superseded by `main` and by
+@@ -77,7 +86,12 @@ result back as a commit on `main`.
+    03.12 added `draw235_page.mjs` (drawing tools as in TradingView) and `dblwin235_page.mjs` (double click: windows ↔ one).
+    Later on 03.12: `notify235_page.mjs` (the notifications of the day in «Сводка»: the voice journal `GET /api/voice/events`,
+    lab/dr_voice.py; «Сводка» of 23.5 holds only the DR outcome and the notifications).
+-9. Script «90» in TradingView (BASE, all 4 panes) is v155 since 08.12 (v155: DR/IDR names in one column at the right as on 23.5, one per line, spread apart, dotted lead to each name, high green / low red with contrast ≥ 5:1 on the light BASE, IDR named only for the newest session, docs/COLORS-FON.md §6; v149–v154 intermediate; v148: DR names centred on the line, right of its end, docs/COLORS-FON.md §6; v147: session names at the end of the DR lines in the 23.5 grammar, «ODR high», «RDR вчера low», white, no plate, IDR unnamed; knot letters 14 pt; v142–v146 by other sessions replaced; before: v141 DR, IDR and STD steps of all sessions white on both backgrounds, RDR thickest; only green knot letters follow the background, docs/COLORS-FON.md; v140 had them dark on the light chart for minutes; v138: knot labels without plates, letters in the knot colour; `90.pine` in TRADING = v138) (v137 07.12 night: dark conifer knots, the duplicate name above the line on a plate, 15 pt; `90.pine` in TRADING = v137) (v132: knot plates back at each member's own step, an unreached knot's line bright to the right edge, its name small at the current time; `90.pine` in TRADING = v132) (v131: gap quarters removed; v130 knot rings next to the current bar, undone by v132; v127: the auto DR grid from 0.5, no 0.25) (v126 07.12 evening; v125: knot names in the order of time; v126: the forming box in the knots, as 23.5) (v122: knots on both sides all day; v123: the
++9. Script «90» in TradingView (BASE, all 4 panes): on 09.12 its source was read from BASE as v167, together with the
++   separate light indicator «90 · подписи DR/IDR» v4 that draws the DR/IDR names by the zoom (the speed decision:
++   [SNAPSHOT-2026-12-09.md](SNAPSHOT-2026-12-09.md)); the steps after v155 are in [COLORS-FON.md](COLORS-FON.md) §6
++   (v156–v163) and in the snapshot (v164: the levels handed to the light indicator). Which version `90.pine` in TRADING
++   holds now is not known from this repository (the lines below name v120, v132, v137, v138 at different times; the 09.12
++   copy of the BASE sources waits for the operator's word before it goes to TRADING). Before: v155 since 08.12 (v155: DR/IDR names in one column at the right as on 23.5, one per line, spread apart, dotted lead to each name, high green / low red with contrast ≥ 5:1 on the light BASE, IDR named only for the newest session, docs/COLORS-FON.md §6; v149–v154 intermediate; v148: DR names centred on the line, right of its end, docs/COLORS-FON.md §6; v147: session names at the end of the DR lines in the 23.5 grammar, «ODR high», «RDR вчера low», white, no plate, IDR unnamed; knot letters 14 pt; v142–v146 by other sessions replaced; before: v141 DR, IDR and STD steps of all sessions white on both backgrounds, RDR thickest; only green knot letters follow the background, docs/COLORS-FON.md; v140 had them dark on the light chart for minutes; v138: knot labels without plates, letters in the knot colour; `90.pine` in TRADING = v138) (v137 07.12 night: dark conifer knots, the duplicate name above the line on a plate, 15 pt; `90.pine` in TRADING = v137) (v132: knot plates back at each member's own step, an unreached knot's line bright to the right edge, its name small at the current time; `90.pine` in TRADING = v132) (v131: gap quarters removed; v130 knot rings next to the current bar, undone by v132; v127: the auto DR grid from 0.5, no 0.25) (v126 07.12 evening; v125: knot names in the order of time; v126: the forming box in the knots, as 23.5) (v122: knots on both sides all day; v123: the
+    «Кластеры DR» solo input, docs/STACK-23-5.md 6.4; v124: thicker knots, both rings named, coloured names, white knots); v121 (03.12 RDR): reached knots grey; v120: ±10 symmetric (v118) and the STD knots of DR Lab
+    23.5 (same sessions, steps, tolerance; meaning/13, entry 03.12 morning). Its own repository is the private
+    `FARTOFALOS/TRADING` (`90.pine` = v120, all 120 TradingView versions in `history/tradingview/`, CHANGELOG v82–v120).
+@@ -86,3 +100,7 @@ result back as a commit on `main`.
+ 10. Level tracker (03.12): `lab/knots235.py` records the STD knots of 23.5 and their touches each minute into the
+     private `lab/.runtime/levels-23-5.sqlite3`; the usage export carries it under `levels`. Backtest of the knots:
+     `lab/knots_backtest.py`, results `studies/uzly_std_2026_12_03/`.
++11. Routes without a contract declaration (audit 13.12, a static comparison; the test was not run here): `lab/server.py`
++    serves `/api/hh1` (07.12), `/api/clusters` (09.12) and `/api/voice/events` (03.12), which
++    `contract/registry/60-surfaces.yaml` does not declare. `tests/contract_sc11.py::test_routes_and_encodings` compares
++    the two sets, so it fails until they are declared (AGENTS hard rule 9); declaring them is a contract change.

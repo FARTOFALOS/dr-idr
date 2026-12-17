@@ -16,6 +16,10 @@ the current frontend remains the product baseline.
 
 ## Processes and ports
 
+(audit 13.12) The picture below is the server of screen 24 and the classic screen on 8767. The working 23.5 on 8735, its
+launcher, autostart, watchdog, helper processes and ports are in [`STACK-23-5.md`](STACK-23-5.md) §3; what runs now —
+[`STATE.md`](STATE.md).
+
 ```
 TradingView Desktop  --(Chrome DevTools, 127.0.0.1:9222)-->  lab/tv_fetch.mjs  (node, one shot per refresh)
                                                                    |
@@ -66,6 +70,11 @@ Built once (the launcher builds it when missing; ~30 s per instrument):
 Tick sizes: NQ, ES 0.25; YM 1. History bars carry the **close** minute of each M1 bar.
 
 ## HTTP API (`lab/server.py`)
+
+(audit 13.12) Not in this table: `/api/profile`, `/api/voice/events`, `/api/voice/levels`, `/api/hh1`, `/api/clusters`,
+`/api/circles90`, `/integration-config.js`, `/api/family-v1` (most of them in [`STACK-23-5.md`](STACK-23-5.md) §3.2).
+`/api/health` now also gives `integration`, `workspace`, the source and data revisions (at start and current) and
+`passive_live_refresh`.
 
 | Endpoint | Purpose |
 |---|---|
