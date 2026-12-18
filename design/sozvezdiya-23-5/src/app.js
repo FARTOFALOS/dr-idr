@@ -297,7 +297,8 @@
     ['proj', 'Гистограммы цены справа', '#EBA06C'], ['strip', 'Лента времени снизу', '#72A9EC'], ['std', 'STD', C.stdOn],
     ['prev', 'DR и IDR прошлых сессий', C.dr], ['pstd', 'STD прошлых сессий: ADR, ODR, вчерашней RDR', '#8E86C0'], ['vib', 'VI (volume imbalance)', C.vib], ['det', 'Шесть окон семьи (снизу)', C.text2],
     ['sweep', 'Съёмы лоу · локальный слой (кандидат)', '#B89CFF'],   // 23.5 only, off by default (operator 2026-10-26; sweeps235.js)
-    ['s90', 'Сессии 90: хаи и лои LONDON · NY AM · NY PM · ASIA', '#2962FF']   // operator 09.12, sess90235.js
+    ['s90', 'Сессии 90: хаи и лои LONDON · NY AM · NY PM · ASIA', '#2962FF'],   // operator 09.12, sess90235.js
+    ['riz', 'RIZ жёлтые с TradingView (3X, 4X и больше)', '#FFEB3B']   // operator 18.12, riz235.js
   ];
 
   // ---------- small helpers ----------
@@ -1142,7 +1143,7 @@
   const st = {
     session: 'RDR', rp: null, v0: 545, v1: 975, p0: null, p1: null, auto: true,
     // operator 02.12: the lower window «Окна семьи» (opens on hover, scrolls) is not used: off by default, ⚙ → Слои brings it back
-    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, pstd: true, vib: true, det: false, sweep: false, cells: false, s90: true },
+    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, pstd: true, vib: true, det: false, sweep: false, cells: false, s90: true, riz: true },
     ev: 'R', mode: 'bounds', view: 'auto', scope: 'weekday', area: null, tool: false, col: null,
     hover: null, pin: null, mx: -1, my: -1, drag: null, stripH: 46, stripPin: false, menu: false,
     detH: 22, detPin: false, detOver: false, navHover: false
@@ -1428,6 +1429,7 @@
     drawPastStd(c, ctx);              // STD grids of ADR, ODR, yesterday's RDR, both sides (operator 02.12, fourth round)
     if (st.L.prev) drawPrev(c, ctx);
     drawRefs(c, ctx);                 // script 90's PDH … PML, 8:30, 9:30 (operator 02.12)
+    if (!solo) drawRiz(c, ctx);       // the yellow RIZ of TradingView, under the candles as RIZ (operator 18.12; riz235.js)
     if (!solo) drawSess90(c, ctx);    // (hidden by «Кластеры DR», as 90's slHighLines on TradingView) script 90's session highs / lows, blue / taken dashed crimson (operator 09.12; sess90235.js)
     if (st.L.vib && !solo) drawVib(c, ctx);
     // the corridor of a hovered band first (its prices on the scale), then the link (its time on the axis), then the film
@@ -3307,6 +3309,7 @@
     // or the price is at it), in its own colour; no date
     // sessions: plain sans, a little quieter than the line, size by the session's weight
     for (const q of sess90Tags(ctx)) items.push(q);   // script 90's session lines, named at the right (operator 09.12)
+    if (!ctx.solo) for (const q of rizTags(ctx)) items.push(q);   // the yellow RIZ's digits, at the right (operator 18.12)
     if (st.L.prev) for (const E of prevEdges(ctx)) if (E.alive) { const sy = styOf(E.P.k); items.push({ y: V.Y(E.dr), text: E.name, col: DR_T, pr: 2, font: '500 ' + sy.fs + 'px ' + FONT }); }
     // script 90's levels: a filled tag; the times in monospaced figures, the higher timeframes in bold capitals; size by
     // importance (REF_W)

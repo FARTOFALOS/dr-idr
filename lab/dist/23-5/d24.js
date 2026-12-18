@@ -298,7 +298,8 @@
     ['proj', 'Гистограммы цены справа', '#EBA06C'], ['strip', 'Лента времени снизу', '#72A9EC'], ['std', 'STD', C.stdOn],
     ['prev', 'DR и IDR прошлых сессий', C.dr], ['pstd', 'STD прошлых сессий: ADR, ODR, вчерашней RDR', '#8E86C0'], ['vib', 'VI (volume imbalance)', C.vib], ['det', 'Шесть окон семьи (снизу)', C.text2],
     ['sweep', 'Съёмы лоу · локальный слой (кандидат)', '#B89CFF'],   // 23.5 only, off by default (operator 2026-10-26; sweeps235.js)
-    ['s90', 'Сессии 90: хаи и лои LONDON · NY AM · NY PM · ASIA', '#2962FF']   // operator 09.12, sess90235.js
+    ['s90', 'Сессии 90: хаи и лои LONDON · NY AM · NY PM · ASIA', '#2962FF'],   // operator 09.12, sess90235.js
+    ['riz', 'RIZ жёлтые с TradingView (3X, 4X и больше)', '#FFEB3B']   // operator 18.12, riz235.js
   ];
 
   // ---------- small helpers ----------
@@ -4185,7 +4186,7 @@
   const st = {
     session: 'RDR', rp: null, v0: 545, v1: 975, p0: null, p1: null, auto: true,
     // operator 02.12: the lower window «Окна семьи» (opens on hover, scrolls) is not used: off by default, ⚙ → Слои brings it back
-    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, pstd: true, vib: true, det: false, sweep: false, cells: false, s90: true },
+    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, pstd: true, vib: true, det: false, sweep: false, cells: false, s90: true, riz: true },
     ev: 'R', mode: 'bounds', view: 'auto', scope: 'weekday', area: null, tool: false, col: null,
     hover: null, pin: null, mx: -1, my: -1, drag: null, stripH: 46, stripPin: false, menu: false,
     detH: 22, detPin: false, detOver: false, navHover: false
@@ -4471,6 +4472,7 @@
     drawPastStd(c, ctx);              // STD grids of ADR, ODR, yesterday's RDR, both sides (operator 02.12, fourth round)
     if (st.L.prev) drawPrev(c, ctx);
     drawRefs(c, ctx);                 // script 90's PDH … PML, 8:30, 9:30 (operator 02.12)
+    if (!solo) drawRiz(c, ctx);       // the yellow RIZ of TradingView, under the candles as RIZ (operator 18.12; riz235.js)
     if (!solo) drawSess90(c, ctx);    // (hidden by «Кластеры DR», as 90's slHighLines on TradingView) script 90's session highs / lows, blue / taken dashed crimson (operator 09.12; sess90235.js)
     if (st.L.vib && !solo) drawVib(c, ctx);
     // the corridor of a hovered band first (its prices on the scale), then the link (its time on the axis), then the film
@@ -6350,6 +6352,7 @@
     // or the price is at it), in its own colour; no date
     // sessions: plain sans, a little quieter than the line, size by the session's weight
     for (const q of sess90Tags(ctx)) items.push(q);   // script 90's session lines, named at the right (operator 09.12)
+    if (!ctx.solo) for (const q of rizTags(ctx)) items.push(q);   // the yellow RIZ's digits, at the right (operator 18.12)
     if (st.L.prev) for (const E of prevEdges(ctx)) if (E.alive) { const sy = styOf(E.P.k); items.push({ y: V.Y(E.dr), text: E.name, col: DR_T, pr: 2, font: '500 ' + sy.fs + 'px ' + FONT }); }
     // script 90's levels: a filled tag; the times in monospaced figures, the higher timeframes in bold capitals; size by
     // importance (REF_W)
@@ -11158,7 +11161,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '97f57de723cc';
+  const BUILD235 = 'baef05463ad2';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -12282,6 +12285,47 @@
     c.save(); c.font = '500 9.5px ' + FONT; c.textBaseline = 'middle';
     for (const q of nm) if (q.x > 0 && q.x < V.plot.w) { c.textAlign = q.al; c.fillStyle = q.col; c.fillText(q.text, q.x, q.y); }
     c.restore();
+  }
+
+  // ---------- the yellow RIZ of TradingView (operator 18.12.2026) ----------
+  // «когда на TradingView есть валидные жёлтые боксы с жёлтыми цифрами … 3х или 4х, либо больше … самые важные валидные
+  // ризы … чтобы они … тянулись в бесконечность … показывались цифры, и также на 23.5 … только жёлтые … неважно, это
+  // 8 минут, 26 минут, 46 минут, чтобы оно в точности дублировалось на 23.5 и постоянно там в активном дне висело».
+  // 23.5 computes nothing here: the server reads, only reads, what the RIZ scripts have drawn on his TradingView and keeps
+  // the yellow boxes (lab/tv_riz.mjs → lab/riz235.py, GET /api/riz). Each zone is drawn as TradingView draws it — its own
+  // border and fill colours — from its first candle (the left edge when it began before the chart) to the right edge;
+  // its digits in their yellow at the right, on the middle of the zone, among the other names (drawTags). Under the
+  // candles, as RIZ (behind_chart). Live day only; a zone gone from TradingView (broken, grey) is gone here at the next
+  // read (every 10 s). The layer «RIZ жёлтые» in ⚙ → Слои, on by default; hidden by the eye of «Кластеры DR».
+  const RIZ = { key: '', at: 0, zones: [] }, RIZ_Y = '#FFEB3B';
+  function rizZones(ctx) {
+    const day = ctx.D && (ctx.D.iso || ctx.D.d);
+    if (!st.L.riz || A.src !== 'live' || !day || !/^\d{4}-\d\d-\d\d$/.test(day)) return [];
+    const key = A.inst + '|' + day;
+    if (key !== RIZ.key || Date.now() - RIZ.at > 10000) {
+      if (key !== RIZ.key) RIZ.zones = [];
+      RIZ.key = key; RIZ.at = Date.now();
+      fetch('/api/riz?instrument=' + A.inst + '&day=' + day).then(r => r.json())
+        .then(x => { if (RIZ.key !== key) return; const was = JSON.stringify(RIZ.zones); RIZ.zones = x.zones || []; if (JSON.stringify(RIZ.zones) !== was) render(); }).catch(() => {});
+    }
+    return RIZ.zones.filter(z => Number.isFinite(z.hi) && Number.isFinite(z.lo));
+  }
+  function drawRiz(c, ctx) {
+    for (const z of rizZones(ctx)) {
+      const ya = V.Y(z.hi), yb = V.Y(z.lo);
+      if (yb < 0 || ya > V.plot.h) continue;
+      const xa = Number.isFinite(z.m1) ? Math.max(0, V.X(z.m1)) : 0, xb = V.plot.w;
+      if (xa >= xb) continue;
+      c.save();
+      if (z.fill) { c.fillStyle = z.fill; c.fillRect(xa, ya, xb - xa, Math.max(1, yb - ya)); }
+      c.strokeStyle = z.line || rgba(RIZ_Y, 0.9); c.lineWidth = LW(1);
+      c.strokeRect(pxX(xa), pxY(ya), xb - xa, Math.max(1, pxY(yb) - pxY(ya)));
+      c.restore();
+    }
+  }
+  // the digits for drawTags: at the right edge, on the middle of the zone, in their own yellow (no plate, as RIZ writes them)
+  function rizTags(ctx) {
+    return rizZones(ctx).filter(z => z.text).map(z => ({ y: V.Y((z.hi + z.lo) / 2), text: z.text, col: z.textc || z.line || RIZ_Y, pr: 3, font: '700 11px ' + FONT }));
   }
 
   // ---------- «Крестик из TV» (operator 09.12) ----------

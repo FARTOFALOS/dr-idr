@@ -566,7 +566,9 @@ WebSocket. In-page API: `window.TradingViewApi` — `_chartWidgetCollection.getA
 
 Readers: candles (3.3, read-only); script-90 circles (`lab/tv_circles90.mjs` + `lab/circles90.py`: labels of style
 `cir` of the study «90min Cycle Extremes» on 1/5-min panes, read 3 s after a minute whose root is 3/6/9; active = opaque,
-not grey).
+not grey). The yellow RIZ (18.12, `lab/tv_riz.mjs` + `lab/riz235.py`, `GET /api/riz`): boxes and labels of every
+visible study «RIZ…» on NQ / ES / YM panes, read only while 23.5 asks (every 10 s); the yellow ones are drawn on 23.5
+(`riz235.js`). RIZ itself is never touched.
 
 ### 6.2 Layouts
 
