@@ -183,6 +183,12 @@ try{
  const o1=v2?.byInst?.NQ?.find(q=>q.id==='old1'),o2=v2?.byInst?.ES?.find(q=>q.id==='old2');
  ck(v2?.v===2&&o1&&o1.a.t===OFF+600&&o1.style.color==='#ff0000'&&o1.style.width===1.5&&o2&&o2.a.t===Date.UTC(2025,11,16)/60000-100&&o2.text==='старый','v1 drawings move into v2 with their day, colour and width');
  ck(await evaluate(b.cdp,k=>!!localStorage.getItem(k),KEY1),'the v1 record is kept as it was');
+ // a drawing made later on a screen still built with v1 comes in on the next opening; a moved one deleted here stays deleted
+ await evaluate(b.cdp,([k1,k2])=>{const v1=JSON.parse(localStorage.getItem(k1));v1['NQ|2025-12-17'].push({id:'old3',type:'line',a:{t:700,p:21010},b:{t:720,p:21020},color:'#0000ff'});localStorage.setItem(k1,JSON.stringify(v1));
+   const v2=JSON.parse(localStorage.getItem(k2));v2.byInst.NQ=v2.byInst.NQ.filter(q=>q.id!=='old1');localStorage.setItem(k2,JSON.stringify(v2));},[KEY1,KEY]);
+ await open('#date=2025-12-17&inst=NQ&session=RDR&at=13:30');
+ const v2b=await evaluate(b.cdp,k=>JSON.parse(localStorage.getItem(k)),KEY);
+ ck(v2b.byInst.NQ.some(q=>q.id==='old3'&&q.a.t===OFF+700)&&!v2b.byInst.NQ.some(q=>q.id==='old1'),'a later v1 drawing is added, a deleted one does not come back');
  await evaluate(b.cdp,ks=>{for(const k of ks)localStorage.removeItem(k);},[KEY,KEY1,STYLE,'drlab.d235.drawbar.v1']);
  console.log('ALL GOOD · '+checks.length+' checks');
 }catch(e){console.error('FAIL '+e.message);process.exitCode=1;}

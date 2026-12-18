@@ -11158,7 +11158,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '6f9d10a195a9';
+  const BUILD235 = '97f57de723cc';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -13076,22 +13076,34 @@
     delete q.color;
     return q;
   }
+  // v1 (02–17.12, per instrument|day) moves into v2 without loss. Not only once: a drawing made later on a screen still
+  // built with v1 (the operator's /23-5/ while he checks a preview of the new one) is added on the next opening; each v1
+  // drawing is taken one time (its key is kept in v2.v1), so a drawing deleted here does not come back from v1.
   function annotationRead235() {
     let v2 = null;
     try { v2 = JSON.parse(localStorage.getItem(annotationStorage235)); } catch (_) { /* optional */ }
-    if (v2 && v2.v === 2 && v2.byInst && typeof v2.byInst === 'object') return v2.byInst;
-    // first opening after 18.12: the drawings of 02–17.12 (v1, per instrument|day) move into v2 without loss
-    const out = {};
+    const ok = v2 && v2.v === 2 && v2.byInst && typeof v2.byInst === 'object';
+    const out = ok ? v2.byInst : {}, seen = new Set(ok && Array.isArray(v2.v1) ? v2.v1 : []);
+    const have = new Set(Object.values(out).flat().map(q => q && q.id));
+    let added = !ok;
     try {
       const v1 = JSON.parse(localStorage.getItem(annotationStorageV1235));
       if (v1 && typeof v1 === 'object' && !Array.isArray(v1)) for (const [key, list] of Object.entries(v1)) {
         const [inst, iso] = key.split('|');
         if (!inst || !/^\d{4}-\d\d-\d\d$/.test(iso || '') || !Array.isArray(list)) continue;
         const off = annotationDayMin235(iso);
-        for (const q of list) if (q && q.type && q.a) (out[inst] ||= []).push(annotationNormal235(annotationPoints235(q, p => ({ t: p.t + off, p: p.p }))));
+        for (const q of list) {
+          if (!q || !q.type || !q.a) continue;
+          const k = key + '|' + (q.id || JSON.stringify(q.a));
+          if (seen.has(k)) continue;
+          seen.add(k); added = true;
+          if (q.id && have.has(q.id)) continue;
+          (out[inst] ||= []).push(annotationNormal235(annotationPoints235(q, p => ({ t: p.t + off, p: p.p }))));
+        }
       }
     } catch (_) { /* nothing to move */ }
-    try { localStorage.setItem(annotationStorage235, JSON.stringify({ v: 2, byInst: out })); } catch (_) { /* kept in memory */ }
+    annotation235.v1 = [...seen];
+    if (added) try { localStorage.setItem(annotationStorage235, JSON.stringify({ v: 2, byInst: out, v1: annotation235.v1 })); } catch (_) { /* kept in memory */ }
     return out;
   }
   annotation235.byInst = annotationRead235();
@@ -13109,7 +13121,7 @@
     if (!a.inst) return false;
     a.byInst[a.inst] = annotationAbs235();
     if (!a.byInst[a.inst].length) delete a.byInst[a.inst];
-    try { localStorage.setItem(annotationStorage235, JSON.stringify({ v: 2, byInst: a.byInst })); dom('draw235-status').textContent = ''; return true; }
+    try { localStorage.setItem(annotationStorage235, JSON.stringify({ v: 2, byInst: a.byInst, v1: a.v1 || [] })); dom('draw235-status').textContent = ''; return true; }
     catch (_) {
       dom('draw235-status').textContent = 'Браузер не сохранил изменения.';
       dom('draw235-object-panel').hidden = false;
@@ -13141,8 +13153,8 @@
   }
   // the split screen (operator 02.12): drawings saved by another window are taken here, so this window's next save keeps them
   addEventListener('storage', e => {
-    if (e.key !== annotationStorage235) return;
-    try { const v = JSON.parse(e.newValue); annotation235.byInst = v && v.byInst && typeof v.byInst === 'object' ? v.byInst : {}; } catch (_) { /* keep */ }
+    if (e.key !== annotationStorage235 && e.key !== annotationStorageV1235) return;   // v1: a window still built with v1 drew
+    annotation235.byInst = annotationRead235();
     if (!annotation235.drag && !annotation235.dialog) { annotationLoad235(); annotationUI235(); redraw(); }
   });
 
