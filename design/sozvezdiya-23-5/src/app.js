@@ -4758,7 +4758,7 @@
   });
   cv.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
-    if (annotationDown235(...local(e))) { e.preventDefault(); return; }
+    if (annotationDown235(...local(e), e)) { e.preventDefault(); return; }   // e: Ctrl + drag clones (TradingView)
     const [x, y] = local(e), F = V.ctx.F;
     let zone = x > V.plot.w && x < V.plot.w + V.axisW && y < V.plot.h ? 'paxis' : V.projW && x >= V.proj.x && y < V.plot.h ? 'proj' : y > V.taxisY ? 'taxis' : y > V.plot.h - (V.stripOn ? V.bandOv || 0 : 0) ? (V.stripOn && x <= V.plot.w ? 'strip' : 'none') : 'plot';
     // operator 07.12 (evening): the selected area («Выбранная область», its 0 %) is gone — «оно мне не нужно»; a vertical drag
@@ -5129,7 +5129,7 @@
     const b = e.target.closest('button'); if (!b) return;
     const p = +PM.dataset.p; PM.hidden = true;
     if (b.dataset.a === 'alert') alAdd(p);
-    else if (b.dataset.a === 'ray' && annotation235.scope) annotationCommit235({ id: crypto.randomUUID(), type: 'ray', a: { t: V.T(0), p }, b: { t: V.T(0), p }, color: '#f4c267' });
+    else if (b.dataset.a === 'ray') annotationAddRay235(p);
   });
   addEventListener('pointerdown', e => { if (!PM.hidden && !PM.contains(e.target)) PM.hidden = true; }, true);
   addEventListener('keydown', e => { if (e.key === 'Escape' && !PM.hidden) { PM.hidden = true; e.stopPropagation(); } }, true);

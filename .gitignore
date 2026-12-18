@@ -2,6 +2,8 @@
 lab/.runtime/
 # «От этой свечи» (23.5): the session library built by lab/anchor235_build.py from the base
 lab/dist/23-5/anchor/
+# a local preview of a PR's 23.5 page (tools/preview-pr*.cmd), never committed
+lab/dist/23-5-pr*/
 __pycache__/
 *.pyc
 .DS_Store
