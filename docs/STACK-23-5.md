@@ -280,7 +280,7 @@ not built.
 | `notify235.js` | the day's notifications in «Сводка» (`GET /api/voice/events` every 15 s), soft highlight on the chart |
 | `prof235.js` | «Профиль дня» box; a click lights the profile's defining lines |
 | `usage235.js` | usage journal (view changes, hovers, opens, pointer trace in method coordinates; no prices) |
-| `drawing235.js/.css` | drawing tools as in TradingView (ray, fib, box, vertical, path, gann, short/long, circle, text, line, oval, pen), per day in localStorage |
+| `drawing235.js/.css` | drawing tools as in TradingView (ray, fib, box, vertical, path, gann, short/long, circle, text, line, arrow, oval, pen): floating style toolbar, right-click menu, Settings dialog (Style · Text · Coordinates), style remembered per tool, Ctrl + drag clones, Ctrl+Z / Ctrl+Y; per instrument in localStorage (18.12) |
 | `matrix235.js` | the 27.10 time × SD table, now only `#tp=0` and the «Клетки» layer |
 | `sweeps235.js` | «Съёмы лоу» SW-0.1, off by default |
 | `time_sd235.js` | retired 26.10 view, route kept |
@@ -436,7 +436,7 @@ not built.
 Hash: `inst date session at ev view det area pt lvl col scope=all zone geo cells hov`, `tp=0`, `tpw=W`, `anc=1`,
 `ant=1`, `usage=0`, `trial=…`, `mode=continuations`, frame `win n inst`. localStorage: `drlab.d235.layout`,
 `drlab.d235.cfg` (+ backups), `drlab.d235.cfgOpen`, `drlab.d235.alerts`, `drlab.auto`, `drlab.d235.panel[.wN]`,
-`drlab.d235.ntseen`, `drlab.d235.drawings.v1`, `drlab.d235.trials*`, `drlab.usage235.q[.wN]`, `drlab.usage235.off`;
+`drlab.d235.ntseen`, `drlab.d235.drawings.v2` (v1 per day, migrated once and kept), `drlab.d235.drawstyle.v1`, `drlab.d235.drawbar.v1`, `drlab.d235.drawclip.v1`, `drlab.d235.trials*`, `drlab.usage235.q[.wN]`, `drlab.usage235.off`;
 sessionStorage `drlab.d235.fsauto`. `window.__d24` (`app.js:4812`): `st A render cur V hit cfg verify levels stdKnots
 refLevels pastStd sd10Rays … tp() tpHit contract() ant()`; also `window.__usage235`, `window.__anc`.
 
