@@ -199,4 +199,4 @@ Ctrl + тянуть, отмена Ctrl+Z. Решение исполнителя 
 протянутые вправо, с цифрами, на активном дне. Сделано (PR в `dev`, ветка `claude/project-thread-kcieqy`): чтение только
 на чтение `lab/tv_riz.mjs` → `lab/riz235.py` → `GET /api/riz` → слой `riz235.js`. RIZ и раскладки TradingView не
 меняются. Решения исполнителя (жёлтый по цвету бокса, объединение цифр, слой включён по умолчанию) и что не проверено —
-`meaning/13-zhurnal-vizualizacii.md` и `meaning/07-cepochka-reshenij.md` 18.12. Предпросмотр: `tools/preview-riz.cmd`; список для сверки (19.12): `tools/list-riz.cmd`.
+`meaning/13-zhurnal-vizualizacii.md` и `meaning/07-cepochka-reshenij.md` 18.12. Предпросмотр: `tools/preview-riz.cmd`; список для сверки (19.12): `tools/list-riz.cmd`. Оператор 19.12: рисовать «в точности так, как в TradingView»; доделывают локальные агенты по `handoff/2026-12-19/riz-235.md`.
