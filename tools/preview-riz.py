@@ -7,7 +7,8 @@ Started by tools/preview-riz.cmd from a folder that holds the PR's built page (i
 - every other GET — passed to the running 23.5 server on 8735 (candles, family, voice journal, …);
 - every POST — answered «204» here and NOT passed on: the preview never writes (no voice levels, no bridge to
   TradingView, no usage journal).
-Every 30 s it prints what it sees (studies RIZ per instrument, yellow zones, their digits), so the operator can compare
+Every 30 s it prints what it sees (riz235.listing: the panes read, each yellow zone with its digits, timeframes and the
+time of its first candle in Kyiv time), so the operator can compare
 with TradingView. Close the window to stop it.
 """
 import json
@@ -71,10 +72,10 @@ def report():
         riz235.state('NQ')      # asks TradingView again when the last read is old
         time.sleep(3)
         print(time.strftime('%H:%M:%S'), 'TradingView:', 'прочитан' if riz235._state.get('ok') else 'не прочитан · ' + str(riz235._state.get('error')))
-        for inst in ('NQ', 'ES', 'YM'):
-            s = riz235.state(inst)
-            zs = ', '.join('%g–%g «%s»' % (z['lo'], z['hi'], z['text']) for z in s['zones']) or 'нет'
-            print('  %s · скрипты: %s · жёлтые: %s' % (inst, ', '.join(s['studies']) or 'нет RIZ', zs))
+        with riz235._lock:
+            panes = list(riz235._state.get('panes') or [])
+        for line in riz235.listing(panes):    # per instrument: what was read, each yellow RIZ with its timeframes and time
+            print('  ' + line)
         sys.stdout.flush()
         time.sleep(27)
 

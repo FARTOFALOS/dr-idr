@@ -34,7 +34,7 @@ import re
 import subprocess
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -215,6 +215,77 @@ def yellow_zones(panes: list[dict]) -> dict[str, list[dict]]:
             z['text'] = merge_digits(z.pop('texts'))
         L.sort(key=lambda z: -z['hi'])
     return out
+
+
+# ---------- the list for the operator (tools/list-riz.cmd, the preview's window) ----------
+def _kyiv():
+    for name in ('Europe/Kyiv', 'Europe/Kiev'):
+        try:
+            return ZoneInfo(name)
+        except Exception:
+            pass
+    return None
+
+
+KYIV = _kyiv()
+_TF_WORD = {'S': 'с', 'D': 'D', 'W': 'W', 'M': 'M'}
+
+
+def tf_name(interval) -> str:
+    """TradingView's interval as he reads it: '5' → '5м', '60' → '1ч', '240' → '4ч', 'D' → 'D', '1D' → 'D'."""
+    s = str(interval or '').strip()
+    if s.isdigit():
+        n = int(s)
+        return '%dч' % (n // 60) if n >= 60 and n % 60 == 0 else '%dм' % n
+    m = re.fullmatch(r'(\d*)([SDWM])', s)
+    if m:
+        return ('' if m.group(1) in ('', '1') else m.group(1)) + _TF_WORD[m.group(2)]
+    return s or '?'
+
+
+def digit_tfs(text: str) -> list[str]:
+    """The timeframes written in RIZ's digits («5/15/4X» → ['5', '15']); what is not a timeframe («4X») is left out."""
+    return [x for x in (text or '').replace(' ', '').split('/') if x and _tf_key(x) is not None]
+
+
+def price(v, inst: str) -> str:
+    return ('%.0f' if TICK.get(inst, 0.25) >= 1 else '%.2f') % v
+
+
+def kyiv_time(t) -> str:
+    if t is None:
+        return 'время первой свечи TradingView не отдал'
+    if KYIV is None:
+        return datetime.fromtimestamp(t, timezone.utc).strftime('%d.%m %H:%M') + ' UTC'
+    return datetime.fromtimestamp(t, KYIV).strftime('%d.%m %H:%M') + ' Киев'
+
+
+def describe(z: dict, inst: str) -> str:
+    """One yellow zone in his words: price range, digits, timeframes, the time of its first candle in Kyiv time."""
+    tfs = digit_tfs(z.get('text', ''))
+    return '%s–%s · цифры «%s» · ТФ в цифрах: %s · на графиках TV: %s · первая свеча: %s' % (
+        price(z['hi'], inst), price(z['lo'], inst), z.get('text') or 'нет',
+        '/'.join(tfs) or 'нет', ', '.join(tf_name(t) for t in sorted(z.get('tf') or [], key=lambda t: _tf_key(str(t)) or 0)) or '?',
+        kyiv_time(z.get('t1')))
+
+
+def listing(panes: list[dict]) -> list[str]:
+    """What was read and which yellow RIZ it holds, per instrument NQ / ES / YM: the lines tools/list-riz.cmd prints."""
+    zones = yellow_zones(panes)
+    cont = {p['instrument'] for p in panes if p.get('continuous') and (p.get('boxes') or p.get('labels'))}
+    lines = []
+    for inst in ('NQ', 'ES', 'YM'):
+        mine = [p for p in panes if p.get('instrument') == inst]
+        Z = zones.get(inst, [])
+        lines.append('%s · жёлтых ризов: %d' % (inst, len(Z)) if mine else '%s · на TradingView нет панели %s со скриптом RIZ' % (inst, inst))
+        for p in mine:
+            yb = sum(1 for b in p.get('boxes') or [] if _vis_yellow(colours(b).get('line')) or _vis_yellow(colours(b).get('fill')))
+            lines.append('    прочитано: %s %s · %s · боксов %d, подписей %d, из них жёлтых боксов %d%s' % (
+                p.get('feed'), tf_name(p.get('interval')), p.get('study'), len(p.get('boxes') or []), len(p.get('labels') or []), yb,
+                '' if p.get('continuous') or inst not in cont else ' (контракт, не считается: есть 1!)'))
+        for i, z in enumerate(Z, 1):
+            lines.append('  %d) %s' % (i, describe(z, inst)))
+    return lines
 
 
 # ---------- reading ----------

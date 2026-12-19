@@ -568,7 +568,7 @@ Readers: candles (3.3, read-only); script-90 circles (`lab/tv_circles90.mjs` + `
 `cir` of the study «90min Cycle Extremes» on 1/5-min panes, read 3 s after a minute whose root is 3/6/9; active = opaque,
 not grey). The yellow RIZ (18.12, `lab/tv_riz.mjs` + `lab/riz235.py`, `GET /api/riz`): boxes and labels of every
 visible study «RIZ…» on NQ / ES / YM panes, read only while 23.5 asks (every 10 s); the yellow ones are drawn on 23.5
-(`riz235.js`). RIZ itself is never touched.
+(`riz235.js`). RIZ itself is never touched. `tools/list-riz.cmd` (19.12) reads once and prints the list for checking.
 
 ### 6.2 Layouts
 
