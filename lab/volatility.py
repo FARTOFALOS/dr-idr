@@ -236,8 +236,9 @@ def _auto(inst, now):
     if inst not in INSTRUMENTS: raise ValueError('instrument')
     if not market_open(now): return dict(state(), refused='Рынок закрыт')
     m = _minutes(inst)
-    if not m or now - max(m) - 60 > STALE: return dict(state(), refused='Минутные свечи не идут: проверь TradingView')
-    _w = dict(id=f'{inst}-{int(now)}', on=True, instrument=inst, box='', ta=None, tb=None, a=None, b=None, after=max(m), auto=True, wait=True,
+    if (not m or now - max(m) - 60 > STALE) and market_open(now - STALE - 60):      # right after 18:00 there is no closed minute yet
+        return dict(state(), refused='Минутные свечи не идут: проверь TradingView')
+    _w = dict(id=f'{inst}-{int(now)}', on=True, instrument=inst, box='', ta=None, tb=None, a=None, b=None, after=max(m, default=0), auto=True, wait=True,
               pressed_at=now, total=TOTAL, call=None, why=None, stale=False, warn=False, again=0)
     _log('auto', instrument=inst)
     _check(); _save()

@@ -68,4 +68,8 @@ want=AR.pick(V._m1['NQ'],V._w['pressed_at'],clock[0]); ck((V._w['a'],V._w['b'])=
 json.dumps(V.state()); keep=dict(V._w); V._w=None; V.load(); ck(V._w['on'] and V._w['a']==keep['a'],'перезапуск сервера: ждёт дальше')
 s=V.press(dict(cmd='off')); ck(not s['on'],'выключил')
 fresh(); clock[0]=rows[i][0]+3000; V.observe('NQ',feed(rows[:i],clock[0])); ck('refused' in V.press(dict(cmd='auto',instrument='NQ')),'свечи не идут: отказ словами')
+fresh(); o=int(datetime(2026,11,4,18,0,tzinfo=V.NY).timestamp()); before=walk(120,5,o-3600-7200); night=walk(60,6,o); rows=before+night
+clock[0]=o+20; V.observe('NQ',feed(rows,clock[0])); s=V.press(dict(cmd='auto',instrument='NQ')); ck(s['on'] and s['wait'] and 'refused' not in s,'первая минута после открытия 18:00: включена, ждёт минут')
+for r in night[:20]: r[1:]=[21000.,21004.,20996.,21000.]
+play(rows,clock[0],o+16*60); ck(V._w['on'] and not V._w['wait'] and V._w['a']>=o,'рейндж взят только из минут новой сессии: '+str((V._w['a']-o)//60)+'..'+str((V._w['b']-o)//60)); print('голос:',said())
 d=V.press(dict(cmd='draw')); ck(d['draw']==clock[0],'квадратик: просьба дать прямоугольник'); print(len(done),'проверок')
