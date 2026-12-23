@@ -12615,6 +12615,56 @@
    },
    {
     "definitions": "SRC:AGENTS",
+    "id": "API:/api/riz",
+    "marking": "the yellow (×4 and more) and white (×3) RIZ boxes as the operator's TradingView draws them (lab/riz235.py, operator 18.12 and 23.12.2026); a copy of the chart's boxes, not computed here, no statistic",
+    "route": "/api/riz",
+    "sc_ref": [
+     "IMPLEMENTATION"
+    ],
+    "surface_profile": "SERVICE"
+   },
+   {
+    "definitions": "SRC:AGENTS",
+    "id": "API:/api/clusters",
+    "marking": "the bands of TradingView's script «Кластеры DR» for the eye of 23.5 (lab/clusters235.py, operator 09.12.2026): the script's own rules on its own candles; today's levels, no statistic",
+    "route": "/api/clusters",
+    "sc_ref": [
+     "IMPLEMENTATION"
+    ],
+    "surface_profile": "SERVICE"
+   },
+   {
+    "definitions": "SRC:AGENTS",
+    "id": "API:/api/hh1",
+    "marking": "the 1HH table of the panel «Сводка» (lab/hh1.py, docs/1HH.md, operator 07.12.2026): the operator's own setup on today's live candles; facts of the day, no historical statistic",
+    "route": "/api/hh1",
+    "sc_ref": [
+     "IMPLEMENTATION"
+    ],
+    "surface_profile": "SERVICE"
+   },
+   {
+    "definitions": "SRC:AGENTS",
+    "id": "API:/api/volatility",
+    "marking": "GET: the state of the button Volatility; POST, same origin: switches it (lab/volatility.py, docs/VOLATILITY.md, operator 23.12.2026); a call for attention on live candles, not an estimand",
+    "route": "/api/volatility",
+    "sc_ref": [
+     "IMPLEMENTATION"
+    ],
+    "surface_profile": "SERVICE"
+   },
+   {
+    "definitions": "SRC:AGENTS",
+    "id": "API:/api/voice/events",
+    "marking": "what the minute voice said on a day (lab/dr_voice.py::journal), for the notification feed of 23.5 (operator 03.12.2026); a journal of today's facts, no statistic",
+    "route": "/api/voice/events",
+    "sc_ref": [
+     "IMPLEMENTATION"
+    ],
+    "surface_profile": "SERVICE"
+   },
+   {
+    "definitions": "SRC:AGENTS",
     "id": "API:/api/voice/levels",
     "marking": "POST only, same origin: the 70 % / 50 % levels the page 23.5 shows, handed to the minute voice (lab/dr_voice.py); kept in memory, no new number",
     "route": "/api/voice/levels",
@@ -12981,7 +13031,7 @@
   "document_sha256_lf": "bdba727622a3bc691822ebef40d58d9509ec45878defa33a0248a3edd99df30b",
   "edition": "DR-LAB-SC-1.1",
   "linkml": "1.11.1",
-  "registry_sha256": "69ea3e8c5d84243275f7ce7909bc19ca547dba501af015c0d540a66267478368",
+  "registry_sha256": "a699698e6f07496bceda2e35e93a2fb85f4ae1734a07d782fb5753b96fbab435",
   "runtime_spec_sha256": "9795540070e3c2d2e04f06013481334397c5afe792f18fcb11f9417237d533b7",
   "schema_sha256_lf": "a9f049e03d1f1e7ef9f29d484382f10283bab76578bae5ba2cdbd18eb4d03c11",
   "sources": {
@@ -12993,7 +13043,7 @@
    "contract/registry/40-claims.yaml": "392b75a5463f8d29a7938b6b79f2f1f10d8b0ef48df4589e39a1408091db2490",
    "contract/registry/45-claims-tp.yaml": "040d87bef97116e8051ca098b2bd44b57c441a8ea305bc1dc39b9b5944ba1486",
    "contract/registry/50-validation.yaml": "c64d992d9eb01bece7a11ee3578eae3aad68d25e62e0befb0a2232cb484e3a53",
-   "contract/registry/60-surfaces.yaml": "df9fdf23a66c0c1af7a6f4dd07ef1d4b6dfa4046f82b246b88b9a98db2babcbb",
+   "contract/registry/60-surfaces.yaml": "da85b8526a07f52409126039a4552b6eb275633720408cbc46e8577ccc27931c",
    "contract/registry/70-obligations.yaml": "c5baded1777e25e259c687bdb72c0fb707ec966bfd53d1439691e8db3dbc5174",
    "contract/schema/dr_lab_sc.yaml": "a9f049e03d1f1e7ef9f29d484382f10283bab76578bae5ba2cdbd18eb4d03c11",
    "spec/DR-LAB-Semantic-Contract-1.1-(patched).md": "bdba727622a3bc691822ebef40d58d9509ec45878defa33a0248a3edd99df30b"

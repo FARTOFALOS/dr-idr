@@ -298,7 +298,8 @@
     ['proj', 'Гистограммы цены справа', '#EBA06C'], ['strip', 'Лента времени снизу', '#72A9EC'], ['std', 'STD', C.stdOn],
     ['prev', 'DR и IDR прошлых сессий', C.dr], ['pstd', 'STD прошлых сессий: ADR, ODR, вчерашней RDR', '#8E86C0'], ['vib', 'VI (volume imbalance)', C.vib], ['det', 'Шесть окон семьи (снизу)', C.text2],
     ['sweep', 'Съёмы лоу · локальный слой (кандидат)', '#B89CFF'],   // 23.5 only, off by default (operator 2026-10-26; sweeps235.js)
-    ['s90', 'Сессии 90: хаи и лои LONDON · NY AM · NY PM · ASIA', '#2962FF']   // operator 09.12, sess90235.js
+    ['s90', 'Сессии 90: хаи и лои LONDON · NY AM · NY PM · ASIA', '#2962FF'],   // operator 09.12, sess90235.js
+    ['riz', 'RIZ жёлтые и белые, как на TradingView', '#FFFF00']   // operator 18.12, riz235.js
   ];
 
   // ---------- small helpers ----------
@@ -3873,7 +3874,7 @@
    "value_form": "POINT"
   }
  },
- "registry_hash": "69ea3e8c5d842432"
+ "registry_hash": "a699698e6f07496b"
 };
   // A violation belongs to the scene it was found in (DR-LAB-SWPC-1.1 M16): a passport's snapshot, one family response or
   // one NOW response (each its own number: a new answer to the same request starts clean), or the page itself ('*': a page without its registry,
@@ -4185,7 +4186,7 @@
   const st = {
     session: 'RDR', rp: null, v0: 545, v1: 975, p0: null, p1: null, auto: true,
     // operator 02.12: the lower window «Окна семьи» (opens on hover, scrolls) is not used: off by default, ⚙ → Слои brings it back
-    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, pstd: true, vib: true, det: false, sweep: false, cells: false, s90: true },
+    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, pstd: true, vib: true, det: false, sweep: false, cells: false, s90: true, riz: true },
     ev: 'R', mode: 'bounds', view: 'auto', scope: 'weekday', area: null, tool: false, col: null,
     hover: null, pin: null, mx: -1, my: -1, drag: null, stripH: 46, stripPin: false, menu: false,
     detH: 22, detPin: false, detOver: false, navHover: false
@@ -4471,6 +4472,7 @@
     drawPastStd(c, ctx);              // STD grids of ADR, ODR, yesterday's RDR, both sides (operator 02.12, fourth round)
     if (st.L.prev) drawPrev(c, ctx);
     drawRefs(c, ctx);                 // script 90's PDH … PML, 8:30, 9:30 (operator 02.12)
+    if (!solo) drawRiz(c, ctx);       // the strong RIZ of TradingView, under the candles as RIZ (operator 18.12; riz235.js); its digits: drawRizDigits
     if (!solo) drawSess90(c, ctx);    // (hidden by «Кластеры DR», as 90's slHighLines on TradingView) script 90's session highs / lows, blue / taken dashed crimson (operator 09.12; sess90235.js)
     if (st.L.vib && !solo) drawVib(c, ctx);
     // the corridor of a hovered band first (its prices on the scale), then the link (its time on the axis), then the film
@@ -4498,6 +4500,7 @@
     // operator 03.12 (evening): the stars are a background, the candles in front of them («свечи были перед ними»)
     if (F && st.mode === 'bounds' && st.L.pts && !ancOn()) drawPoints(c, cloudCtx);
     if (F && F._tp && !continuationMode() && !ancOn()) tpGhosts(c, cloudCtx, 'over');
+    if (!solo) drawRizDigits(c, ctx);   // the strong RIZ's digits, over the haze and under the candles (operator 19.12: as TradingView draws them)
     drawCandles(c, ctx);
     if (!solo) drawCircles90(c, ctx);   // script 90's 3-6-9 circles from TradingView (operator 27.11.2026)
     tpFocusCount(c);
@@ -6407,10 +6410,12 @@
     // a round badge is about as wide as it is tall; a plate keeps room on both sides of its word
     const tagW = (q, tw0, th) => q.shape === 'pill' ? Math.max(th + 2, tw0 + 9) : q.shape === 'flag' ? tw0 + 8 + th / 2 : tw0 + (q.shape === 'rect' ? 8 : 10);
     // first every gap cut out of the lines, then the tags and names: a neighbour's gap never eats a tag (sixth round)
-    for (const { q } of placed) {
+    RIZ.names = [];                  // the names' places, for the digits of the strong RIZ in the next frame (riz235.js)
+    for (const { y, q } of placed) {
       c.font = fontOf(q); if (q.tight) c.letterSpacing = '-0.3px';
       const tw0 = c.measureText(q.text).width; c.letterSpacing = '0px';
       c.fillStyle = C.bg;
+      RIZ.names.push({ y, h: hOf(q), x: xr - 2 - (q.shape ? tagW(q, tw0, Math.round((q.fs || 10) + 5)) : tw0 + (q.ring ? 10 : 2)) });
       if (q.shape) { const tw = tagW(q, tw0, Math.round((q.fs || 10) + 5)); c.fillRect(xr - tw - 2, Math.round(q.y) - 2, V.plot.w - (xr - tw - 2), 4); }
       else c.fillRect(xr - tw0 - 4, Math.round(q.y) - 1.5, V.plot.w - (xr - tw0 - 4), 3);
     }
@@ -11158,7 +11163,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '5895ad555d0b';
+  const BUILD235 = 'd7f9c8f3bf35';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -12281,6 +12286,84 @@
     }
     c.save(); c.font = '500 9.5px ' + FONT; c.textBaseline = 'middle';
     for (const q of nm) if (q.x > 0 && q.x < V.plot.w) { c.textAlign = q.al; c.fillStyle = q.col; c.fillText(q.text, q.x, q.y); }
+    c.restore();
+  }
+
+  // ---------- the strong RIZ of TradingView: yellow and white (operator 18.12.2026, the white ones 23.12) ----------
+  // «когда на TradingView есть валидные жёлтые боксы с жёлтыми цифрами … 3х или 4х, либо больше … самые важные валидные
+  // ризы … чтобы они … тянулись в бесконечность … показывались цифры, и также на 23.5 … только жёлтые … неважно, это
+  // 8 минут, 26 минут, 46 минут, чтобы оно в точности дублировалось на 23.5 и постоянно там в активном дне висело»;
+  // 19.12: «он их должен в точности так рисовать, как в TradingView отрисовываются»; 23.12: «которые белые буквы и желтые
+  // буквы, чтобы они фактически дублировались на 23,5 экран».
+  // 23.5 computes nothing here: the server reads, only reads, what the RIZ scripts have drawn on his TradingView and keeps
+  // the strong boxes, yellow (×4 and more) and white (×3) (lab/tv_riz.mjs → lab/riz235.py, GET /api/riz). Each is drawn by the rules of TradingView's own box
+  // renderer (read in its script on 23.12; compared with that renderer on made-up yellow zones, and with the picture of his
+  // chart on the blue RIZ that stood there: fill and digits within a pixel; no yellow one was on his charts that day):
+  // - the frame: its colour, width and style; centred on the zone's top and bottom; its left side in the middle of the
+  //   zone's first candle; no left side when the zone began before the candles his chart holds; never a right side: it
+  //   runs to the edge («в бесконечность»); the fill reaches the outer edge of the frame;
+  // - the digits: his font, size, weight and colour; on the middle of the zone, to the right of the last candle, as many
+  //   candles after it as there.
+  // One pixel of TradingView is z.dpr screen pixels (Windows scale × the zoom of its window), so a line and a digit are as
+  // big on the glass as in TradingView; all is snapped to whole screen pixels as the candles are (PX). Frame and digits lie
+  // under the candles, as RIZ (behind_chart); the digits after the family's haze, so it does not cover them.
+  // Today only: not in a replayed slice (a RIZ valid now says nothing of that hour) nor on a day of the history. A zone gone
+  // from TradingView (broken, grey) is gone here at the next read (every 10 s). The layer «RIZ жёлтые и белые» in ⚙ → Слои, on by
+  // default; hidden by the eye of «Кластеры DR».
+  const RIZ = { key: '', at: 0, zones: [], names: [] }, RIZ_FONT = "'Trebuchet MS', Roboto, Ubuntu, sans-serif";
+  function rizZones(ctx) {
+    const day = ctx.D && (ctx.D.iso || ctx.D.d);
+    if (!st.L.riz || A.src !== 'live' || !ctx.live || !day || !/^\d{4}-\d\d-\d\d$/.test(day)) return [];
+    // the previous trading day stands right before today, also after a weekend: the server counts a start on it from its date
+    const prev = (A.day && A.day.prev && A.day.prev.date) || '', key = A.inst + '|' + day + '|' + prev;
+    if (key !== RIZ.key || Date.now() - RIZ.at > 10000) {
+      if (key !== RIZ.key) RIZ.zones = [];
+      RIZ.key = key; RIZ.at = Date.now();
+      fetch('/api/riz?instrument=' + A.inst + '&day=' + day + (prev && '&prev=' + prev)).then(r => r.json())
+        .then(x => { if (RIZ.key !== key) return; const was = JSON.stringify(RIZ.zones); RIZ.zones = x.zones || []; if (JSON.stringify(RIZ.zones) !== was) render(); }).catch(() => {});
+    }
+    return RIZ.zones;
+  }
+  function drawRiz(c, ctx) {
+    const rx = PX.x, ry = PX.y, W = Math.round(V.plot.w * rx), H = Math.round(V.plot.h * ry);
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+    for (const z of rizZones(ctx)) {
+      const lw = Math.max(1, z.dpr < 1 ? Math.round(z.lw * z.dpr) : Math.floor(z.lw * z.dpr)), half = Math.floor(lw / 2), mid = (lw % 2) / 2;
+      const top = Math.round(V.Y(z.hi) * ry), h = Math.round(V.Y(z.lo) * ry) - top;
+      const x0 = Number.isFinite(z.m1) ? Math.round(V.X(Math.floor(z.m1 / 5) * 5 + 2.5) * rx) : -Infinity, x = Math.max(x0, -lw), w = W + lw - x;
+      if (top + h + lw < 0 || top - lw > H || x >= W) continue;
+      if (z.fill) { c.fillStyle = z.fill; c.fillRect(x - half, top - half, w + lw, h + lw); }
+      if (!z.line) continue;
+      c.strokeStyle = z.line; c.lineWidth = lw; c.setLineDash((z.ls === 'dsh' ? [5, 6] : z.ls === 'dot' ? [1, 2] : []).map(v => v * lw));
+      c.strokeRect(x + mid, top + mid, w, h);        // the right side (and the left one of an older zone) lies outside the plot
+    }
+    c.restore();
+  }
+  // the digits. TradingView's place is k candles after the last one. The candles of 23.5 can be much narrower, so what
+  // stands apart there could fall together here; three things keep it readable, the order from left to right stays as there:
+  // digits RIZ writes after the last candle never lie on it, digits of one height never lie on each other, and at the right
+  // edge they stand before the name of a line of that height (RIZ.names, laid out by drawTags in the frame before)
+  function drawRizDigits(c, ctx) {
+    const last = ctx.D.bars.length ? ctx.D.bars[ctx.D.bars.length - 1].t + 2.5 : NaN;
+    const rx = PX.x, ry = PX.y, W = V.plot.w * rx, H = V.plot.h * ry, xl = Number.isFinite(last) ? V.X(last) * rx : W;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.textAlign = 'right'; c.textBaseline = 'middle';
+    const L = rizZones(ctx).flatMap(z => z.caps.map(q => Object.assign({ y: V.Y((z.hi + z.lo) / 2) * ry, h: q.px * z.dpr, off: (1 + q.px / 3) * z.dpr }, q)))
+      .filter(q => q.y >= 0 && q.y <= H).sort((a, b) => a.k - b.k);
+    const near = (a, b) => Math.abs(a.y - b.y) < (a.h + b.h) * 0.4;
+    L.forEach((q, i) => {
+      q.font = (q.bold ? '700 ' : '400 ') + q.h + 'px ' + RIZ_FONT; c.font = q.font;
+      q.w = c.measureText(q.t).width; q.gap = q.h / 4;
+      q.x = xl + V.bs * rx * q.k - q.off;
+      if (q.k > 0) q.x = Math.max(q.x, xl + V.bs * rx / 2 + q.w);
+      for (const p of L.slice(0, i)) if (near(p, q)) q.x = Math.max(q.x, p.x + q.gap + q.w);
+    });
+    for (let i = L.length - 1; i >= 0; i--) {
+      const q = L[i];
+      q.x = Math.min(q.x, W - 2);
+      for (const n of RIZ.names) if (Math.abs(n.y * ry - q.y) < n.h * ry / 2 + q.h * 0.35) q.x = Math.min(q.x, n.x * rx - q.gap);
+      for (const p of L.slice(i + 1)) if (near(p, q)) q.x = Math.min(q.x, p.x - p.w - q.gap);
+      c.font = q.font; c.fillStyle = q.col; c.fillText(q.t, Math.max(q.x, q.w), q.y + 0.05 * q.h);
+    }
     c.restore();
   }
 
