@@ -121,7 +121,14 @@ try {
       await hover(B.cdp, x, y); await sleep(300); await settle(B.cdp);
       const t = await evaluate(B.cdp, function () { const d = window.__d24; return { h: d.st.hover, lk: d.V.lk && d.V.lk.src, w: d.tp().w, text: document.getElementById('insp').innerText, c: d.contract() }; });
       ck(t.h && t.h.k === 'tpzone' && t.h.id === gb.w && t.lk === 'zone' && t.w !== gb.w, 'a place of ' + gb.w + ' under the mouse: its hours over its prices, the window on screen stays (' + t.w + ')');
-      ck(new RegExp('^' + ({ BEFORE: 'до окна', W1: 'W1', W2: 'W2', LATE: 'позже' })[gb.w] + ' · R\\d').test(t.text) && /Место окна/.test(t.text) && !t.c.all.length && !t.c.unchecked, 'its inspector names the window, verified (' + (t.c.all[0] || t.c.unchecked || '') + ')');
+      // the windows by the names the operator reads: since 15.12 the one after 70 % is «late», no longer «позже» (tp235.js TP_NAME, 0e157b4)
+      const name = { BEFORE: 'до окна', W1: 'W1', W2: 'W2', LATE: 'late' }[gb.w];
+      const miss = [
+        !new RegExp('^' + name + ' · R\\d').test(t.text) && 'it begins ' + JSON.stringify(t.text.slice(0, 30)) + ', not «' + name + ' · R…»',
+        !t.text.includes('Место окна ' + name + ' (') && 'no «Место окна ' + name + ' (…)»',
+        t.c.all.length && 'a violation: ' + t.c.all[0],
+        t.c.unchecked && t.c.unchecked + ' unchecked'].filter(Boolean);
+      ck(!miss.length, 'its inspector names the window, verified (' + miss.join('; ') + ')');
       await click(B.cdp, x, y); await hover(B.cdp, 200, 200); await sleep(300); await settle(B.cdp);
       const t2 = await evaluate(B.cdp, function () { const d = window.__d24; return { tp: d.tp(), pin: d.st.pin, c: d.contract() }; });
       ck(t2.tp.w === gb.w && t2.tp.pin === gb.w && t2.pin && t2.pin.k === 'zone' && t2.pin.i === gb.i && !t2.tp.ghosts.some(q => q.w === gb.w), 'a click puts ' + gb.w + ' on screen with that place pinned');

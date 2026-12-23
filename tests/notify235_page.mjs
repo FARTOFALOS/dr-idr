@@ -40,13 +40,26 @@ try{
  if(want){
   const R=await evaluate(b.cdp,async()=>{const d=window.__d24,rows=[...document.querySelectorAll('#panel [data-nt]')];const r=rows.find(x=>!x.innerText.includes(d.A.inst))||rows[0];const id=r.dataset.nt;r.click();
    for(let i=0;i<40;i++){await new Promise(z=>setTimeout(z,250));if(d.st.nt&&d.A.day&&d.V&&d.V.ctx)break;}
-   const el=document.querySelector('#panel [data-nt="'+CSS.escape(id)+'"]');return {id,inst:d.A.inst,sess:d.st.session,nt:d.st.nt&&d.st.nt.id,cls:el&&el.className,seen:JSON.parse(localStorage.getItem('drlab.d235.ntseen')||'{}')[id]};});
+   const row=()=>document.querySelector('#panel [data-nt="'+CSS.escape(id)+'"]');
+   // a poll may bring newer events meanwhile and fold the clicked row away: then it is read in the whole feed
+   if(!row()){const m=document.querySelector('#panel .nt-more');if(m){m.click();for(let i=0;i<20&&!row();i++)await new Promise(z=>setTimeout(z,150));}}
+   const el=row();return {id,inst:d.A.inst,sess:d.st.session,nt:d.st.nt&&d.st.nt.id,cls:el&&el.className,seen:JSON.parse(localStorage.getItem('drlab.d235.ntseen')||'{}')[id]};});
   const q=api.events.find(x=>x.id===R.id);
   ck(R.nt===R.id&&R.inst===q.instrument,'a click shows it on its instrument ('+q.instrument+')');
   ck(!q.session||R.sess===q.session,'and on its session');
-  ck(/seen/.test(R.cls)&&/\bon\b/.test(R.cls)&&R.seen===1,'the clicked notification is muted and marked');
+  // three conditions in one check; a failure names the ones not met and the kind of the event (never its id: it may hold a price)
+  const miss=[[/seen/.test(R.cls),'the row has no class seen (not muted)'],[/\bon\b/.test(R.cls),'the row has no class on (not marked)'],[R.seen===1,'no mark in localStorage drlab.d235.ntseen']].filter(x=>!x[0]).map(x=>x[1]);
+  ck(!miss.length,'the clicked notification is muted and marked'+(miss.length?': '+miss.join('; ')+' · kind '+q.kind+', the day '+(q.id.includes(api.day)?'is':'is not')+' in its id, row class «'+R.cls+'»':''));
   await evaluate(b.cdp,()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));await pause(300);
   ck(await evaluate(b.cdp,()=>!window.__d24.st.nt),'Esc takes the highlight off');
+  // 23.12: which event is the newest is chance, so every kind of the day's journal is tried: «новых N» marks them all
+  // (operator 03.12). A 1HH event, whose id has no date, lost its mark at once from 07.12 to 23.12
+  const M=await evaluate(b.cdp,async()=>{const p=document.getElementById('panel'),rows=()=>[...p.querySelectorAll('[data-nt]')],wait=async f=>{for(let i=0;i<40&&!f();i++)await new Promise(z=>setTimeout(z,150));};
+   const more=p.querySelector('.nt-more');if(more&&rows().length<=3){more.click();await wait(()=>rows().length>3);}
+   const ids=rows().map(r=>r.dataset.nt),left=()=>{const S=JSON.parse(localStorage.getItem('drlab.d235.ntseen')||'{}'),by=new Map(rows().map(r=>[r.dataset.nt,r]));return ids.filter(i=>S[i]!==1||(by.has(i)&&!by.get(i).classList.contains('seen')));};
+   const all=p.querySelector('[data-ntall]');if(all)all.click();await wait(()=>!left().length);return {n:ids.length,left:left()};});
+  const kinds=[...new Set(M.left.map(i=>(api.events.find(x=>x.id===i)||{}).kind||'newer'))].join(', ');
+  ck(M.n>0&&!M.left.length,'«новых N» mutes every event of the journal ('+M.n+')'+(M.left.length?': '+M.left.length+' stay unmarked, kinds '+kinds:''));
  }
  await evaluate(b.cdp,()=>localStorage.removeItem('drlab.d235.ntseen'));
  console.log('ALL GOOD · '+checks.length+' checks');
