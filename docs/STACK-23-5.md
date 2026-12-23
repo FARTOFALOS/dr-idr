@@ -370,8 +370,8 @@ not built.
 - **Vertical lines**: solid «50%» = by the close of this M5 half of ALL known events of the set had happened; dashed
   «70%» = 70 % of all, cumulative from the start, not of the remainder (`tpQuant`, `tp235.js:76-81`). Words only for the
   hovered line, on a dark plate (04.12; earlier «½», read as «1.2»).
-- **Windows**: W1 = first bunch → median; W2 = median → 70 %; «позже» after; «до окна» before W1. Capsules carry the
-  family share; a click pins a window (`#tpw=W2` too); a second click releases.
+- **Windows**: W1 = first bunch → median; W2 = median → 70 %; «late» after (until 15.12 «позже»); «до окна» before W1.
+  Capsules carry the family share; a click pins a window (`#tpw=W2` too); a second click releases.
   Colour by the scenario in force (07.12 night, `tpWindowState`): ACTIVE green = today's deepest point is in it; OVER red
   = it held that point once (`tpHeldWindows`, running minimum over the day's closed M5), then price went deeper in a
   later window; MISSED red = its time passed without holding it; NOW / AHEAD grey. The ✓ (visited) is separate.
