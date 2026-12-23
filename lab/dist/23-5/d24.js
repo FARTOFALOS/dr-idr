@@ -11163,7 +11163,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = 'd7f9c8f3bf35';
+  const BUILD235 = 'dcb04df0ec59';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -11920,8 +11920,10 @@
   try { NT_SEEN = JSON.parse(localStorage.getItem(NT_KEY) || '{}') || {}; } catch (e) { NT_SEEN = {}; }
   addEventListener('storage', e => { if (e.key === NT_KEY) { try { NT_SEEN = JSON.parse(e.newValue || '{}') || {}; } catch (x) { NT_SEEN = {}; } redraw(true); } });
   function ntSave() {
-    // only the current day's marks are kept (an id carries its day)
-    if (NT.day) for (const k of Object.keys(NT_SEEN)) if (!k.includes(NT.day)) delete NT_SEEN[k];
+    // only the marks of the day on screen are kept. An id does not always carry its day: a 1HH event (lab/hh1.py) has the
+    // unix time of its minute instead, so its mark was dropped the moment it was made. The day's own list decides; the date
+    // in an id still covers an event another window already has and this one has not polled yet
+    if (NT.day) { const ids = new Set(NT.list.map(q => q.id)); for (const k of Object.keys(NT_SEEN)) if (!ids.has(k) && !k.includes(NT.day)) delete NT_SEEN[k]; }
     try { localStorage.setItem(NT_KEY, JSON.stringify(NT_SEEN)); } catch (e) { /* not kept */ }
   }
   async function ntPoll() {

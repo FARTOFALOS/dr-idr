@@ -455,7 +455,7 @@ Run `node tests/<file> http://127.0.0.1:8735` (pass the origin; the test adds `/
 | `dblwin235_page.mjs` | double click windows ↔ one; order YM ES NQ (flaky once on 04.12, passed on rerun) |
 | `draw235_page.mjs` | drawing tools as in TradingView |
 | `net_recover235_page.mjs` | recovery from a hung / failed request without reload |
-| `notify235_page.mjs` | «Сводка» = outcome + notifications; click, mute, Esc |
+| `notify235_page.mjs` | «Сводка» = outcome + notifications; click, mute (every event of the day, 1HH too), Esc |
 
 Python: `tests/dr_voice.py`, `tests/passive_live.py`, `tests/*235*.py`. Visual check: headless Edge 1900×1000, one
 window and three (`localStorage drlab.d235.layout = {"n":1|3,"v":2}`), look at the PNG.
@@ -477,9 +477,10 @@ browser being open (since 04.12, see 5.4).
 | 6 | `lab/dr_voice.py:304` `_journal` | every event of the day goes to the table `journal` of `lab/.runtime/live/dr_voice_seen.sqlite3` with `said` true/false |
 | 7 | `GET /api/voice/events` (`lab/server.py:115`) → `notify235.js` | the page's «Уведомления · YM · ES · NQ» list in «Сводка» (the `profile` kind is not listed there: «Профиль дня» box shows it) |
 
-**Once only.** Every event has an id (`<inst>:<trading date>:<session>:<what>`); the table `spoken` of the same
-sqlite file keeps the ids already said (`_seen`, `lab/dr_voice.py:287`). A touch said on the minute inside a forming M5
-(`said_as`) is not said again when that M5 closes.
+**Once only.** Every event has an id (`<inst>:<trading date>:<session>:<what>`; «boxsoon» has no instrument in it, 1HH has
+no date: `<inst>:hh1a|hh1:<unix time>:<side>`, so the day of an event is read from the journal, never from its id); the
+table `spoken` of the same sqlite file keeps the ids already said (`_seen`, `lab/dr_voice.py:287`). A touch said on the
+minute inside a forming M5 (`said_as`) is not said again when that M5 closes.
 
 **Never stale.** `observe` drops (keeps unsaid in the journal) anything that happened before the server started, more
 than 180 s ago, or that was already true on the first poll after launch (`_primed`); a page level counts only once a poll
