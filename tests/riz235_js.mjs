@@ -1,4 +1,4 @@
-// The page side of the yellow RIZ (design/sozvezdiya-23-5/src/riz235.js, operator 18–19.12.2026; rewritten 23.12.2026), without
+// The page side of the strong RIZ, yellow and white (design/sozvezdiya-23-5/src/riz235.js, operator 18–19.12.2026; rewritten 23.12.2026), without
 // a browser: the module runs with stand-ins for the page's helpers and a fake canvas, and its marks are compared with the
 // rules of TradingView's own box renderer. Then the reader's in-page expression (lab/tv_riz.mjs) on a fake chart model.
 // node tests/riz235_js.mjs
@@ -56,6 +56,9 @@ ck(x === Math.round((482.5 - 420) * 2 * R0) && x + w > 1200, 'the left side in t
 ck(y === 216 && y + h === 240, 'centred on the zone\'s top and bottom');
 ck(F[0].fill === FILL && F[0].a[0] === x - 1 && F[0].a[1] === y - 1 && F[0].a[2] === w + 2 && F[0].a[3] === h + 2, 'the fill, in its own colour, reaches the outer edge of the frame');
 ck(S[1].a[0] <= -2 && S[1].a[0] + S[1].a[2] > 1200 && S[2].a[0] <= -2, 'a zone begun before the chart, or before the candles of TradingView, has no sides at all');
+const WL = 'rgba(255,255,255,0.549)', WD = 'rgba(255,255,255,1.000)';
+T = await drawn([zone(21010, 21000, 482, [cap('46', 6, { col: WD, px: 20 })], { line: WL, lw: 1 })]);
+ck(T.all('strokeRect')[0].stroke === WL && T.all('strokeRect')[0].lw === 1 && T.all('fillText')[0].fill === WD, 'a white one: its white frame, one pixel, and white digits');
 T = await drawn([zone(21010, 21000, 480, [], { dpr: 1.25 }), zone(20900, 20890, 480, [], { dpr: 1.25, lw: 1, ls: 'dsh' })]); S = T.all('strokeRect');
 ck(S[0].lw === 3 && S[0].a[1] === 216.5 && S[1].lw === 1, 'on a window scaled up the width is rounded down, an odd one stands on half pixels');
 ck(JSON.stringify(T.all('setLineDash').map(q => q.a[0])) === '[[],[5,6]]', 'solid and dashed as there');

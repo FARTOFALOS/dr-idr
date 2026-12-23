@@ -1,29 +1,33 @@
-"""The yellow RIZ of TradingView on screen 23.5 (operator 18.12.2026; drawn as on TradingView since 23.12.2026).
+"""The strong RIZ of TradingView on screen 23.5: yellow (×4 and more) and white (×3). Operator 18.12.2026; drawn as on
+TradingView since 23.12.2026, the white ones since that evening.
 
 Operator 18.12: «когда на TradingView есть валидные жёлтые боксы с жёлтыми цифрами, это означает, что там 3х или 4х,
 либо больше … мощные ризы … самые важные валидные ризы. И чтобы они отрисовывались … тянулись в бесконечность …
 показывались цифры, и также на 23.5. Я хочу имплементировать именно вот эти только ризы, только жёлтые … неважно, это
 8 минут, 26 минут, 46 минут, чтобы оно в точности дублировалось на 23.5 и постоянно там в активном дне висело … те,
 какие я вижу на TradingView». 19.12: «он их должен в точности так рисовать, как в TradingView отрисовываются».
+23.12: «чтобы желтые и белые ризы, ну, то есть которые белые буквы и желтые буквы, чтобы они фактически дублировались на
+23,5 экран».
 
 So 23.5 does not compute RIZ: it copies what the RIZ scripts have drawn on his TradingView. lab/tv_riz.mjs only READS
 the boxes of every visible study named «RIZ…» on the NQ / ES / YM panes; here (pure functions, tests/riz235.py) the
-yellow ones are picked:
+strong ones are picked, by the letters he knows them by:
 
-- a ZONE is a box whose frame or fill is yellow and visible, with everything needed to draw it the same way: prices,
-  first candle, colours, width and style of the frame, the scale of his TradingView window (dpr);
-- its CAPTIONS are the texts RIZ writes in yellow: a second, transparent box of the same top and bottom holds them (the
-  zone's timeframe: «20», «2ч46м», «D»), with their size, weight and place (k candles after the last one);
+- the CAPTIONS are the texts RIZ writes in yellow or in white: a second, transparent box of the zone's top and bottom
+  holds them (the zone's timeframe: «20», «2ч46м», «D»), with their size, weight and place (k candles after the last one);
+- a ZONE is the box under such letters, or a box whose frame or fill is yellow, with everything needed to draw it the same
+  way: prices, first candle, colours, width and style of the frame, the scale of his TradingView window (dpr). A white
+  frame alone is not enough: RIZ also gives one to an ordinary RIZ of the chart's own timeframe while its candle is open;
 - one chart gives its zones exactly as they lie there, one over another. The 5-minute chart goes first (23.5 is M5),
-  then the finer ones, then the coarser; another chart only adds a zone the ones before it do not have (RIZ never shows a
-  chart's own timeframe, so each chart misses one);
+  then the finer ones, then the coarser; another chart only adds a zone the ones before it do not have (each chart has its
+  own scripts and settings). A zone yellow on one chart and white on another is yellow;
 - continuous panes (NQ1!, MNQ1!) are preferred: a contract pane (NQZ2026) counts only when no continuous pane of that
   instrument has a RIZ study (its prices can differ from the 1! that 23.5 draws).
 
-Which RIZ are yellow is TradingView's: in both scripts (seen live and in their sources on 23.12.2026) the yellow frame
-and digits start at ×4, a ×3 is white. «Valid» is TradingView's too: RIZ removes a broken zone or turns it grey; what is
-no longer yellow there is no longer on 23.5 at the next read. Nothing is counted or stored: the zones live in memory only
-(market data never enters the repository or lab/.runtime).
+Which RIZ are strong is TradingView's: in both scripts (seen live and in their sources on 23.12.2026) the yellow frame
+and digits start at ×4, a ×3 is white, a ×2 stays blue. «Valid» is TradingView's too: RIZ removes a broken zone or turns
+it grey; what is no longer there is no longer on 23.5 at the next read. Nothing is counted or stored: the zones live in
+memory only (market data never enters the repository or lab/.runtime).
 """
 from __future__ import annotations
 
@@ -68,8 +72,12 @@ def is_yellow(r: int, g: int, b: int) -> bool:
     return 38 / 360 <= h <= 68 / 360 and s >= 0.45 and v >= 0.55
 
 
-def shows_yellow(c) -> bool:
-    return bool(c and c[3] >= 0.1 and is_yellow(*c[:3]))
+def strong(c) -> str | None:
+    """The two colours RIZ gives a strong zone: 'yellow' (×4 and more) or 'white' (×3); None for any other colour and for
+    one nobody sees."""
+    if not c or c[3] < 0.1:
+        return None
+    return 'yellow' if is_yellow(*c[:3]) else 'white' if min(c[:3]) >= 225 else None
 
 
 def css(c) -> str | None:
@@ -87,27 +95,29 @@ def minutes(interval) -> float:
 
 
 def study_zones(p: dict) -> list[dict]:
-    """The yellow zones one RIZ study draws on one chart, in its own order (a later one lies over an earlier one)."""
+    """The strong zones one RIZ study draws on one chart, in its own order (a later one lies over an earlier one)."""
     tol = TICK[p['instrument']] / 2
-    zones, caps = [], []
+    boxes, caps = [], []
     for b in p.get('boxes') or []:
         y1, y2 = b.get('y1'), b.get('y2')
         if not (isinstance(y1, (int, float)) and isinstance(y2, (int, float))):
             continue
         hi, lo, line, fill, ink = max(y1, y2), min(y1, y2), rgba(b.get('c')), rgba(b.get('bc')), rgba(b.get('tc'))
-        if hi > lo and (shows_yellow(line) or shows_yellow(fill)):
-            zones.append(dict(hi=hi, lo=lo, t1=b.get('_t1'), line=css(line), lw=b.get('w') or 1, ls=b.get('st') or 'sol',
-                              fill=css(fill), dpr=p.get('dpr') or 1, tf=[str(p.get('interval'))], caps=[]))
+        if hi > lo and (css(line) or css(fill)) and strong(fill) != 'white':     # a white fill = an ordinary RIZ
+            boxes.append(dict(hi=hi, lo=lo, t1=b.get('_t1'), line=css(line), lw=b.get('w') or 1, ls=b.get('st') or 'sol', fill=css(fill),
+                              dpr=p.get('dpr') or 1, tf=[str(p.get('interval'))], caps=[], ink='yellow' if strong(fill) else strong(line)))
         text = str(b.get('t') or '').strip()
-        if text and shows_yellow(ink):
+        if text and strong(ink):
             size = b.get('ts')
-            caps.append((hi, lo, dict(t=text, px=size if isinstance(size, (int, float)) else SIZE.get(size, 14),
-                                      bold=bool(int(b.get('tfrm') or 0) & 1), col=css(ink), k=b.get('_k', 0))))
-    for hi, lo, cap in caps:             # yellow digits without a yellow zone are not shown
-        near = [z for z in zones if z['lo'] - tol <= (hi + lo) / 2 <= z['hi'] + tol]
-        if near:
-            min(near, key=lambda z: abs(z['hi'] - hi) + abs(z['lo'] - lo))['caps'].append(cap)
-    return zones
+            caps.append((hi, lo, strong(ink), dict(t=text, px=size if isinstance(size, (int, float)) else SIZE.get(size, 14),
+                                                   bold=bool(int(b.get('tfrm') or 0) & 1), col=css(ink), k=b.get('_k', 0))))
+    for hi, lo, ink, cap in caps:        # letters without a box of their top and bottom are not shown
+        own = [z for z in boxes if abs(z['hi'] - hi) <= tol and abs(z['lo'] - lo) <= tol]
+        if own:                          # several timeframes can share one place: the box of the letters' own colour first
+            z = min(own, key=lambda z: (z['ink'] != ink, z['ink'] is None))
+            z['caps'].append(cap)
+            z['ink'] = 'yellow' if 'yellow' in (z['ink'], ink) else ink
+    return [z for z in boxes if z['caps'] or z['ink'] == 'yellow']
 
 
 def text_of(z: dict) -> str:
@@ -118,9 +128,10 @@ def _has_riz(p: dict) -> bool:
     return bool(p.get('continuous') and p.get('boxes'))
 
 
-def yellow_zones(panes: list[dict]) -> dict[str, list[dict]]:
+def strong_zones(panes: list[dict]) -> dict[str, list[dict]]:
     """Pure: the panes read by tv_riz.mjs → {instrument: [zone]}; zone = {hi, lo, t1 (epoch s; None = before the candles
-    his chart has loaded), line, lw, ls, fill, dpr, caps: [{t, px, bold, col, k}], tf (the charts it is seen on)}."""
+    his chart has loaded), line, lw, ls, fill, dpr, caps: [{t, px, bold, col, k}], ink ('yellow' / 'white'), tf (the
+    charts it is seen on)}."""
     out: dict[str, list[dict]] = {}
     for inst in TICK:
         mine = [p for p in panes if p.get('instrument') == inst]
@@ -143,6 +154,8 @@ def yellow_zones(panes: list[dict]) -> dict[str, list[dict]]:
                 if not same:
                     new.append(z)
                 for q in same:
+                    if (z['ink'], q['ink']) == ('yellow', 'white'):       # the stronger look wins
+                        q.update({k: z[k] for k in ('line', 'lw', 'ls', 'fill', 'dpr', 'ink')}, caps=z['caps'] or q['caps'])
                     q['caps'] = q['caps'] or z['caps']
                     q['t1'] = z['t1'] if q['t1'] is None else q['t1']
                     q['tf'] += [t for t in z['tf'] if t not in q['tf']]
@@ -189,23 +202,31 @@ def kyiv_time(t) -> str:
     return datetime.fromtimestamp(t, KYIV).strftime('%d.%m %H:%M') + ' Киев'
 
 
+INK = {'yellow': 'жёлтый', 'white': 'белый'}
+
+
+def count(zones: list[dict]) -> str:
+    return 'жёлтых %d, белых %d' % tuple(sum(z['ink'] == k for z in zones) for k in INK)
+
+
 def describe(z: dict, inst: str) -> str:
-    """One yellow zone in his words: price range, digits (the zone's timeframe), the charts it is on, its first candle."""
-    return '%s–%s · цифры «%s» · на графиках TV: %s · первая свеча: %s' % (
-        price(z['hi'], inst), price(z['lo'], inst), text_of(z) or 'нет',
+    """One strong zone in his words: colour, price range, digits (the zone's timeframe), the charts it is on, its first
+    candle."""
+    return '%s · %s–%s · цифры «%s» · на графиках TV: %s · первая свеча: %s' % (
+        INK[z['ink']], price(z['hi'], inst), price(z['lo'], inst), text_of(z) or 'нет',
         ', '.join(tf_name(t) for t in sorted(z['tf'], key=minutes)), kyiv_time(z.get('t1')))
 
 
 def listing(panes: list[dict]) -> list[str]:
-    """What was read and which yellow RIZ it holds, per instrument NQ / ES / YM: the lines tools/list-riz.cmd prints."""
-    zones, lines = yellow_zones(panes), []
+    """What was read and which strong RIZ it holds, per instrument NQ / ES / YM: the lines tools/list-riz.cmd prints."""
+    zones, lines = strong_zones(panes), []
     for inst in TICK:
         mine = [p for p in panes if p.get('instrument') == inst]
         Z = sorted(zones.get(inst, []), key=lambda z: -z['hi'])
-        lines.append('%s · жёлтых ризов: %d' % (inst, len(Z)) if mine else '%s · на TradingView нет панели %s со скриптом RIZ' % (inst, inst))
+        lines.append('%s · ризов: %s' % (inst, count(Z)) if mine else '%s · на TradingView нет панели %s со скриптом RIZ' % (inst, inst))
         for p in mine:
-            lines.append('    прочитано: %s %s · %s · боксов %d, из них жёлтых %d%s' % (
-                p.get('feed'), tf_name(p.get('interval')), p.get('study'), len(p.get('boxes') or []), len(study_zones(p)),
+            lines.append('    прочитано: %s %s · %s · боксов %d, из них %s%s' % (
+                p.get('feed'), tf_name(p.get('interval')), p.get('study'), len(p.get('boxes') or []), count(study_zones(p)),
                 '' if p.get('continuous') or not any(_has_riz(q) for q in mine) else ' (контракт, не считается: есть 1!)'))
         for i, z in enumerate(Z, 1):
             lines.append('  %d) %s' % (i, describe(z, inst)))
@@ -259,7 +280,7 @@ def start_minute(t1: float | None, day: str, prev: str | None = None) -> float |
 
 
 def state(inst: str | None, day: str | None = None, prev: str | None = None, now: float | None = None) -> dict:
-    """The yellow RIZ of one instrument as TradingView shows them now. Reads TradingView again when the last read is older
+    """The strong RIZ of one instrument as TradingView shows them now. Reads TradingView again when the last read is older
     than FRESH (only while 23.5 asks: nothing is read when no page is open) and waits for it WAIT seconds at most. With
     `day` and `prev` (the page's trading day and the one before it, YYYY-MM-DD) each zone also has m1 = start_minute."""
     now = time.time() if now is None else now
@@ -270,7 +291,7 @@ def state(inst: str | None, day: str | None = None, prev: str | None = None, now
     with _lock:
         snap = dict(_state)
     fresh = snap['good_at'] is not None and now - snap['good_at'] <= STALE
-    zones = yellow_zones(snap['panes']).get(inst or '', []) if fresh else []
+    zones = strong_zones(snap['panes']).get(inst or '', []) if fresh else []
     is_day = lambda d: bool(d and re.fullmatch(r'\d{4}-\d\d-\d\d', d))  # noqa: E731
     if is_day(day):
         for z in zones:

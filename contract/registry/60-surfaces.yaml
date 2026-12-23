@@ -94,6 +94,36 @@ surfaces:
     surface_profile: SERVICE
     definitions: SRC:AGENTS
     marking: "script 90's 3-6-9 circles as read from TradingView (lab/circles90.py, operator 27.11.2026); a copy of the chart's marks, no statistic"
+  - id: API:/api/riz
+    sc_ref: ["IMPLEMENTATION"]
+    route: /api/riz
+    surface_profile: SERVICE
+    definitions: SRC:AGENTS
+    marking: "the yellow (×4 and more) and white (×3) RIZ boxes as the operator's TradingView draws them (lab/riz235.py, operator 18.12 and 23.12.2026); a copy of the chart's boxes, not computed here, no statistic"
+  - id: API:/api/clusters
+    sc_ref: ["IMPLEMENTATION"]
+    route: /api/clusters
+    surface_profile: SERVICE
+    definitions: SRC:AGENTS
+    marking: "the bands of TradingView's script «Кластеры DR» for the eye of 23.5 (lab/clusters235.py, operator 09.12.2026): the script's own rules on its own candles; today's levels, no statistic"
+  - id: API:/api/hh1
+    sc_ref: ["IMPLEMENTATION"]
+    route: /api/hh1
+    surface_profile: SERVICE
+    definitions: SRC:AGENTS
+    marking: "the 1HH table of the panel «Сводка» (lab/hh1.py, docs/1HH.md, operator 07.12.2026): the operator's own setup on today's live candles; facts of the day, no historical statistic"
+  - id: API:/api/volatility
+    sc_ref: ["IMPLEMENTATION"]
+    route: /api/volatility
+    surface_profile: SERVICE
+    definitions: SRC:AGENTS
+    marking: "GET: the state of the button Volatility; POST, same origin: switches it (lab/volatility.py, docs/VOLATILITY.md, operator 23.12.2026); a call for attention on live candles, not an estimand"
+  - id: API:/api/voice/events
+    sc_ref: ["IMPLEMENTATION"]
+    route: /api/voice/events
+    surface_profile: SERVICE
+    definitions: SRC:AGENTS
+    marking: "what the minute voice said on a day (lab/dr_voice.py::journal), for the notification feed of 23.5 (operator 03.12.2026); a journal of today's facts, no statistic"
   - id: API:/api/voice/levels
     sc_ref: ["IMPLEMENTATION"]
     route: /api/voice/levels

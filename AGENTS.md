@@ -44,7 +44,7 @@ it is implemented, §14 where each piece lives and the rules not to break). Chan
 | time × SD route (`/api/integration/time-sd`) | superseded 26.10, route kept | [docs/DR-LAB-23-5-TIME-SD](docs/DR-LAB-23-5-TIME-SD.md) | `time_sd235.js`, `lab/time_sd235.py` | `tests/time_sd235.py` |
 | «От этой свечи» (button between «Слой от Anthropic» and «▭ Область»: since 07.12 the quiet cells over the main map, state in `localStorage drlab.anq`; the former full mode only by `#anc=1`) | MVP candidate (operator 25.11; quiet layer on the button 07.12), not a contract estimand | [spec/ekran-24/19](spec/ekran-24/19-ot-etoj-svechi-23-5.md) | `anc235.js`, `lab/anchor235_build.py` (library in `lab/dist/23-5/anchor/`, market data, never committed) | live view only |
 | 1HH (table in «Сводка» YM·ES·NQ × 1H 2H 4H 7H D; pulsing line on 23.5; bold line on TradingView; voice at the first A) | operator's own setup (07–08.12), not a DR estimand | [docs/1HH.md](docs/1HH.md) | `lab/hh1.py`, `lab/hh1_tv.py`, `hh1235.js`, `tv-palette/tools/push-hh1.mjs` | live only |
-| Yellow RIZ (⚙ → Слои «RIZ жёлтые, как на TradingView», on): the yellow RIZ boxes and digits his TradingView shows (×4 and stronger; ×3 is white there), copied read-only and drawn by TradingView's own rules, to the right edge, live day only | operator's own setup (18.12; drawing 23.12, awaits his look), not a DR estimand | [meaning/13](meaning/13-zhurnal-vizualizacii.md) 23.12 | `lab/tv_riz.mjs`, `lab/riz235.py`, `riz235.js`; preview `tools/preview-riz.cmd`, list `tools/list-riz.cmd`; handoff [handoff/2026-12-19/riz-235.md](handoff/2026-12-19/riz-235.md) | `tests/riz235.py`, `tests/riz235_js.mjs` |
+| Strong RIZ (⚙ → Слои «RIZ жёлтые и белые, как на TradingView», on): the RIZ boxes and digits his TradingView shows in yellow (×4 and stronger) and in white (×3), copied read-only and drawn by TradingView's own rules, to the right edge, live day only | current: operator's own setup (18.12; the white ones and the merge into `dev` 23.12), not a DR estimand | [meaning/13](meaning/13-zhurnal-vizualizacii.md) 23.12 (two entries) | `lab/tv_riz.mjs`, `lab/riz235.py`, `riz235.js`; preview `tools/preview-riz.cmd`, list `tools/list-riz.cmd`; handoff [handoff/2026-12-19/riz-235.md](handoff/2026-12-19/riz-235.md) | `tests/riz235.py`, `tests/riz235_js.mjs` |
 | Colours by background (dark 23.5 / light TradingView BASE): facets, palette, where it is written; §6 = binding rules for line names (centred on the line) and taken lines (dashed over the whole length) — read before touching any label or line | operator 08.12 | [docs/COLORS-FON.md](docs/COLORS-FON.md) | `app.js` `DR_W`…, «90» `BG_LIGHT`, `INK`… | both screens |
 | The STD grid | current (operator 11.11) | below | `app.js::gridSide` | — |
 | «Слой от Anthropic» (the button left of «▭ Область · R»; `#ant=1`) | candidate DR-LAB-ANT-0.1 (Claude 22.11, asked for by the operator, not accepted), off at every opening | [meaning/28](meaning/28-sloj-ot-anthropic.md) | `ant235.js`, `lab/contract.py::ref_ant_*`, `integration/candidates/registry/97-ant-layer.yaml` | `tests/ant235.py`, `tests/ant235_page.mjs` |
@@ -217,7 +217,7 @@ python -B tests/contract_sc11.py         # the contract: expect ALL GOOD
 ```
 
 - **23.5:** `python design/sozvezdiya-23-5/src/build.py`; then with a server on the history
-  (`start-dr-lab-23-5.cmd -NoBrowser -HistoryOnly`) `node tests/tp235_page.mjs http://127.0.0.1:8735/23-5/` and the
+  (`start-dr-lab-23-5.cmd -NoBrowser -HistoryOnly`) `node tests/tp235_page.mjs http://127.0.0.1:8735` (it adds `/23-5/` itself) and the
   layer checks of the table above. Open a history day (`#date=2025-12-17&inst=NQ&session=RDR`) and a live day in a
   browser tool; read the console. Never press «⟳ Обновить».
 - **Screen 24:** `python design/sozvezdiya-24/src/build.py`, `python -B tests/sem24.py`, `python -B tests/now24.py`,
@@ -268,8 +268,10 @@ Codex читает `AGENTS.md`, Claude Code — `CLAUDE.md`. Правило од
   inherits the pipe and the command never returns. Run it directly from PowerShell (`& .\start-dr-lab.cmd -NoBrowser`).
 - **CONTRACT_STALE is the contract working.** After an edit of `contract/schema` or `contract/registry` the server
   publishes no statistic until `contract/tools/build.py` runs; after a contract build, a page not rebuilt refuses every
-  family («страница собрана с другим реестром контракта»). Build the contract, then screen 24; `lab/contract.py` edits
-  also need a server restart (the registry itself is reloaded).
+  family («страница собрана с другим реестром контракта»). Build the contract, then both pages (23.5 and 24); `lab/contract.py`
+  edits also need a server restart (the registry itself is reloaded). A page already open keeps the old build: reload the
+  operator's tab and the hidden voice page (headless Edge, CDP 9334) — its keeper does not notice, and the voice and
+  TradingView would be left without the 70 % / 50 % levels.
 - **A history day's address names no instrument by default.** `#date=…` opens NQ unless `&inst=` is given; a text or
   screenshot of a day must name the instrument (on 2026-10-07 two compared states turned out to be ES and YM).
 - **Drawing errors used to look like server errors.** Read the browser console before blaming the server.

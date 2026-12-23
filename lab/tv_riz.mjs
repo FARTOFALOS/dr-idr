@@ -5,7 +5,7 @@
 // layout or a study; the RIZ scripts and the layout RIZ are never touched (docs/STACK-23-5.md §6.2, §6.8).
 // What it reads: on every pane that shows NQ / ES / YM (continuous 1! or a contract, full or micro), every VISIBLE study
 // whose name starts with «RIZ» (RIZ v9.x, RIZ BLUE, RIZ … dark): the boxes it has drawn, as the plain fields TradingView
-// keeps for them (numbers, strings, booleans; nothing else). Which of them are the yellow RIZ is decided by
+// keeps for them (numbers, strings, booleans; nothing else). Which of them are the strong RIZ, yellow and white, is decided by
 // lab/riz235.py (testable without TradingView). The fields, seen on his live charts on 23.12.2026:
 //   y1 / y2 the prices · x1 / x2 numbers of entries in the study's _indexes (the bar; −2000000 = before the loaded
 //   candles) · c / bc / tc colours of the frame, the fill, the text (32 bits: alpha, blue, green, red) · w / st width and

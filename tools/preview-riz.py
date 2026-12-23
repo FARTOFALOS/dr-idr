@@ -1,4 +1,4 @@
-"""Preview of the yellow RIZ on 23.5 (operator 18.12.2026) next to the running screen, without touching it.
+"""Preview of the yellow and white RIZ on 23.5 (operator 18.12.2026) next to the running screen, without touching it.
 
 Started by tools/preview-riz.cmd from a folder that holds the PR's built page (index.html, d24.js) and its server part
 (riz235.py, tv_riz.mjs). Listens on 127.0.0.1:8736:
@@ -9,7 +9,7 @@ Started by tools/preview-riz.cmd from a folder that holds the PR's built page (i
   TradingView, no usage journal). The one passed on is /api/d24/verify, the check of the page's numbers: the server only
   recomputes them, and without its answer the page shows a red plate as soon as the day has a family (23.12.2026). A press
   of Volatility is not passed on either: the page is told that this is the preview (its state is the working screen's).
-Every 30 s it prints what it sees (riz235.listing: the panes read, each yellow zone with its digits, the charts it is on
+Every 30 s it prints what it sees (riz235.listing: the panes read, each strong zone with its digits, the charts it is on
 and the time of its first candle in Kyiv time), so the operator can compare with TradingView. Close the window to stop it.
 """
 import json
@@ -91,7 +91,7 @@ def report():
         print(time.strftime('%H:%M:%S'), 'TradingView:', 'прочитан' if riz235._state.get('ok') else 'не прочитан · ' + str(riz235._state.get('error')))
         with riz235._lock:
             panes = list(riz235._state.get('panes') or [])
-        for line in riz235.listing(panes):    # per instrument: what was read, each yellow RIZ with its timeframes and time
+        for line in riz235.listing(panes):    # per instrument: what was read, each strong RIZ with its timeframes and time
             print('  ' + line)
         sys.stdout.flush()
         time.sleep(27)

@@ -1,10 +1,11 @@
-  // ---------- the yellow RIZ of TradingView (operator 18.12.2026) ----------
+  // ---------- the strong RIZ of TradingView: yellow and white (operator 18.12.2026, the white ones 23.12) ----------
   // «когда на TradingView есть валидные жёлтые боксы с жёлтыми цифрами … 3х или 4х, либо больше … самые важные валидные
   // ризы … чтобы они … тянулись в бесконечность … показывались цифры, и также на 23.5 … только жёлтые … неважно, это
   // 8 минут, 26 минут, 46 минут, чтобы оно в точности дублировалось на 23.5 и постоянно там в активном дне висело»;
-  // 19.12: «он их должен в точности так рисовать, как в TradingView отрисовываются».
+  // 19.12: «он их должен в точности так рисовать, как в TradingView отрисовываются»; 23.12: «которые белые буквы и желтые
+  // буквы, чтобы они фактически дублировались на 23,5 экран».
   // 23.5 computes nothing here: the server reads, only reads, what the RIZ scripts have drawn on his TradingView and keeps
-  // the yellow boxes (lab/tv_riz.mjs → lab/riz235.py, GET /api/riz). Each is drawn by the rules of TradingView's own box
+  // the strong boxes, yellow (×4 and more) and white (×3) (lab/tv_riz.mjs → lab/riz235.py, GET /api/riz). Each is drawn by the rules of TradingView's own box
   // renderer (read in its script on 23.12; compared with that renderer on made-up yellow zones, and with the picture of his
   // chart on the blue RIZ that stood there: fill and digits within a pixel; no yellow one was on his charts that day):
   // - the frame: its colour, width and style; centred on the zone's top and bottom; its left side in the middle of the
@@ -16,7 +17,7 @@
   // big on the glass as in TradingView; all is snapped to whole screen pixels as the candles are (PX). Frame and digits lie
   // under the candles, as RIZ (behind_chart); the digits after the family's haze, so it does not cover them.
   // Today only: not in a replayed slice (a RIZ valid now says nothing of that hour) nor on a day of the history. A zone gone
-  // from TradingView (broken, grey) is gone here at the next read (every 10 s). The layer «RIZ жёлтые» in ⚙ → Слои, on by
+  // from TradingView (broken, grey) is gone here at the next read (every 10 s). The layer «RIZ жёлтые и белые» in ⚙ → Слои, on by
   // default; hidden by the eye of «Кластеры DR».
   const RIZ = { key: '', at: 0, zones: [], names: [] }, RIZ_FONT = "'Trebuchet MS', Roboto, Ubuntu, sans-serif";
   function rizZones(ctx) {

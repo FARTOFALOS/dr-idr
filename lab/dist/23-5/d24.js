@@ -299,7 +299,7 @@
     ['prev', 'DR и IDR прошлых сессий', C.dr], ['pstd', 'STD прошлых сессий: ADR, ODR, вчерашней RDR', '#8E86C0'], ['vib', 'VI (volume imbalance)', C.vib], ['det', 'Шесть окон семьи (снизу)', C.text2],
     ['sweep', 'Съёмы лоу · локальный слой (кандидат)', '#B89CFF'],   // 23.5 only, off by default (operator 2026-10-26; sweeps235.js)
     ['s90', 'Сессии 90: хаи и лои LONDON · NY AM · NY PM · ASIA', '#2962FF'],   // operator 09.12, sess90235.js
-    ['riz', 'RIZ жёлтые, как на TradingView', '#FFFF00']   // operator 18.12, riz235.js
+    ['riz', 'RIZ жёлтые и белые, как на TradingView', '#FFFF00']   // operator 18.12, riz235.js
   ];
 
   // ---------- small helpers ----------
@@ -3874,7 +3874,7 @@
    "value_form": "POINT"
   }
  },
- "registry_hash": "69ea3e8c5d842432"
+ "registry_hash": "a699698e6f07496b"
 };
   // A violation belongs to the scene it was found in (DR-LAB-SWPC-1.1 M16): a passport's snapshot, one family response or
   // one NOW response (each its own number: a new answer to the same request starts clean), or the page itself ('*': a page without its registry,
@@ -4472,7 +4472,7 @@
     drawPastStd(c, ctx);              // STD grids of ADR, ODR, yesterday's RDR, both sides (operator 02.12, fourth round)
     if (st.L.prev) drawPrev(c, ctx);
     drawRefs(c, ctx);                 // script 90's PDH … PML, 8:30, 9:30 (operator 02.12)
-    if (!solo) drawRiz(c, ctx);       // the yellow RIZ of TradingView, under the candles as RIZ (operator 18.12; riz235.js); its digits: drawRizDigits
+    if (!solo) drawRiz(c, ctx);       // the strong RIZ of TradingView, under the candles as RIZ (operator 18.12; riz235.js); its digits: drawRizDigits
     if (!solo) drawSess90(c, ctx);    // (hidden by «Кластеры DR», as 90's slHighLines on TradingView) script 90's session highs / lows, blue / taken dashed crimson (operator 09.12; sess90235.js)
     if (st.L.vib && !solo) drawVib(c, ctx);
     // the corridor of a hovered band first (its prices on the scale), then the link (its time on the axis), then the film
@@ -4500,7 +4500,7 @@
     // operator 03.12 (evening): the stars are a background, the candles in front of them («свечи были перед ними»)
     if (F && st.mode === 'bounds' && st.L.pts && !ancOn()) drawPoints(c, cloudCtx);
     if (F && F._tp && !continuationMode() && !ancOn()) tpGhosts(c, cloudCtx, 'over');
-    if (!solo) drawRizDigits(c, ctx);   // the yellow RIZ's digits, over the haze and under the candles (operator 19.12: as TradingView draws them)
+    if (!solo) drawRizDigits(c, ctx);   // the strong RIZ's digits, over the haze and under the candles (operator 19.12: as TradingView draws them)
     drawCandles(c, ctx);
     if (!solo) drawCircles90(c, ctx);   // script 90's 3-6-9 circles from TradingView (operator 27.11.2026)
     tpFocusCount(c);
@@ -6410,7 +6410,7 @@
     // a round badge is about as wide as it is tall; a plate keeps room on both sides of its word
     const tagW = (q, tw0, th) => q.shape === 'pill' ? Math.max(th + 2, tw0 + 9) : q.shape === 'flag' ? tw0 + 8 + th / 2 : tw0 + (q.shape === 'rect' ? 8 : 10);
     // first every gap cut out of the lines, then the tags and names: a neighbour's gap never eats a tag (sixth round)
-    RIZ.names = [];                  // the names' places, for the digits of the yellow RIZ in the next frame (riz235.js)
+    RIZ.names = [];                  // the names' places, for the digits of the strong RIZ in the next frame (riz235.js)
     for (const { y, q } of placed) {
       c.font = fontOf(q); if (q.tight) c.letterSpacing = '-0.3px';
       const tw0 = c.measureText(q.text).width; c.letterSpacing = '0px';
@@ -11163,7 +11163,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '60f0ca781899';
+  const BUILD235 = 'd7f9c8f3bf35';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -12289,13 +12289,14 @@
     c.restore();
   }
 
-  // ---------- the yellow RIZ of TradingView (operator 18.12.2026) ----------
+  // ---------- the strong RIZ of TradingView: yellow and white (operator 18.12.2026, the white ones 23.12) ----------
   // «когда на TradingView есть валидные жёлтые боксы с жёлтыми цифрами … 3х или 4х, либо больше … самые важные валидные
   // ризы … чтобы они … тянулись в бесконечность … показывались цифры, и также на 23.5 … только жёлтые … неважно, это
   // 8 минут, 26 минут, 46 минут, чтобы оно в точности дублировалось на 23.5 и постоянно там в активном дне висело»;
-  // 19.12: «он их должен в точности так рисовать, как в TradingView отрисовываются».
+  // 19.12: «он их должен в точности так рисовать, как в TradingView отрисовываются»; 23.12: «которые белые буквы и желтые
+  // буквы, чтобы они фактически дублировались на 23,5 экран».
   // 23.5 computes nothing here: the server reads, only reads, what the RIZ scripts have drawn on his TradingView and keeps
-  // the yellow boxes (lab/tv_riz.mjs → lab/riz235.py, GET /api/riz). Each is drawn by the rules of TradingView's own box
+  // the strong boxes, yellow (×4 and more) and white (×3) (lab/tv_riz.mjs → lab/riz235.py, GET /api/riz). Each is drawn by the rules of TradingView's own box
   // renderer (read in its script on 23.12; compared with that renderer on made-up yellow zones, and with the picture of his
   // chart on the blue RIZ that stood there: fill and digits within a pixel; no yellow one was on his charts that day):
   // - the frame: its colour, width and style; centred on the zone's top and bottom; its left side in the middle of the
@@ -12307,7 +12308,7 @@
   // big on the glass as in TradingView; all is snapped to whole screen pixels as the candles are (PX). Frame and digits lie
   // under the candles, as RIZ (behind_chart); the digits after the family's haze, so it does not cover them.
   // Today only: not in a replayed slice (a RIZ valid now says nothing of that hour) nor on a day of the history. A zone gone
-  // from TradingView (broken, grey) is gone here at the next read (every 10 s). The layer «RIZ жёлтые» in ⚙ → Слои, on by
+  // from TradingView (broken, grey) is gone here at the next read (every 10 s). The layer «RIZ жёлтые и белые» in ⚙ → Слои, on by
   // default; hidden by the eye of «Кластеры DR».
   const RIZ = { key: '', at: 0, zones: [], names: [] }, RIZ_FONT = "'Trebuchet MS', Roboto, Ubuntu, sans-serif";
   function rizZones(ctx) {
