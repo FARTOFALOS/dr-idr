@@ -574,6 +574,17 @@ Yellow starts at ×4 in both scripts, ×3 is white, ×2 stays blue and is not ta
 renderer, at the scale of his window (`riz235.js`). RIZ itself is never touched. `tools/list-riz.cmd` (19.12) reads once
 and prints the list for checking.
 
+**Prices and depth of his charts (measured 23.12.2026).** Every pane is contract-adjusted («B-ADJ» on): the candles before
+the last roll are shifted by the sum of the roll gaps, so an old price on his screen is not the price of our tape or of
+NinjaTrader. To put an old level on his chart, add the shift of that trading day = the daily candle of `…1!` asked with
+`backadjustment: "default"` minus the same candle without it. Near a roll our tape can sit on the neighbouring contract: take
+the shift that fits the day's high and low. At every roll all old prices move again (the next one is in the middle of March
+2027), so a list of old levels lives for one quarter. His plan gives about 10–13 thousand candles per timeframe: 1 min ≈ 10
+days, 5 min ≈ 7 weeks, 1 h ≈ 2 years, 4 h ≈ 6–7 years, the day since 2003. An expired contract (`CME_MINI:ESM2025`) gives its own
+last 10 thousand: that is how to see old small-timeframe candles. The ChartApi fallback of `tv_passive.mjs` (3.3) asks for
+unadjusted candles: equal to his panes since the last roll, different before it, so in the first days after a roll
+yesterday's levels read through the fallback may be off by the roll gap (read from the code, not seen on the screen, not fixed).
+
 ### 6.2 Layouts
 
 | Layout | Role | An agent may write? |
