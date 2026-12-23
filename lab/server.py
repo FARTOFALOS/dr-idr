@@ -209,6 +209,10 @@ class Handler(SimpleHTTPRequestHandler):
                 # operator 07.12: the 1HH table of «Сводка» (lab/hh1.py) — YM / ES / NQ × 1H 2H 4H 7H D
                 import hh1
                 return self.json(hh1.for_page())
+            if url.path == '/api/volatility':
+                # operator 23.12: the state of the button Volatility (lab/volatility.py)
+                import volatility
+                return self.json(volatility.state())
             if url.path == '/api/clusters':
                 # operator 09.12: the bands of TradingView's script «Кластеры DR» for the eye of 23.5 (lab/clusters235.py)
                 import clusters235
@@ -349,6 +353,13 @@ class Handler(SimpleHTTPRequestHandler):
                 if START_SOURCE_REVISION!=runtime_identity.current() or START_DATA_REVISION!=runtime_identity.data_revision():
                     return self.json(dict(status='SOURCE_CHANGED',message='Во время расчёта обновились исходники или история'),409)
                 return self.json(value)
+            if url.path == '/api/volatility':
+                # operator 23.12: the button Volatility is switched on with a rectangle, off, or «пусто, жду дальше»
+                if not self.same_origin(): return self.json({'error': 'only the page of this server'}, 403)
+                n = int(self.headers.get('Content-Length') or 0)
+                if n > 2_000: raise ValueError('body too large')
+                import volatility
+                return self.json(volatility.press(json.loads(self.rfile.read(n).decode('utf-8') or '{}')))
             if url.path == '/api/voice/levels':
                 # the levels 70 % / 50 % the page 23.5 shows (tp235.js::tpVoice): the minute voice says when they are
                 # reached (lab/dr_voice.py); kept in memory only

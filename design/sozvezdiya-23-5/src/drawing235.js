@@ -101,6 +101,7 @@
     if (!a.inst) return false;
     a.byInst[a.inst] = annotationAbs235();
     if (!a.byInst[a.inst].length) delete a.byInst[a.inst];
+    volatilitySaved235();                                   // the Volatility rectangle may have been moved (volatility235.js)
     try { localStorage.setItem(annotationStorage235, JSON.stringify({ v: 2, byInst: a.byInst, v1: a.v1 || [] })); dom('draw235-status').textContent = ''; return true; }
     catch (_) {
       dom('draw235-status').textContent = 'Браузер не сохранил изменения.';
@@ -499,6 +500,7 @@
   };
   function annotationUI235() {
     const a = annotation235;
+    volatilityTool235();
     for (const b of dom('draw235-tools').children) b.setAttribute('aria-pressed', String(a.tool === b.dataset.draw));
     annotationBarRender235();
     if (dom('draw235-object-panel').hidden) return;
@@ -892,13 +894,14 @@
   function annotationCommit235(q) {
     const a = annotation235;
     if (!a.inst) return;
-    const was = a.tool;
+    const was = a.tool, vol = VOL235.arm && was === 'box' && q.type === 'box';
     if (!q.style) q.style = annotationStyleFor235(q.type);
     annotationNormal235(q);
     q.id ||= annotationNewId235();
     a.drag = null; a.tool = 'select';
     annotationChange235(() => { a.list.push(q); a.selected = q.id; });
     if (was !== 'select') annotationTell235('select');
+    if (vol) volatilityBox235(q);                           // operator 23.12: this rectangle is the range for Volatility
   }
   function annotationUp235(x,y,shiftKey) {
     const a = annotation235, d = a.drag;
