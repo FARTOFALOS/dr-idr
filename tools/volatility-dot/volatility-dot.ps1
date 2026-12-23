@@ -1,6 +1,6 @@
 ﻿# Кружок «V» рядом с кнопкой «23.5 ⇄ TV»: кнопка Volatility обычного 23.5 (сервер 127.0.0.1:8735). Оператор 23.12.2026.
 #   бледно-зелёный — ждёт всплеск; бледно-красный — выключена, нет свечей или сервер не отвечает (словами — при наведении).
-# Клик по красному: включить сразу, рейндж NQ берёт сервер (lab/auto_range.py). Клик по зелёному: выключить.
+# Клик по красному: включить сразу по NQ, мерку берёт сервер (lab/volatility.py). Клик по зелёному: выключить.
 # Квадратик справа виден, пока V зелёная: клик поднимает окна 23.5 с прямоугольником в руках; автоматика ждёт, пока он не обведёт свой рейндж.
 # Кнопку «23.5 ⇄ TV» не меняет: только читает, где стоит её окно. TradingView не трогает. Автозапуск: install-autostart.ps1.
 
@@ -82,7 +82,7 @@ function Square {                                       # серый — авт�
   if ($on) { $p = New-Object Drawing.Point(($form.Left + 36), ($form.Top + 3)); if ($sq.Location -ne $p) { $sq.Location = $p } }
   if ($sq.Visible -ne $on) { if ($on) { $sq.Show($form) } else { $sq.Hide() } }
   $k = "$((Get-Date) -lt $script:sqUntil) $($script:s.box)"
-  if ($k -ne $script:sqKey) { $script:sqKey = $k; $sq.Invalidate(); $tip.SetToolTip($sq, $(if ($script:s.box) { 'Ждёт по вашему прямоугольнику. Нажмите, чтобы обвести другой рейндж.' } else { 'Рейндж выбран автоматически. Нажмите, чтобы обвести свой.' })) }
+  if ($k -ne $script:sqKey) { $script:sqKey = $k; $sq.Invalidate(); $tip.SetToolTip($sq, $(if ($script:s.box) { 'Ждёт по вашему прямоугольнику. Нажмите, чтобы обвести другой рейндж.' } else { 'Меряет сама, по последним минутам. Нажмите, чтобы обвести свой рейндж.' })) }
 }
 function Follow {                                       # справа от кнопки «23.5 ⇄ TV»; у края экрана — слева от неё
   $r = [V]::Rect([V]::Find('DR Switch 23.5-TV', 'WindowsForms', $false))
@@ -99,8 +99,8 @@ function Paint-State {
   $t = if (-not $script:up) { 'Volatility: сервер 23.5 не отвечает.' }
        elseif ($script:s.on -and $script:s.stale) { 'Volatility включена, но свечи не идут.' }
        elseif ($script:s.on) { "Volatility ждёт · $($script:s.instrument). $($script:s.say) Нажмите, чтобы выключить." }
-       elseif ($script:s.call) { "Volatility выключена. Последний звонок: $($script:s.call.text). Нажмите: рейндж NQ возьмёт сама." }
-       else { 'Volatility выключена. Нажмите: рейндж NQ возьмёт сама.' }
+       elseif ($script:s.call) { "Volatility выключена. Последний звонок: $($script:s.call.text). Нажмите, чтобы ждать сильный ход на NQ." }
+       else { 'Volatility выключена. Нажмите, чтобы ждать сильный ход на NQ.' }
   if ($tip.GetToolTip($form) -ne $t) { $tip.SetToolTip($form, $t) }
 }
 function Take($task) {                                  # ответ сервера -> состояние; нет ответа -> сервер 23.5 не работает

@@ -49,7 +49,7 @@ it is implemented, §14 where each piece lives and the rules not to break). Chan
 | The STD grid | current (operator 11.11) | below | `app.js::gridSide` | — |
 | «Слой от Anthropic» (the button left of «▭ Область · R»; `#ant=1`) | candidate DR-LAB-ANT-0.1 (Claude 22.11, asked for by the operator, not accepted), off at every opening | [meaning/28](meaning/28-sloj-ot-anthropic.md) | `ant235.js`, `lab/contract.py::ref_ant_*`, `integration/candidates/registry/97-ant-layer.yaml` | `tests/ant235.py`, `tests/ant235_page.mjs` |
 | Usage journal (always on; ⚙ → «Запись использования»; report `/23-5/usage/`) | current (operator 23.11) | [spec/DR-LAB-23-5-USAGE-TRACKER](spec/DR-LAB-23-5-USAGE-TRACKER.md), [meaning/07](meaning/07-cepochka-reshenij.md) 23.11 | `usage235.js`, `usage_report.html`, `lab/usage235.py` → `lab/.runtime/usage-23-5.sqlite3` | `tests/usage235.py` |
-| Volatility (button and ▭ on the toolbar; the circle «V» over the screen) | current (operator 23.12), an attention call, not a contract estimand | [docs/VOLATILITY.md](docs/VOLATILITY.md) | `lab/volatility.py`, `lab/auto_range.py`, `volatility235.js`, `tools/volatility-dot/` | `tests/volatility235.py`, `tests/auto_range235.py` |
+| Volatility (button and ▭ on the toolbar; the circle «V» over the screen) | current (operator 23.12; the rule rewritten the same evening), an attention call, not a contract estimand | [docs/VOLATILITY.md](docs/VOLATILITY.md) | `lab/volatility.py`, `volatility235.js`, `tools/volatility-dot/` | `tests/volatility235.py` |
 
 - **R on 23.5** is the pullback before the session's extreme (operator 29.10): every family request carries `:rpre`
   (`OUT:R-BEFORE-X-1`, reference `lab/contract.py::ref_before_extreme_R`). NOW-1.0 stays on the final R.

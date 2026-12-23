@@ -11163,7 +11163,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = 'dcb04df0ec59';
+  const BUILD235 = 'bb253be2f45e';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -13105,13 +13105,13 @@
   const local = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   // ── Volatility (operator 23.12.2026) ──
   // «кнопочка простая, я её включаю … прямоугольник появляется в моих руках … вручную сам показываю этот рейндж». Press
-  // Volatility, draw the range with the rectangle on M5, walk away: the server (lab/volatility.py) watches the closed
-  // minutes and calls by voice once, then the button is off (his decision 00:54). The page only hands over the
-  // rectangle's edges in time and shows the state; closing the tab changes nothing. While it waits, the edges of the same
-  // rectangle may be moved. After an empty call one press on «Пусто, жду дальше» waits on with the same rectangle.
+  // Volatility, walk away: the server (lab/volatility.py) watches the closed minutes and calls by voice once, when price has
+  // made a strong move, then the button is off (his decision 00:54). The page only hands over the rectangle's edges in time
+  // and shows the state; closing the tab changes nothing. While it waits, the edges of the same rectangle may be moved.
+  // After an empty call one press on «Пусто, жду дальше» waits on with the same rectangle.
   // Nothing is written over the chart: a word next to the button, the numbers in its hint, a short message on a press.
-  // Operator 23.12, later: Volatility pressed = on at once, the range is taken by the server itself (lab/auto_range.py); the
-  // small square next to it = the rectangle in hand, his own range replaces the automatic one when it is drawn. The circle V
+  // Operator 23.12, later: Volatility pressed = on at once, the server takes the measure itself (the minutes right before the
+  // move); the small square next to it = the rectangle in hand, his own range cuts that measure when it is drawn. The circle V
   // by the button «23.5 ⇄ TV» does the same from outside: its square asks the server (cmd draw), the open page takes it.
   const VOL235 = { arm: false, draw: null, s: null, box: null, seen: null, tm: 0, err: 0 };
   function volatilityToast235(text, ms) {
@@ -13133,7 +13133,7 @@
     dom('volr').setAttribute('aria-pressed', String(VOL235.arm));
     b.title = s.on ? (s.instrument + ' · ' + (s.say || '') + ' Нажмите, чтобы выключить.')
       : VOL235.arm ? 'Обведите рейндж прямоугольником на 5-минутках. Нажмите ещё раз, чтобы передумать.'
-      : 'Volatility: нажмите и отходите. Рейндж она возьмёт сама, последние 15 минут. Свой рейндж — квадратик справа. Голос позовёт один раз, когда минутки станут заметно шире рейнджа.' + (c ? ' Последний раз: ' + c.text + '.' : '');
+      : 'Volatility: нажмите и отходите. Голос позовёт один раз, когда цена сделает сильный ход: одной длинной свечой, двумя-тремя или за несколько минут. Свой рейндж — квадратик справа.' + (c ? ' Последний раз: ' + c.text + '.' : '');
   }
   function volatilityTake235(s) {                         // a new state from the server
     const was = VOL235.s; VOL235.s = s; VOL235.err = 0;
@@ -13160,7 +13160,7 @@
       if (!r.ok) throw new Error(s.error || String(r.status));
       volatilityTake235(s);
       if (s.refused) volatilityToast235('Volatility не включена. ' + s.refused);
-      else if ((q.cmd === 'on' || q.cmd === 'auto') && s.on) volatilityToast235((s.warn ? 'Похоже, уже началось: последние минутки шире этого рейнджа. ' : '') + s.say, 12000);
+      else if ((q.cmd === 'on' || q.cmd === 'auto') && s.on) volatilityToast235((s.warn ? 'Ход уже идёт. ' : '') + s.say, 12000);
       return s;
     } catch (e) { volatilityToast235('Volatility не включена: сервер не ответил'); return null; }
   }
