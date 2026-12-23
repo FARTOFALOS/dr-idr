@@ -5,11 +5,11 @@ Started by tools/preview-riz.cmd from a folder that holds the PR's built page (i
 - /23-5/ and /23-5/d24.js — the PR's page;
 - /api/riz — the PR's reader (reads TradingView, changes nothing);
 - every other GET — passed to the running 23.5 server on 8735 (candles, family, voice journal, …);
-- every POST — answered «204» here and NOT passed on: the preview never writes (no voice levels, no bridge to
-  TradingView, no usage journal).
-Every 30 s it prints what it sees (riz235.listing: the panes read, each yellow zone with its digits, timeframes and the
-time of its first candle in Kyiv time), so the operator can compare
-with TradingView. Close the window to stop it.
+- every POST but one — answered «204» here and NOT passed on: the preview never writes (no voice levels, no bridge to
+  TradingView, no usage journal). The one passed on is /api/d24/verify, the check of the page's numbers: the server only
+  recomputes them, and without its answer the page shows a red plate as soon as the day has a family (23.12.2026).
+Every 30 s it prints what it sees (riz235.listing: the panes read, each yellow zone with its digits, the charts it is on
+and the time of its first candle in Kyiv time), so the operator can compare with TradingView. Close the window to stop it.
 """
 import json
 import sys
@@ -50,9 +50,12 @@ class H(BaseHTTPRequestHandler):
         if path == '/api/riz':
             from urllib.parse import parse_qs, urlparse
             q = {k: v[-1] for k, v in parse_qs(urlparse(self.path).query).items()}
-            return self.send(200, json.dumps(riz235.state(q.get('instrument'), q.get('day')), ensure_ascii=False).encode('utf-8'))
+            return self.send(200, json.dumps(riz235.state(q.get('instrument'), q.get('day'), q.get('prev')), ensure_ascii=False).encode('utf-8'))
+        self.relay()
+
+    def relay(self, body=None):
         try:
-            req = urllib.request.Request(MAIN + self.path, headers={'Host': '127.0.0.1:8735'})
+            req = urllib.request.Request(MAIN + self.path, data=body, headers={'Host': '127.0.0.1:8735', 'Content-Type': 'application/json'})
             with urllib.request.urlopen(req, timeout=120) as r:
                 return self.send(r.status, r.read(), r.headers.get('Content-Type', 'application/octet-stream'))
         except urllib.error.HTTPError as e:
@@ -62,8 +65,9 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         n = int(self.headers.get('Content-Length') or 0)
-        if n:
-            self.rfile.read(n)
+        body = self.rfile.read(n) if n else b''
+        if self.path.split('?')[0] == '/api/d24/verify':
+            return self.relay(body)
         self.send(204)
 
 

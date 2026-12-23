@@ -165,6 +165,7 @@ market|demo`, `--integration`, `--passive-live-refresh` (starts `live.start_minu
 | GET `/api/voice/events?day=` | the day's notifications (voice journal) | dr_voice.journal | 115 |
 | GET `/api/health` | status, workspace, source/data revisions, integration, passive_live_refresh | runtime_identity | 121 |
 | GET `/api/circles90` | script-90 green circles | circles90 | 131 |
+| GET `/api/riz?instrument=&day=&prev=` | the yellow RIZ his TradingView shows now | riz235 | — |
 | GET `/api/live`, `/api/day`, `/api/cohort`, `/api/family*` | classic and design-21/22 layers | live, scene21 | 135-162 |
 | GET `/api/contract` | SC-1.1 registry and status | contract | 163 |
 | GET `/api/d24/now`, `/dates`, `/day[?refresh=1]`, `/family` | the data of 23.5 (fail-closed when the contract is stale) | scene24, now24, contract | 166-199 |
@@ -566,9 +567,12 @@ WebSocket. In-page API: `window.TradingViewApi` — `_chartWidgetCollection.getA
 
 Readers: candles (3.3, read-only); script-90 circles (`lab/tv_circles90.mjs` + `lab/circles90.py`: labels of style
 `cir` of the study «90min Cycle Extremes» on 1/5-min panes, read 3 s after a minute whose root is 3/6/9; active = opaque,
-not grey). The yellow RIZ (18.12, `lab/tv_riz.mjs` + `lab/riz235.py`, `GET /api/riz`): boxes and labels of every
-visible study «RIZ…» on NQ / ES / YM panes, read only while 23.5 asks (every 10 s); the yellow ones are drawn on 23.5
-(`riz235.js`). RIZ itself is never touched. `tools/list-riz.cmd` (19.12) reads once and prints the list for checking.
+not grey). The yellow RIZ (18.12, drawn as on TradingView since 23.12; `lab/tv_riz.mjs` + `lab/riz235.py`, `GET
+/api/riz`): the boxes of every visible study «RIZ…» on NQ / ES / YM panes, read only while 23.5 asks (every 10 s). RIZ has
+no labels: its digits (the RIZ's own timeframe) are the text of a second, transparent box of the same top and bottom.
+Yellow starts at ×4 in both scripts, ×3 is white. The yellow ones are drawn on 23.5 by the rules of TradingView's own box
+renderer, at the scale of his window (`riz235.js`). RIZ itself is never touched. `tools/list-riz.cmd` (19.12) reads once
+and prints the list for checking.
 
 ### 6.2 Layouts
 

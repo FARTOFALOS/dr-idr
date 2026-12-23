@@ -298,7 +298,7 @@
     ['prev', 'DR и IDR прошлых сессий', C.dr], ['pstd', 'STD прошлых сессий: ADR, ODR, вчерашней RDR', '#8E86C0'], ['vib', 'VI (volume imbalance)', C.vib], ['det', 'Шесть окон семьи (снизу)', C.text2],
     ['sweep', 'Съёмы лоу · локальный слой (кандидат)', '#B89CFF'],   // 23.5 only, off by default (operator 2026-10-26; sweeps235.js)
     ['s90', 'Сессии 90: хаи и лои LONDON · NY AM · NY PM · ASIA', '#2962FF'],   // operator 09.12, sess90235.js
-    ['riz', 'RIZ жёлтые с TradingView (3X, 4X и больше)', '#FFEB3B']   // operator 18.12, riz235.js
+    ['riz', 'RIZ жёлтые, как на TradingView', '#FFFF00']   // operator 18.12, riz235.js
   ];
 
   // ---------- small helpers ----------
@@ -1429,7 +1429,7 @@
     drawPastStd(c, ctx);              // STD grids of ADR, ODR, yesterday's RDR, both sides (operator 02.12, fourth round)
     if (st.L.prev) drawPrev(c, ctx);
     drawRefs(c, ctx);                 // script 90's PDH … PML, 8:30, 9:30 (operator 02.12)
-    if (!solo) drawRiz(c, ctx);       // the yellow RIZ of TradingView, under the candles as RIZ (operator 18.12; riz235.js)
+    if (!solo) drawRiz(c, ctx);       // the yellow RIZ of TradingView, under the candles as RIZ (operator 18.12; riz235.js); its digits: drawRizDigits
     if (!solo) drawSess90(c, ctx);    // (hidden by «Кластеры DR», as 90's slHighLines on TradingView) script 90's session highs / lows, blue / taken dashed crimson (operator 09.12; sess90235.js)
     if (st.L.vib && !solo) drawVib(c, ctx);
     // the corridor of a hovered band first (its prices on the scale), then the link (its time on the axis), then the film
@@ -1457,6 +1457,7 @@
     // operator 03.12 (evening): the stars are a background, the candles in front of them («свечи были перед ними»)
     if (F && st.mode === 'bounds' && st.L.pts && !ancOn()) drawPoints(c, cloudCtx);
     if (F && F._tp && !continuationMode() && !ancOn()) tpGhosts(c, cloudCtx, 'over');
+    if (!solo) drawRizDigits(c, ctx);   // the yellow RIZ's digits, over the haze and under the candles (operator 19.12: as TradingView draws them)
     drawCandles(c, ctx);
     if (!solo) drawCircles90(c, ctx);   // script 90's 3-6-9 circles from TradingView (operator 27.11.2026)
     tpFocusCount(c);
@@ -3309,7 +3310,6 @@
     // or the price is at it), in its own colour; no date
     // sessions: plain sans, a little quieter than the line, size by the session's weight
     for (const q of sess90Tags(ctx)) items.push(q);   // script 90's session lines, named at the right (operator 09.12)
-    if (!ctx.solo) for (const q of rizTags(ctx)) items.push(q);   // the yellow RIZ's digits, at the right (operator 18.12)
     if (st.L.prev) for (const E of prevEdges(ctx)) if (E.alive) { const sy = styOf(E.P.k); items.push({ y: V.Y(E.dr), text: E.name, col: DR_T, pr: 2, font: '500 ' + sy.fs + 'px ' + FONT }); }
     // script 90's levels: a filled tag; the times in monospaced figures, the higher timeframes in bold capitals; size by
     // importance (REF_W)
@@ -3367,10 +3367,12 @@
     // a round badge is about as wide as it is tall; a plate keeps room on both sides of its word
     const tagW = (q, tw0, th) => q.shape === 'pill' ? Math.max(th + 2, tw0 + 9) : q.shape === 'flag' ? tw0 + 8 + th / 2 : tw0 + (q.shape === 'rect' ? 8 : 10);
     // first every gap cut out of the lines, then the tags and names: a neighbour's gap never eats a tag (sixth round)
-    for (const { q } of placed) {
+    RIZ.names = [];                  // the names' places, for the digits of the yellow RIZ in the next frame (riz235.js)
+    for (const { y, q } of placed) {
       c.font = fontOf(q); if (q.tight) c.letterSpacing = '-0.3px';
       const tw0 = c.measureText(q.text).width; c.letterSpacing = '0px';
       c.fillStyle = C.bg;
+      RIZ.names.push({ y, h: hOf(q), x: xr - 2 - (q.shape ? tagW(q, tw0, Math.round((q.fs || 10) + 5)) : tw0 + (q.ring ? 10 : 2)) });
       if (q.shape) { const tw = tagW(q, tw0, Math.round((q.fs || 10) + 5)); c.fillRect(xr - tw - 2, Math.round(q.y) - 2, V.plot.w - (xr - tw - 2), 4); }
       else c.fillRect(xr - tw0 - 4, Math.round(q.y) - 1.5, V.plot.w - (xr - tw0 - 4), 3);
     }

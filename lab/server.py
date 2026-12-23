@@ -236,7 +236,7 @@ class Handler(SimpleHTTPRequestHandler):
             if url.path == '/api/riz':
                 # operator 18.12: the yellow RIZ boxes as his TradingView shows them, read only (lab/riz235.py)
                 import riz235
-                return self.json(riz235.state(params.get('instrument'), params.get('day')))
+                return self.json(riz235.state(params.get('instrument'), params.get('day'), params.get('prev')))
             if url.path in ('/api/live', '/api/live/refresh'):
                 import live
                 inst = params.get('instrument', 'NQ'); session = params.get('session', 'RDR')
