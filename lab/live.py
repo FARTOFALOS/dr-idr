@@ -16,7 +16,7 @@ import os
 import subprocess
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 
 import numpy as np
@@ -41,6 +41,11 @@ def start_minute_refresh():
     if _minute_thread and _minute_thread.is_alive(): return
     import dr_voice
     dr_voice.start()
+    try:   # operator 23.12: the button Volatility (lab/volatility.py) waits for the minutes read here
+        import volatility
+        volatility.start()
+    except Exception as exc:
+        _log_line(f'volatility did not start: {exc}')
     _minute_stop.clear()
     # operator 03.12: «голосовые приходят с опозданием … при закрытии минуты сразу»: the candles and the voice are read
     # every 5 s (1 s after each 5-second mark, so the first read after a minute's close is at :01), not once a minute at
@@ -53,6 +58,10 @@ def start_minute_refresh():
             data = fetch(inst)
             status = dict(ok=True, fetched_at=data['fetched_at'], switched=False,
                           voice_source=('M1 (канал данных)' if data.get('minute_source') else 'M1') if data.get('minute_bars') else 'M5 snapshot')
+            try:   # before the rest: the call of Volatility goes out with the minute that has just closed
+                volatility.observe(inst, data)
+            except Exception as exc:
+                status['volatility_error'] = str(exc)
             try:
                 dr_voice.observe(inst, data)
             except Exception as exc:
@@ -84,8 +93,14 @@ def start_minute_refresh():
                     status['hh1_tv_error'] = str(exc)
     def run():
         with ThreadPoolExecutor(max_workers=len(SYMBOLS), thread_name_prefix='tv-passive') as pool:
+            jobs, status = {}, {}
             while not _minute_stop.is_set():
-                status = dict(zip(SYMBOLS, pool.map(poll, SYMBOLS)))
+                # operator 23.12 (Volatility): one instrument whose read hangs no longer holds the others — it keeps its
+                # own read, they are read again at the next mark
+                for k in SYMBOLS:
+                    if k not in jobs or jobs[k].done(): jobs[k] = pool.submit(poll, k)
+                wait(jobs.values(), timeout=4)
+                status.update({k: dict(f.result()) for k, f in jobs.items() if f.done()})
                 _log_changes(status)
                 for k, v in list(mstat.items()):
                     if k in status and v: status[k].update(v)

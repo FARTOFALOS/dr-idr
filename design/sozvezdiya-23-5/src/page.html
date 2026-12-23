@@ -39,6 +39,21 @@ button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer
 /* «Кластеры DR» (clusters235.js, operator 09.12): an eye and the script's name, as the eye of the study on TradingView */
 #clb{height:28px;border-radius:6px;background:var(--raised);color:var(--text);display:flex;align-items:center;gap:5px;padding:0 9px;font-size:11.5px}
 #clb:hover{background:var(--hover)}
+/* Volatility (operator 23.12, volatility235.js): off grey, armed orange frame, waiting green; the word next to it */
+#volb{height:28px;padding:0 10px;border-radius:6px;background:var(--raised);color:var(--text)}
+#volb:hover{background:var(--hover)}
+#volb.arm{box-shadow:inset 0 0 0 1px #F5B841}
+#volb[aria-pressed=true]{background:rgba(63,185,128,.2);color:#C9F2DD;box-shadow:inset 0 0 0 1px rgba(63,185,128,.8)}
+#volr{height:28px;flex:0 0 26px;padding:0;margin-left:-4px;font-size:15px;border-radius:6px;background:var(--raised);color:var(--text2)}
+#volr:hover{background:var(--hover)}
+#volr[aria-pressed=true]{color:#F7D58A;box-shadow:inset 0 0 0 1px #F5B841}
+#volw{font-size:11.5px;color:var(--text2);white-space:nowrap}
+#volw.hit{color:#F7D58A;font-weight:600}
+#volw.bad{color:#FF8A92}
+#volm{height:28px;padding:0 9px;border-radius:6px;background:var(--raised);color:#F7D58A;font-size:11.5px;white-space:nowrap}
+#volm:hover{background:var(--hover)}
+#volw[hidden],#volm[hidden],#volToast[hidden]{display:none}
+#volToast{position:fixed;top:84px;left:50%;transform:translateX(-50%);max-width:min(620px,90vw);padding:7px 14px;border-radius:6px;background:rgba(24,31,42,.94);border:1px solid rgba(245,184,65,.85);color:#F7D58A;font-size:13px;z-index:40;cursor:pointer}
 #clb.on{background:rgba(126,87,194,.22);color:#E4D9FA;box-shadow:inset 0 0 0 1px rgba(160,128,220,.7)}
 #clb:disabled{opacity:.45;cursor:default}
 #clw{display:flex;gap:1px;align-items:center;margin-left:-4px}
@@ -161,6 +176,8 @@ html:not(.win235) #focb{display:none}
   <button type="button" id="areab" title="Выбрать область R мышью: цена или цена × время; R/X меняется вместе с текущим фокусом">▭ Область · R</button>
   <div id="draw235-tools" role="toolbar" aria-label="Инструменты графика"></div>
   <button type="button" id="draw235-objects" aria-expanded="false" aria-controls="draw235-object-panel">Объекты</button>
+  <button type="button" id="volb" aria-pressed="false">Volatility</button><button type="button" id="volr" aria-pressed="false" aria-label="Обвести рейндж самому" title="Обвести рейндж самому: прямоугольник на 5-минутках. Пока не обвели, Volatility ждёт по своему рейнджу.">▭</button><span id="volw" role="status" hidden></span>
+  <button type="button" id="volm" hidden title="Звонок был пустой: ждать дальше с тем же прямоугольником">Пусто, жду дальше</button>
   <button type="button" id="clb" aria-pressed="false" aria-label="Кластеры DR"><span>Кластеры DR</span></button>
   <span id="clw" hidden aria-label="Кластеры DR по неделям"></span>
   <button type="button" id="tvcb" aria-pressed="true" aria-label="Крестик из TradingView" title="Крестик из TradingView: мышь в TradingView ставит крестик 23.5 на то же время и цену (все окна, как своя мышь). Нажмите — выключить.">TV ⌖</button>
