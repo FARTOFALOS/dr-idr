@@ -80,6 +80,10 @@ class H(BaseHTTPRequestHandler):
         self.send(204)
 
 
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = False      # on Windows a second preview would share the port, and either could answer
+
+
 def report():
     while True:
         riz235.state('NQ')      # asks TradingView again when the last read is old
@@ -94,6 +98,12 @@ def report():
 
 
 if __name__ == '__main__':
+    try:
+        server = Server(('127.0.0.1', PORT), H)
+    except OSError:
+        print('Предпросмотр уже работает: http://127.0.0.1:%d/23-5/ . Для свежей сборки закройте прежний и запустите этот файл ещё раз.' % PORT, flush=True)
+        time.sleep(20)
+        sys.exit(1)
     threading.Thread(target=report, daemon=True).start()
     print('Предпросмотр RIZ: http://127.0.0.1:%d/23-5/  (рабочий экран остаётся на :8735/23-5/). Закрыть окно — остановить.' % PORT)
-    ThreadingHTTPServer(('127.0.0.1', PORT), H).serve_forever()
+    server.serve_forever()

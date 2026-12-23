@@ -11,6 +11,9 @@ set BR=claude/project-thread-kcieqy
 set OUT=lab\dist\23-5-riz
 set REPO=%~dp0..
 if not exist "%REPO%\lab\server.py" set REPO=C:\Users\Admin\Claude\dr-idr
+rem рабочий сервер поднимается только из рабочей копии, даже если этот файл запущен из папки ветки
+set LIVE=C:\Users\Admin\Claude\dr-idr
+if not exist "%LIVE%\start-dr-lab-23-5.cmd" set LIVE=%REPO%
 
 cd /d "%REPO%" || (echo Не нашёл папку %REPO% & pause & exit /b 1)
 where git >nul 2>nul || (echo Не найден git & pause & exit /b 1)
@@ -28,7 +31,7 @@ for /f %%c in ('git rev-parse --short FETCH_HEAD') do echo Предпросмо�
 
 curl -s -o nul http://127.0.0.1:8735/23-5/ || (
   echo Сервер 23.5 не запущен, запускаю...
-  call start-dr-lab-23-5.cmd -NoBrowser
+  call "%LIVE%\start-dr-lab-23-5.cmd" -NoBrowser
 )
 
 set PY=%LOCALAPPDATA%\Python\bin\python.exe
