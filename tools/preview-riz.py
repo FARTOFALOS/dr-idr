@@ -7,7 +7,8 @@ Started by tools/preview-riz.cmd from a folder that holds the PR's built page (i
 - every other GET — passed to the running 23.5 server on 8735 (candles, family, voice journal, …);
 - every POST but one — answered «204» here and NOT passed on: the preview never writes (no voice levels, no bridge to
   TradingView, no usage journal). The one passed on is /api/d24/verify, the check of the page's numbers: the server only
-  recomputes them, and without its answer the page shows a red plate as soon as the day has a family (23.12.2026).
+  recomputes them, and without its answer the page shows a red plate as soon as the day has a family (23.12.2026). A press
+  of Volatility is not passed on either: the page is told that this is the preview (its state is the working screen's).
 Every 30 s it prints what it sees (riz235.listing: the panes read, each yellow zone with its digits, the charts it is on
 and the time of its first candle in Kyiv time), so the operator can compare with TradingView. Close the window to stop it.
 """
@@ -66,8 +67,16 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         n = int(self.headers.get('Content-Length') or 0)
         body = self.rfile.read(n) if n else b''
-        if self.path.split('?')[0] == '/api/d24/verify':
+        path = self.path.split('?')[0]
+        if path == '/api/d24/verify':
             return self.relay(body)
+        if path == '/api/volatility':
+            try:
+                with urllib.request.urlopen(MAIN + path, timeout=10) as r:
+                    now = json.loads(r.read())
+                return self.send(200, json.dumps(dict(now, refused='Это предпросмотр: кнопка работает на рабочем экране 23.5.'), ensure_ascii=False).encode('utf-8'))
+            except Exception:
+                pass
         self.send(204)
 
 
