@@ -1,9 +1,8 @@
   // ── Volatility (operator 23.12.2026) ──
   // «кнопочка простая, я её включаю … прямоугольник появляется в моих руках … вручную сам показываю этот рейндж». Press
   // Volatility, walk away: the server (lab/volatility.py) watches the closed minutes and calls by voice once, when price has
-  // made a strong move, then the button is off (his decision 00:54). The page only hands over the rectangle's edges in time
+  // made a strong move; since 24.12 on every next one too, until he switches it off. The page only hands over the rectangle's edges in time
   // and shows the state; closing the tab changes nothing. While it waits, the edges of the same rectangle may be moved.
-  // After an empty call one press on «Пусто, жду дальше» waits on with the same rectangle.
   // Operator 24.12: only NQ. The button is the same one in the window of any instrument.
   // Nothing is written over the chart: a word next to the button, the numbers in its hint, a short message on a press.
   // Operator 23.12, later: Volatility pressed = on at once, the server takes the measure itself (the minutes right before the
@@ -17,19 +16,17 @@
     clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, ms || 9000);
   }
   function volatilityPaint235() {
-    const s = VOL235.s || {}, b = dom('volb'), w = dom('volw'), c = !s.on && s.call && s.can_again ? s.call : null;
+    const s = VOL235.s || {}, b = dom('volb'), w = dom('volw'), c = s.on && s.call && Date.now() / 1000 - s.call.at < 600 ? s.call : null;
     b.setAttribute('aria-pressed', String(Boolean(s.on)));
     b.classList.toggle('arm', VOL235.arm);
-    const word = VOL235.arm ? 'обведите рейндж' : VOL235.err > 2 && s.on ? 'сервер молчит' : s.on ? (s.stale ? 'нет свечей' : 'жду') : c ? c.text.split(' · ').slice(0, 2).join(' · ')
-      : s.why === 'свечи не идут' ? 'выключилась: свечи не идут' : '';
+    const word = VOL235.arm ? 'обведите рейндж' : VOL235.err > 2 && s.on ? 'сервер молчит' : s.on ? (s.stale ? 'нет свечей' : c ? c.text.split(' · ').slice(0, 2).join(' · ') : 'жду') : '';
     w.textContent = word; w.hidden = !word;
-    w.className = VOL235.err > 2 && s.on || s.on && s.stale || !s.on && !c ? 'bad' : c ? 'hit' : '';
+    w.className = VOL235.err > 2 && s.on || s.on && s.stale ? 'bad' : c ? 'hit' : '';
     if (VOL235.arm) w.className = '';
-    dom('volm').hidden = !c || VOL235.arm;
     dom('volr').setAttribute('aria-pressed', String(VOL235.arm));
-    b.title = s.on ? (s.instrument + ' · ' + (s.say || '') + ' Нажмите, чтобы выключить.')
+    b.title = s.on ? (s.instrument + ' · ' + (s.say || '') + (s.call ? ' Последний раз: ' + s.call.text + '.' : '') + ' Нажмите, чтобы выключить.')
       : VOL235.arm ? 'Обведите рейндж прямоугольником на 5-минутках. Нажмите ещё раз, чтобы передумать.'
-      : 'Volatility: нажмите и отходите. Голос позовёт один раз, когда цена сделает сильный ход: одной длинной свечой, двумя-тремя или за несколько минут. Свой рейндж — квадратик справа.' + (c ? ' Последний раз: ' + c.text + '.' : '');
+      : 'Volatility: нажмите и отходите. Голос позовёт на каждый сильный ход NQ, пока не выключите. Свой рейндж — квадратик справа.';
   }
   function volatilityTake235(s) {                         // a new state from the server
     const was = VOL235.s; VOL235.s = s; VOL235.err = 0;
@@ -93,7 +90,6 @@
     if (A.src !== 'live') { volatilityToast235('Volatility работает только на сегодняшнем живом дне'); return; }
     volatilityArm235();
   };
-  dom('volm').onclick = () => volatilitySend235({ cmd: 'again' });
   if (XBC) XBC.addEventListener('message', e => {           // three windows: the rectangle may be drawn in any of them
     const m = e.data;
     if (m && m.drlab235 === 'vol') { VOL235.arm = Boolean(m.arm) && A.src === 'live'; volatilityPaint235(); }

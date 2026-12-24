@@ -14,8 +14,8 @@ const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'lab'
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let bad = 0;
 const ck = (ok, what) => { if (!ok) bad++; console.log((ok ? '  ok   ' : '  FAIL ') + what); };
-let on = true; const asked = [];
-const state = () => ({ ok: true, on, draw: 0, id: 'NQ-1', instrument: 'NQ', box: '', say: 'Позову, когда ход станет самым большим за 45 минут.' });
+let on = true, call = null; const asked = [];
+const state = () => ({ ok: true, on, draw: 0, id: 'NQ-1', instrument: 'NQ', box: '', say: 'Позову, когда ход станет самым большим за 45 минут.', ...(call ? { call } : {}) });
 const B = await startChrome();
 try {
   const { cdp } = B, send = (id, body, type) => cdp.send('Fetch.fulfillRequest', { requestId: id, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: type }], body: Buffer.from(body).toString('base64') });
@@ -32,7 +32,7 @@ try {
   });
   await cdp.send('Fetch.enable', { patterns: ['/23-5/', '/23-5/?*', '/23-5/d24.js*', '/api/volatility*'].map(x => ({ urlPattern: base + x })) });
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 960, deviceScaleFactor: 1, mobile: false });
-  const look = () => evaluate(cdp, () => { const b = document.getElementById('volb'); return b && { on: b.getAttribute('aria-pressed') === 'true', title: b.title }; });
+  const look = () => evaluate(cdp, () => { const b = document.getElementById('volb'); return b && { on: b.getAttribute('aria-pressed') === 'true', title: b.title, word: document.getElementById('volw').textContent, toast: (document.getElementById('volToast') || {}).textContent }; });
   const until = async f => { for (let i = 0; i < 80; i++) { const s = await look().catch(() => null); if (s && f(s)) return s; await sleep(100); } return look(); };
   const open = async i => { await cdp.send('Page.navigate', { url: base + '/23-5/?' + Date.now() + '#usage=0&inst=' + i }); await sleep(2500); };
   const press = () => evaluate(cdp, () => document.getElementById('volb').click());
@@ -44,6 +44,11 @@ try {
   await press(); s = await until(x => !x.on); const off = !s.on;
   await press(); s = await until(x => x.on);
   ck(off && s.on && s.title.startsWith('NQ') && asked.join() === 'off,auto', 'two presses there: off, and NQ again (' + asked.join(', ') + ')');
+  const now = Math.floor(Date.now() / 1000); call = { t: now - 60, at: now, text: '06:02 · крупнейший за 45 мин · 24 п. за 2 мин' };
+  s = await until(x => x.word.startsWith('06:02'));
+  ck(s.on && s.word.startsWith('06:02') && (s.toast || '').includes('24 п. за 2 мин') && s.title.includes('Последний раз: 06:02'), 'a call: still green, the call is shown (' + s.word + ')');
+  call = { t: now + 600, at: now + 1, text: '06:14 · сильно · 60 п. за 3 мин' }; s = await until(x => x.word.startsWith('06:14'));
+  ck(s.on && (s.toast || '').includes('60 п.') && !(await evaluate(cdp, () => Boolean(document.getElementById('volm')))), 'the next call without a press: shown too, no button «Пусто, жду дальше»');
 } finally { await B.close(); }
 console.log(bad ? bad + ' check(s) failed' : 'all checks passed');
 process.exit(bad ? 1 : 0);

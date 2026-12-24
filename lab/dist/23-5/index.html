@@ -50,9 +50,7 @@ button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer
 #volw{font-size:11.5px;color:var(--text2);white-space:nowrap}
 #volw.hit{color:#F7D58A;font-weight:600}
 #volw.bad{color:#FF8A92}
-#volm{height:28px;padding:0 9px;border-radius:6px;background:var(--raised);color:#F7D58A;font-size:11.5px;white-space:nowrap}
-#volm:hover{background:var(--hover)}
-#volw[hidden],#volm[hidden],#volToast[hidden]{display:none}
+#volw[hidden],#volToast[hidden]{display:none}
 #volToast{position:fixed;top:84px;left:50%;transform:translateX(-50%);max-width:min(620px,90vw);padding:7px 14px;border-radius:6px;background:rgba(24,31,42,.94);border:1px solid rgba(245,184,65,.85);color:#F7D58A;font-size:13px;z-index:40;cursor:pointer}
 /* the voice journal (operator 23.12, voice235.js): a dot and a word; red only while the microphone is on */
 #vjb{height:28px;padding:0 10px;border-radius:6px;background:var(--raised);color:var(--text);display:flex;align-items:center;gap:6px}
@@ -526,7 +524,6 @@ html.win235 .seg button{padding:0 6px}
   <div id="draw235-tools" role="toolbar" aria-label="Инструменты графика"></div>
   <button type="button" id="draw235-objects" aria-expanded="false" aria-controls="draw235-object-panel">Объекты</button>
   <button type="button" id="volb" aria-pressed="false">Volatility</button><button type="button" id="volr" aria-pressed="false" aria-label="Обвести рейндж самому" title="Обвести рейндж самому: прямоугольник на 5-минутках. Пока не обвели, Volatility меряет сама.">▭</button><span id="volw" role="status" hidden></span>
-  <button type="button" id="volm" hidden title="Звонок был пустой: ждать дальше так же">Пусто, жду дальше</button>
   <button type="button" id="clb" aria-pressed="false" aria-label="Кластеры DR"><span>Кластеры DR</span></button>
   <span id="clw" hidden aria-label="Кластеры DR по неделям"></span>
   <button type="button" id="tvcb" aria-pressed="true" aria-label="Крестик из TradingView" title="Крестик из TradingView: мышь в TradingView ставит крестик 23.5 на то же время и цену (все окна, как своя мышь). Нажмите — выключить.">TV ⌖</button>

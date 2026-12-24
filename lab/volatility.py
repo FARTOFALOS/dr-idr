@@ -1,8 +1,9 @@
 """Volatility — the operator's button of 23.12.2026: «кнопочка простая, я её включаю … мне нужно подойти на рынок».
 
-He presses Volatility when the market has gone quiet and walks away. The server watches the closed minutes and calls once,
-right after the close of the minute on which the market has made a strong move; then the button switches itself off (his
-decision, 23.12 00:54).
+He presses Volatility and may walk away. The server watches the closed minutes and calls right after the close of the minute on
+which the market has made a strong move. Until 24.12 one call switched the button off; now it calls on every next move until he
+switches it off himself («пока я ее вручную не отключу, то есть она всегда работает и говорит каждый следующий»): neither the
+close of the market nor a silent source nor a restart switches it off.
 
 The rule. 23.12, evening: «звук срабатывает … не в сильно адекватных ситуациях, а в моменты, когда была волатильность, он молчал».
 24.12: «в 6.00 было супер движение … создай какой-то иной вид алгоритма подсчета, потому что мы пропускаем движение». The rule of
@@ -53,6 +54,7 @@ SHORT, LONG = 3.6, 1.8   # a move that calls, in ordinary minutes: 3.6 for 1-4 m
 SPAN = 10                # minutes: the longest move looked at
 BACK = 30                # minutes right before the move whose median is the ordinary minute
 FLOOR, CEIL = .9, 1.5    # shares of the ordinary minute of the last days: «big» is measured from FLOOR up, no measure is above CEIL
+PAUSE = 5                # minutes after a call that belong to the same move: the next one is measured after them (without the pause a third of the calls repeat a move)
 RECORD = 45              # minutes before the move that must not hold a bigger one of the same length
 DAYS, WORK = 5, (4, 16)  # sessions behind (three at least), hours of New York (11:00-23:00 Kyiv: the hours he works)
 M5 = 2.35                # an ordinary five-minute candle in ordinary minutes (2015-2018: NQ 2.38, YM 2.40, ES 2.17)
@@ -60,8 +62,8 @@ STRONG = 5.              # ordinary minutes of the last days: from here the voic
 MIN_N = 10               # fewer closed minutes in the measure or in the rectangle: no reading
 TOUCH = 15 * 60          # the rectangle ended up to 15 min ago: it is taken «to now»; older: draw it again
 STALE = 150              # seconds after the end of the last closed minute without a new one: «no candles»
-DEAD = 20 * 60           # no candles for so long: the button switches off (a short trading day, a closed TradingView)
-AGAIN = 60 * 60          # «пусто, жду дальше» is offered for an hour after the call
+DEAD = 20 * 60           # no candles for so long: the laptop may sleep; a server that was off for so long does not call on what it missed
+REREAD = 3600            # seconds back that every poll reads again; later than DEAD nothing comes, and the button may wait for days
 KEEP = 30 * 3600         # minutes kept in memory
 
 SILENT = 'Минутные свечи не идут: биржа закрыта или TradingView не отвечает'
@@ -290,7 +292,7 @@ def _off(why, kind='off'):
 
 # ---------- what the page asks ----------
 def press(req):
-    """{cmd: 'on', ta, tb, box} | {cmd: 'auto'} | {cmd: 'draw'} | {cmd: 'again'} | {cmd: 'off'} -> state(), with `refused` when it cannot start."""
+    """{cmd: 'on', ta, tb, box} | {cmd: 'auto'} | {cmd: 'draw'} | {cmd: 'off'} -> state(), with `refused` when it cannot start."""
     global _w, _draw
     cmd = req.get('cmd')
     with _lock:
@@ -298,15 +300,7 @@ def press(req):
         if cmd == 'off': _off('выключил сам'); return state()
         if not _threads: return dict(state(), refused='Сервер запущен без живых свечей: Volatility не сработает')
         now = _now()
-        if cmd == 'again':
-            if not _w or _w.get('on') or not _w.get('call') or now - _w['call']['at'] > AGAIN: return dict(state(), refused='Звонок был давно: нажмите Volatility заново')
-            if not market_open(now): return dict(state(), refused='Рынок закрыт')
-            m = _minutes(_w['instrument'])
-            if not m or now - max(m) - 60 > STALE: return dict(state(), refused=SILENT)
-            _log('again', instrument=_w['instrument'], call=_w['call']['t'], seconds=round(now - _w['call']['at']))
-            _w.update(on=True, after=_closed(now, max(m)), pressed_at=now, call=None, why=None, stale=False, peak=None, again=_w.get('again', 0) + 1)
-            _check(); _save(); return state()
-        if cmd not in ('on', 'auto'): raise ValueError('cmd: on, auto, draw, again, off')
+        if cmd not in ('on', 'auto'): raise ValueError('cmd: on, auto, draw, off')
         inst = INST                                            # whatever window the press came from
         ta, tb = (float(req['ta']), float(req['tb'])) if cmd == 'on' else (None, None)
         if not market_open(now): return dict(state(), refused='Рынок закрыт')
@@ -324,7 +318,7 @@ def press(req):
             if n < MIN_N: return dict(state(), refused='Мало свечей: обведи хотя бы три пятиминутки')
             if n < .6 * ((b - a) / 60 + 1): return dict(state(), refused='За это время нет минутных свечей: обведи рейндж поновее')
         _w = dict(id=f'{inst}-{int(now)}', on=True, instrument=inst, box=box, ta=min(ta, tb) if a else None, tb=max(ta, tb) if a else None, a=a, b=b,
-                  after=_closed(now, last), auto=a is None, pressed_at=now, call=None, why=None, stale=False, again=0)
+                  after=_closed(now, last), auto=a is None, pressed_at=now, call=None, why=None, stale=False)
         _w['warn'] = bool(last) and _scan(_w, last - 300)[0] is not None    # a move of the last five minutes: he sees it himself, the call waits for the next
         _check()
         _log('auto' if a is None else 'move' if moved else 'on', instrument=inst, a=a, u=round(_w['now']['u'], 3) if _w.get('now') else None, day=round(_day(inst, last), 3), warn=_w['warn'])
@@ -338,7 +332,7 @@ def state():
         out = dict(ok=bool(_threads), on=False, draw=_draw)
         if not _w: return out
         w, r = _w, _w.get('now')
-        out.update({k: w.get(k) for k in ('id', 'on', 'instrument', 'box', 'ta', 'tb', 'why', 'stale', 'warn', 'again', 'pressed_at', 'auto')})
+        out.update({k: w.get(k) for k in ('id', 'on', 'instrument', 'box', 'ta', 'tb', 'why', 'stale', 'warn', 'pressed_at', 'auto')})
         out['say'] = _words(r) if r and r.get('need') else 'Минуток пока мало: жду, пока их наберётся.'
         if w.get('a'): out['say'] = f"Ваш рейндж с {_clock(w['a'])}. " + out['say']
         if r: out.update(u=r['u'], k=r['k'], last=r['t'])
@@ -346,7 +340,6 @@ def state():
         if c and 'size' in c:
             out['call'] = dict({k: c[k] for k in ('t', 'at', 'n', 'size', 'k', 'strong', 'fvg', 'late')},
                                text=f"{_clock(c['t'] + 60)} · {'сильно' if c['strong'] else f'крупнейший за {RECORD} мин' if c.get('record') else 'ход'} · {_f(c['size'])} п. за {c['n']} мин{', с разрывом' if c['fvg'] else ''}")
-            out['can_again'] = not w['on'] and _now() - c['at'] <= AGAIN
         return out
 
 
@@ -356,7 +349,8 @@ def observe(inst, raw):
     if inst != INST: return
     now = _now()
     with _lock:
-        have = _m1.setdefault(inst, {})
+        have = _m1.setdefault(inst, {}); last = max(have, default=0)
+        if last and now - last - 60 > DEAD and _w and _w.get('on'): _w['after'] = max(_w['after'], _closed(now, 0))    # the laptop slept: what comes back is history, not a call
         for b in raw.get('minute_bars') or []:
             if b[0] + 60 <= now: have[int(b[0])] = [float(x) for x in b[1:5]]       # a corrected minute replaces the first reading
         if len(have) > KEEP // 60 + 200:
@@ -365,19 +359,19 @@ def observe(inst, raw):
 
 
 def _check():
-    """Every minute after the press is read again: a minute that came late or was corrected still calls."""
-    call, reading, peak = _scan(_w, _w['after'])
-    _w['peak'] = peak
+    """Every minute after the press or the last call (of the last hour) is read again: a minute that came late or was corrected still calls."""
+    call, reading, peak = _scan(_w, max(_w['after'], _now() - REREAD))
+    if peak and (not _w.get('peak') or peak['k'] > _w['peak']['k']): _w['peak'] = peak
     if reading: _w['now'] = reading
     if not call: return
     now = _now(); old = lambda c: now - c['t'] - 60 > 180                            # found after a restart or a hole
     while old(call):                                                                 # several moves passed meanwhile: the last one is said, so a move of now is never lost behind them
-        later = _scan(_w, call['t'])[0]
+        later = _scan(_w, call['t'] + 60 * PAUSE)[0]
         if not later: break
         call = later
     late = old(call)
-    _w.update(call=dict(call, at=now, late=late), on=False, off_at=now, why='позвала')
     _log('call', instrument=_w['instrument'], **_short(call), late=late, delay=round(now - call['t'] - 60, 1), waited=round((call['t'] - _w['after']) / 60))
+    _w.update(call=dict(call, at=now, late=late), after=call['t'] + 60 * PAUSE, peak=None, a=None, b=None, ta=None, tb=None, box='', auto=True)     # his rectangle was for this move
     _save()
     _say.put((_w['instrument'], _phrase(call, late), _w['id']))
     _notify(call)
@@ -398,16 +392,15 @@ def tick():
     with _lock:
         if not _w or not _w.get('on'): return False
         now, inst = _now(), _w['instrument']
-        if not market_open(now): _off('рынок закрыт'); return False
         m = _m1.get(inst) or {}
         if now - _w.get('alive', 0) >= 60: _w['alive'] = now; _save()                # load() sees how long the server was off
+        if not market_open(now): _w['woke_at'] = now; return False                   # goes on by itself with the first candles
         quiet = now - max(max(m, default=0) + 60, _w['pressed_at'], _w.get('woke_at', 0))
-        if quiet > DEAD: _off('свечи не идут', 'dead'); return False
         if quiet > STALE and not _w['stale']:
             _w['stale'] = True; _save(); _log('stale', instrument=inst); _say.put((inst, 'Volatility, no candles', None))
-        elif quiet <= STALE and _w['stale']:
+        elif _w['stale'] and now - max(m, default=0) - 60 <= STALE:
             _w['stale'] = False; _save(); _log('fresh', instrument=inst); _say.put((inst, 'Volatility, candles are back', None))
-        return True
+        return quiet <= DEAD
 
 
 # ---------- threads ----------
@@ -483,8 +476,8 @@ def _say_loop():
 
 
 def load():
-    """After a restart the button goes on from where it was: the minutes missed meanwhile are read on the first poll. A server
-    that was off for longer (the night, a closed laptop) starts with the button off: that wait is history."""
+    """After a restart the button goes on from where it was: the minutes missed meanwhile are read on the first poll, unless the
+    server was off for longer than DEAD."""
     global _w
     with _lock:
         try: _w = json.loads((HOME / 'state.json').read_text(encoding='utf-8'))
@@ -492,7 +485,7 @@ def load():
         if _w and 'id' not in _w: _w = _w.get(INST)                   # an hour of 24.12 kept a watch for every instrument
         if _w and _w.get('instrument') != INST: _w = None
         if _w and _w.get('auto'): _w.update(a=None, b=None)          # a wait begun under the first rule carried an automatic range
-        if _w and _w.get('on') and _now() - max(_w.get('alive', 0), _w['pressed_at']) > DEAD: _off('сервер был выключен')
+        if _w and _w.get('on') and _now() - max(_w.get('alive', 0), _w['pressed_at']) > DEAD: _w['after'] = max(_w['after'], _closed(_now(), 0))   # the night, a closed laptop: those moves are history
         if _w and _w.get('on'):
             _w['woke_at'] = _now()
             _minutes(_w['instrument'])

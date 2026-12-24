@@ -62,11 +62,11 @@ def feed(rows, now):
 def at(tape, t, inst='NQ'): clock[0] = t; V.observe(inst, feed(tape.rows, t))
 
 def play(tape, until, inst='NQ', step=5):
-    """До звонка: возвращает номер минутки звонка от нажатия (1 — первая после него) или None."""
-    start = W()['after']
+    """До звонка: возвращает номер минутки звонка от нажатия или от прошлого звонка (1 — первая, которая считается) или None."""
+    start, was = W()['after'], (W()['call'] or {}).get('t')
     while clock[0] <= until:
-        at(tape, clock[0], inst)
-        if not W()['on']: return round((W()['call']['t'] - start) / 60)
+        at(tape, clock[0], inst); c = W()['call']
+        if c and c['t'] != was: return round((c['t'] - start) / 60)
         clock[0] += step
     return None
 
@@ -81,7 +81,7 @@ ck(s['on'] and s['auto'] and s['u'] == 12 and not s['warn'] and 'около 43 �
 
 # ---------- на что зовёт ----------
 t.calm(7, 12).run(1, 46); n = play(t, t.t + 1)
-c = W()['call']; ck(n == 8 and c['n'] == 1 and not W()['on'], 'одна очень длинная свеча: позвала на закрытии её минутки и выключилась')
+c = W()['call']; ck(n == 8 and c['n'] == 1 and W()['on'], 'одна очень длинная свеча: позвала на закрытии её минутки и осталась включённой')
 ck(said() == ['Volatility'] and '48 п. за 1 мин' in V.state()['call']['text'] and 'крупнейший за 45 мин' in V.state()['call']['text'], 'голос и слова: ' + V.state()['call']['text'])
 
 fresh(); t = Tape().calm(180, 12); press(t); t.calm(5, 12).run(3, 18); n = play(t, t.t + 1); ck(n == 8 and W()['call']['n'] == 3, 'три широкие свечи подряд: позвала на третьей')
@@ -122,13 +122,36 @@ ck(s['on'] and play(t, t.t + 1) is None, 'свеча закрылась до н�
 
 fresh(); t = Tape().calm(180, 12); press(t); t.calm(3, 12).run(2, 14).hole(6); t.p += 14; t.run(2, 14); ck(play(t, t.t + 1) is None, 'дыра в минутках: куски хода по разные стороны не склеены')
 
+# ---------- не выключается сама (24.12: «пока я ее вручную не отключу … говорит каждый следующий») ----------
+fresh(); t = Tape().calm(180, 12); press(t); t.calm(2, 12).run(1, 46); a = play(t, t.t + 1); keep = W()['id']; t.run(4, 25); b = play(t, t.t + 1)
+ck(a == 3 and b is None and said() == ['Volatility'], 'ход продолжается ещё четыре минуты: второй раз о нём не говорит')
+t.calm(6, 12).run(1, 130); n = play(t, t.t + 1); ck(n and W()['on'] and W()['id'] == keep and said() == ['Volatility, strong'], 'следующий ход: позвала снова, без нового нажатия')
+t.calm(50, 12).run(1, 60); ck(play(t, t.t + 1) and len(said()) == 1, 'и третий')
+V.press(dict(cmd='off')); t.calm(50, 12).run(1, 60); at(t, t.t + 1); ck(not V.state()['on'] and said() == [], 'выключил сам: молчит')
+kinds = [json.loads(x)['kind'] for x in (V.HOME / 'log.jsonl').read_text(encoding='utf-8').splitlines()]; ck(kinds == ['auto', 'call', 'call', 'call', 'off'], 'в журнале каждый звонок: ' + ', '.join(kinds))
+
+e = int(datetime(2026, 11, 4, 17, 0, tzinfo=V.NY).timestamp()); fresh(); t = Tape(e - 3 * 3600).calm(180, 12); clock[0] = e - 60; at(t, clock[0]); V.press(dict(cmd='auto'))
+for clock[0] in range(e, e + 3600, 60): V.tick()
+ck(W()['on'] and said() == [], 'биржа закрылась на час: не выключилась и молчит'); t.hole(60)
+for clock[0] in range(e + 3600, e + 3600 + 900, 5): V.tick()
+ck(W()['on'] and said() == ['Volatility, no candles'], 'в 18:00 свечей нет (праздник): один раз сказала об этом')
+clock[0] = e + 86400 + 1800; V.tick(); clock[0] = e + 86400 + 3600; V.tick(); ck(said() == [], 'через сутки свечей всё нет: не говорит, что они вернулись')
+t.hole(1440).calm(15, 12).run(1, 46).calm(1, 12)
+for clock[0] in range(clock[0], t.t + 1, 5): V.observe('NQ', feed(t.rows, clock[0])); V.tick()
+ck(W()['on'] and said() == ['Volatility, candles are back', 'Volatility'], 'свечи вернулись: сказала и позвала на первый же ход')
+
+fresh(); t = Tape().calm(180, 12); press(t); t.calm(5, 12).run(1, 46).calm(90, 12); at(t, t.t + 1)
+ck(W()['on'] and said() == [], 'ноутбук спал полтора часа: о ходе, который прошёл за это время, не зовёт'); t.run(1, 46); ck(play(t, t.t + 1) == 1 and said() == ['Volatility'], 'а на ход после пробуждения зовёт')
+fresh(); t = Tape().calm(180, 12); press(t); t.calm(5, 12).run(1, 46).calm(8, 12); at(t, t.t + 1); ck(said()[0].startswith('Volatility was at'), 'свечи опоздали на восемь минут: сказала, когда был ход')
+fresh(); t = Tape().calm(180, 12); press(t); V._save(); t.calm(5, 12).run(1, 46).calm(60, 12); V._w = None; V._m1.clear(); clock[0] = t.t + 1; V.load(); at(t, t.t + 1)
+ck(W()['on'] and said() == [], 'сервер стоял час: ждёт дальше, о прошедшем не зовёт')
+fresh(); t = Tape().calm(29 * 60, 12); press(t); W()['after'] = t.rows[60][0]; z = time.perf_counter(); V._check(); z = time.perf_counter() - z; ck(z < .15 and W()['on'], f'после суток ожидания один опрос занимает {z * 1000:.0f} мс')
+
 # ---------- прямоугольник ----------
 fresh(); t = Tape().calm(150, 12).calm(16, 40).calm(12, 12); s = press(t); a = W()['now']['u']
 box = dict(cmd='on', ta=wall(t.t - 10 * 60), tb=wall(t.t), box='b1'); s = press(t, **box)
 ck(s['on'] and not s['auto'] and a > 12 and s['u'] == 12 and s['say'].startswith('Ваш рейндж с '), f'свой рейндж: тряска левее его края в мерку не входит ({a:g} → 12)')
-t.calm(2, 12).run(1, 46); ck(play(t, t.t + 1) == 3, 'по своему рейнджу позвала'); s = V.press(dict(cmd='again')); ck(s['on'] and W()['a'], '«Пусто, жду дальше»: ждёт с тем же рейнджем')
-e = int(datetime(2026, 11, 4, 16, 50, tzinfo=V.NY).timestamp()); fresh(); t = Tape(e - 3 * 3600).calm(180, 12); press(t); t.run(1, 46); play(t, t.t + 1); clock[0] = e + 900; s = V.press(dict(cmd='again'))
-ck('refused' in s and not s['on'], '«Пусто, жду дальше» в закрытом рынке: отказ словами')
+t.calm(2, 12).run(1, 46); ck(play(t, t.t + 1) == 3, 'по своему рейнджу позвала'); s = V.state(); ck(s['on'] and s['auto'] and not s['box'] and not s['say'].startswith('Ваш'), 'после звонка ждёт дальше уже без рейнджа: он был нарисован для этого хода')
 fresh(); t = Tape().calm(180, 12); ck('refused' in press(t, cmd='on', ta=wall(t.t - 5 * 60), tb=wall(t.t), box='b2'), 'в прямоугольнике мало свечей: отказ словами')
 ck('refused' in press(t, cmd='on', ta=wall(t.t - 90 * 60), tb=wall(t.t - 40 * 60), box='b3'), 'старый рейндж: отказ словами')
 
@@ -151,7 +174,6 @@ STORE[0] = five(((2, 1, 144), (1, 1, 144))); clock[0] += 61; ck(V._day('NQ', clo
 STORE[0] = five(); clock[0] += 61; ck(V._day('NQ', clock[0]) == DAY, 'пятиминутки появились: мерка дня уже из них')
 fresh({}); t = Tape().calm(40, 4); s = press(t); t.run(2, 9); ck(s['u'] == 4 and play(t, t.t + 1) and not W()['call']['strong'], 'нет и суток минуток: мерка только по последним, «сильно» не говорит')
 fresh(); t = Tape().calm(100, 12); at(t, t.t + 3000); ck('refused' in V.press(dict(cmd='auto', instrument='NQ')), 'свечи не идут: отказ словами')
-fresh(); t = Tape().calm(180, 12); press(t); t.run(1, 46); play(t, t.t + 1); clock[0] += 600; s = V.press(dict(cmd='again')); ck('refused' in s and not s['on'], '«Пусто, жду дальше», а свечи не идут: отказ словами')
 
 o = int(datetime(2026, 11, 4, 18, 0, tzinfo=V.NY).timestamp())
 fresh(); t = Tape(o - 3 * 3600).calm(120, 12); t.hole(60); clock[0] = o + 20; V.observe('NQ', feed(t.rows, clock[0])); s = V.press(dict(cmd='auto', instrument='NQ'))
