@@ -212,7 +212,7 @@ class Handler(SimpleHTTPRequestHandler):
             if url.path == '/api/volatility':
                 # operator 23.12: the state of the button Volatility (lab/volatility.py)
                 import volatility
-                return self.json(volatility.state(params.get('instrument') if params.get('instrument') in volatility.TICK else 'NQ'))
+                return self.json(volatility.state())
             if url.path == '/api/clusters':
                 # operator 09.12: the bands of TradingView's script «Кластеры DR» for the eye of 23.5 (lab/clusters235.py)
                 import clusters235

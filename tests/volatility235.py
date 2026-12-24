@@ -13,7 +13,7 @@ import volatility as V
 import hh1
 
 done = []
-def W(inst='NQ'): return V._ws.get(inst)
+def W(): return V._w
 def ck(ok, name):
     if not ok: raise SystemExit('НЕ ПРОШЛО: ' + name)
     done.append(name); print('ok  ' + name)
@@ -35,7 +35,7 @@ STORE = [five()]
 hh1._load = lambda inst: ({}, STORE[0])
 
 def fresh(m5=None):
-    V.HOME = Path(tempfile.mkdtemp()); V._ws.clear(); V._m1.clear(); V._days.clear(); V._threads[:] = [1]; STORE[0] = five() if m5 is None else m5; said()
+    V.HOME = Path(tempfile.mkdtemp()); V._w = None; V._m1.clear(); V._days.clear(); V._threads[:] = [1]; STORE[0] = five() if m5 is None else m5; said()
 
 def said():
     out = []
@@ -63,10 +63,10 @@ def at(tape, t, inst='NQ'): clock[0] = t; V.observe(inst, feed(tape.rows, t))
 
 def play(tape, until, inst='NQ', step=5):
     """До звонка: возвращает номер минутки звонка от нажатия (1 — первая после него) или None."""
-    start = W(inst)['after']
+    start = W()['after']
     while clock[0] <= until:
         at(tape, clock[0], inst)
-        if not W(inst)['on']: return round((W(inst)['call']['t'] - start) / 60)
+        if not W()['on']: return round((W()['call']['t'] - start) / 60)
         clock[0] += step
     return None
 
@@ -133,16 +133,16 @@ fresh(); t = Tape().calm(180, 12); ck('refused' in press(t, cmd='on', ta=wall(t.
 ck('refused' in press(t, cmd='on', ta=wall(t.t - 90 * 60), tb=wall(t.t - 40 * 60), box='b3'), 'старый рейндж: отказ словами')
 
 # ---------- жизнь на сервере ----------
-fresh(); t = Tape().calm(180, 12); press(t); V._save(); t.calm(3, 12).run(1, 46).calm(4, 12); keep = W()['id']; V._ws.clear(); V._m1.clear(); clock[0] = t.t + 1; V.load()
+fresh(); t = Tape().calm(180, 12); press(t); V._save(); t.calm(3, 12).run(1, 46).calm(4, 12); keep = W()['id']; V._w = None; V._m1.clear(); clock[0] = t.t + 1; V.load()
 ck(W()['on'] and W()['id'] == keep, 'перезапуск сервера: ждёт дальше'); at(t, t.t + 1)
 ck(W()['call'] and W()['call']['late'] and said()[-1].startswith('Volatility was at 12 04'), 'ход прошёл, пока сервер стоял: сказала, когда он был')
-fresh(); t = Tape().calm(180, 12); press(t); V._save(); t.calm(2, 12).run(1, 46).calm(12, 12).run(1, 70); V._ws.clear(); V._m1.clear(); clock[0] = t.t + 1; V.load(); at(t, t.t + 1)
+fresh(); t = Tape().calm(180, 12); press(t); V._save(); t.calm(2, 12).run(1, 46).calm(12, 12).run(1, 70); V._w = None; V._m1.clear(); clock[0] = t.t + 1; V.load(); at(t, t.t + 1)
 ck(W()['call']['t'] == t.t - 60 and not W()['call']['late'] and said() == ['Volatility, strong'], 'пока сервер стоял, прошёл один ход, сейчас идёт другой: звонит нынешний, а не старый')
-V._ws.clear(); clock[0] += 60; V.load(); ck(said()[0].startswith('Volatility was at'), 'сервер упал между звонком и голосом: после запуска сказала')
-V._heard(W()['id']); V._ws.clear(); V.load(); ck(said() == [], 'сказанный звонок после запуска не повторяется')
+V._w = None; clock[0] += 60; V.load(); ck(said()[0].startswith('Volatility was at'), 'сервер упал между звонком и голосом: после запуска сказала')
+V._heard(W()['id']); V._w = None; V.load(); ck(said() == [], 'сказанный звонок после запуска не повторяется')
 
 OLD = dict(id='NQ-1', on=True, instrument='NQ', box='', a=T0 - 900, b=T0 - 60, after=T0 - 60, auto=True, wait=False, pressed_at=clock[0], total=6., call=dict(t=T0, at=T0, k=6.1, u=9., n=20, parts=[2, 2, 2], fvg=0, late=False), why=None, stale=False, again=0)
-V._write(V.HOME / 'state.json', json.dumps(OLD)); V._ws.clear(); V.load(); s = V.state(); ck(W()['on'] and W()['a'] is None and 'call' not in s, 'запись прежнего правила (одна на все инструменты) читается')
+V._write(V.HOME / 'state.json', json.dumps(OLD)); V._w = None; V.load(); s = V.state(); ck(W()['on'] and W()['a'] is None and 'call' not in s, 'запись прежнего правила (одна на все инструменты) читается')
 json.dumps(V.state())
 
 fresh({}); t = Tape().calm(140, 10).calm(60, 3); s = press(t); t.calm(5, 3).run(3, 6).calm(5, 3)
@@ -159,18 +159,18 @@ ck(s['on'] and 'refused' not in s, 'первая минута после отк�
 fresh(five(((7, 1, 144), (6, 1, 144), (5, 1, 144), (2, 3, 144), (1, 3, 144), (0, 3, 144)))); clock[0] = o + 600
 ck(V._day('NQ', o - 60) == DAY and V._day('NQ', o + 60) == 3 * DAY, 'у каждой минуты мерка своей сессии: в 18:00 сегодняшний день становится прошлым')
 
-fresh(); t = Tape().calm(180, 12); s = press(t, instrument='YM'); t.run(1, 46); ck(s['instrument'] == 'YM' and play(t, t.t + 1, 'YM') == 1, 'YM: то же правило')
-ck(said() == ['Volatility, Y M'], 'голос называет инструмент, если это не NQ')
+fresh(); t = Tape().calm(180, 12); at(t, t.t + 1); at(t, t.t + 1, 'YM'); s = V.press(dict(cmd='auto', instrument='YM')); ck(s['on'] and s['instrument'] == 'NQ' and 'YM' not in V._m1, 'нажата в окне YM: слушает всё равно NQ (решение владельца 24.12)')
 d = V.press(dict(cmd='draw')); ck(d['draw'] == clock[0], 'квадратик: просьба дать прямоугольник')
-fresh(); t = Tape().calm(180, 12); at(t, t.t + 1, 'YM'); press(t); a = V.press(dict(cmd='auto', instrument='YM')); b = V.press(dict(cmd='off', instrument='YM'))
-ck(a['on'] and a['instrument'] == 'YM' and not b['on'] and V.state()['on'] and V.state('ES') == dict(ok=True, on=False, draw=V._draw, instrument='ES'), 'включить и выключить YM: ожидание по NQ не тронуто (24.12 в 5:55 клик в окне YM выключил NQ)')
-V.press(dict(cmd='auto', instrument='YM')); V._save(); V._ws.clear(); V.load(); ck(W()['on'] and W('YM')['on'], 'перезапуск: оба ожидания на месте')
-t.run(1, 46); at(t, t.t + 1); at(t, t.t + 1, 'YM'); ck(said() == ['Volatility', 'Volatility, Y M'], 'ждут оба: каждый звонит своим именем')
+V._save(); w = dict(W()); V._write(V.HOME / 'state.json', json.dumps(dict(NQ=w, YM=dict(w, id='YM-1', instrument='YM')))); V._w = None; V.load(); ck(W()['id'] == w['id'], 'запись, где ожиданий было три: осталось NQ')
+V._write(V.HOME / 'state.json', json.dumps(dict(w, id='YM-1', instrument='YM'))); V._w = None; V.load(); ck(W() is None and not V.state()['on'], 'прежнее ожидание по YM не продолжается')
 
+import io, struct, wave
+w = wave.open(io.BytesIO(V.chime())); x = struct.unpack(f'<{w.getnframes()}h', w.readframes(w.getnframes())); ck(1.5 < len(x) / w.getframerate() < 2 and .8 * 32767 < max(map(abs, x)) < 32767 and abs(x[0]) < 50 and abs(x[-1]) < 50, 'сигнал: меньше двух секунд, громкий, без перегруза и щелчков по краям')
 heard = []                                                                 # сам голос, без звука: подставные колонка и сигнал
 class Host:
     def say(s, args): heard.append(args[args.index('-Say') + 1])
-sys.modules['dr_voice'] = SimpleNamespace(_Host=Host, _journal=lambda *a: None); V._beep = lambda: None; V.time = SimpleNamespace(sleep=lambda s: None, time=time.time)
+sys.modules['dr_voice'] = SimpleNamespace(_Host=Host, _journal=lambda *a: None); bells = []; V._beep = lambda: bells.append(1); V.time = SimpleNamespace(sleep=lambda s: None, time=time.time)
 fresh(); t = Tape().calm(180, 12); press(t); t.run(1, 46); play(t, t.t + 1); threading.Thread(target=V._say_loop, daemon=True).start(); end = time.time() + 5
-while len(heard) < 3 and time.time() < end: time.sleep(.02)
-ck(heard == ['Volatility'] * 3 and json.loads((V.HOME / 'state.json').read_text(encoding='utf-8'))['NQ']['call']['said'], 'голос: один звонок произнесён три раза подряд, и записано, что он прозвучал'); print(len(done), 'проверок')
+while not heard and time.time() < end: time.sleep(.02)
+time.sleep(.5)                                                            # second and third would have come by now
+ck(heard == ['Volatility'] and bells == [1] and json.loads((V.HOME / 'state.json').read_text(encoding='utf-8'))['call']['said'], 'голос: один сигнал и одно слово, и записано, что он прозвучал'); print(len(done), 'проверок')

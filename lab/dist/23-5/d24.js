@@ -11163,7 +11163,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = 'cdb524734c8b';
+  const BUILD235 = '97ebdec265a0';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -13109,8 +13109,7 @@
   // made a strong move, then the button is off (his decision 00:54). The page only hands over the rectangle's edges in time
   // and shows the state; closing the tab changes nothing. While it waits, the edges of the same rectangle may be moved.
   // After an empty call one press on «Пусто, жду дальше» waits on with the same rectangle.
-  // Operator 24.12: each instrument waits by itself. The button used to be one for all the windows: a press in the window of YM
-  // switched off the watch of NQ, and at six o'clock nobody was listening to NQ.
+  // Operator 24.12: only NQ. The button is the same one in the window of any instrument.
   // Nothing is written over the chart: a word next to the button, the numbers in its hint, a short message on a press.
   // Operator 23.12, later: Volatility pressed = on at once, the server takes the measure itself (the minutes right before the
   // move); the small square next to it = the rectangle in hand, his own range cuts that measure when it is drawn. The circle V
@@ -13150,14 +13149,14 @@
   }
   async function volatilityPoll235() {
     try {
-      const r = await fetch('/api/volatility?instrument=' + A.inst, { cache: 'no-store' });
+      const r = await fetch('/api/volatility', { cache: 'no-store' });
       if (!r.ok) throw new Error(String(r.status));
       volatilityTake235(await r.json());
     } catch (_) { VOL235.err++; volatilityPaint235(); }
   }
   async function volatilitySend235(q) {
     try {
-      const r = await fetch('/api/volatility', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ instrument: A.inst, ...q }) });
+      const r = await fetch('/api/volatility', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q) });
       const s = await r.json();
       if (!r.ok) throw new Error(s.error || String(r.status));
       volatilityTake235(s);
@@ -13175,23 +13174,23 @@
     const a = annotation235, old = VOL235.box || VOL235.s && VOL235.s.box;
     VOL235.box = q.id;
     if (old && old !== q.id && a.list.some(d => d.id === old)) { a.list = a.list.filter(d => d.id !== old); annotationSave235(); annotationUI235(); redraw(); }   // one Volatility rectangle at a time
-    volatilitySend235({ cmd: 'on', instrument: a.inst, ta: q.a.t + a.off, tb: q.b.t + a.off, box: q.id });
+    volatilitySend235({ cmd: 'on', ta: q.a.t + a.off, tb: q.b.t + a.off, box: q.id });
   }
   function volatilitySaved235() {
     const s = VOL235.s, a = annotation235;
-    if (!s || !s.on || !s.box || s.instrument !== a.inst) return;
+    if (!s || !s.on || !s.box) return;
     const q = a.list.find(d => d.id === s.box);
     if (!q) return;                                         // the rectangle is wiped off the chart: the watch goes on
     const ta = Math.min(q.a.t, q.b.t) + a.off, tb = Math.max(q.a.t, q.b.t) + a.off;
     if (Math.abs(ta - s.ta) < .01 && Math.abs(tb - s.tb) < .01) return;
     clearTimeout(VOL235.tm);
-    VOL235.tm = setTimeout(() => volatilitySend235({ cmd: 'on', instrument: a.inst, ta, tb, box: q.id }), 400);
+    VOL235.tm = setTimeout(() => volatilitySend235({ cmd: 'on', ta, tb, box: q.id }), 400);
   }
   dom('volb').onclick = () => {
     if (VOL235.s && VOL235.s.on) { volatilitySend235({ cmd: 'off' }); return; }
     if (A.src !== 'live') { volatilityToast235('Volatility работает только на сегодняшнем живом дне'); return; }
     if (VOL235.arm) annotationTool235('select');
-    volatilitySend235({ cmd: 'auto', instrument: A.inst });
+    volatilitySend235({ cmd: 'auto' });
   };
   function volatilityArm235() { annotationTool235('box'); VOL235.arm = true; volatilityArmTell235(true); volatilityPaint235(); }
   dom('volr').onclick = () => {
