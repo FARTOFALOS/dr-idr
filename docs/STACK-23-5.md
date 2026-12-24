@@ -222,8 +222,9 @@ forming waiting noconf confirmed broken done; only closed M5 confirm or break). 
 - `lab/trades.py` — trade journal from a COPY of NinjaTrader's sqlite (never writes to NinjaTrader) →
   `lab/.runtime/trades/` (private); prop vs Sim101.
 - `lab/nt_market_archive.py` — NinjaTrader M1 archive (NQ ES YM + micros) → `lab/.runtime/nt-market/`.
-- `lab/circles90.py` + `lab/tv_circles90.mjs` — reads the script-90 3-6-9 circles after a 3/6/9 minute, speaks a new
-  green one.
+- `lab/circles90.py` + `lab/tv_circles90.mjs` — reads the script-90 3-6-9 circles after a 3/6/9 minute and after each
+  5-min close (17.12), re-reads a pane «90» is still recalculating, speaks a new green one
+  ([VOICE-CIRCLES90.md](VOICE-CIRCLES90.md), `tests/circles90_timing.py`).
 - `lab/contract.py` — the SC-1.1 gate: every number of the page is a registered quantity, re-derived by the server
   (`contract/`).
 
@@ -567,7 +568,7 @@ WebSocket. In-page API: `window.TradingViewApi` — `_chartWidgetCollection.getA
 `getAllStudies()`, `getStudyById(id).isVisible()/setVisible()`, `layoutId()`, `_chartApiInstance`.
 
 Readers: candles (3.3, read-only); script-90 circles (`lab/tv_circles90.mjs` + `lab/circles90.py`: labels of style
-`cir` of the study «90min Cycle Extremes» on 1/5-min panes, read 3 s after a minute whose root is 3/6/9; active = opaque,
+`cir` of the study «90min Cycle Extremes» on 1/5-min panes, read 3 s after a minute whose root is 3/6/9 and after each 5-min close (17.12); active = opaque,
 not grey). The strong RIZ, yellow and white (18.12, drawn as on TradingView since 23.12; `lab/tv_riz.mjs` + `lab/riz235.py`, `GET
 /api/riz`): the boxes of every visible study «RIZ…» on NQ / ES / YM panes, read only while 23.5 asks (every 10 s). RIZ has
 no labels: its digits (the RIZ's own timeframe) are the text of a second, transparent box of the same top and bottom.
