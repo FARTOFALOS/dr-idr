@@ -58,8 +58,10 @@ def _frame(raw):
     stamp = pd.Timestamp(raw['fetched_at']).tz_convert('America/New_York')
     day = (stamp + pd.Timedelta(hours=6)).normalize()
     now = (stamp - day).total_seconds() / 60
-    bars = [[(pd.Timestamp(x[0], unit='s', tz='UTC').tz_convert('America/New_York') - day).total_seconds() / 60, *x[1:5]]
-            for x in raw['bars']]
+    # 24.12: a pandas time per candle cost ~0.08 s per instrument on every ask of «Сводка» under the evening load; the
+    # minutes from the day's start are the same difference of unix seconds
+    d0 = day.timestamp()
+    bars = [[(x[0] - d0) / 60, *x[1:5]] for x in raw['bars']]
     closed = [b for b in bars if b[0] + 5 <= now]
     forming = bars[-1] if bars and bars[-1][0] <= now < bars[-1][0] + 5 else None
     return stamp, day, now, closed, forming

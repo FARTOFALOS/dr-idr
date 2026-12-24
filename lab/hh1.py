@@ -23,6 +23,7 @@ import os
 import threading
 import time
 from datetime import datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -68,15 +69,21 @@ def feed(inst, minute_bars, m5_bars, now=None):
             except OSError: pass
 
 
+# 24.12: the pages ask for the 1HH every 2 s and each answer put ~24 000 bar times through the time zone; under the
+# evening load this one route held the interpreter ~30 s a minute and every other answer of 23.5 waited behind it
+# («локальный сервер не отвечает» on the second screen). The two pure functions keep what they already computed.
+@lru_cache(maxsize=20000)
 def session_day(t):
     """The CME trading day of a moment: 18:00 ET opens the next day's session."""
     return (datetime.fromtimestamp(t, NY) + timedelta(hours=6)).date()
 
 
+@lru_cache(maxsize=64)
 def _day_start(day):
     return datetime(day.year, day.month, day.day, tzinfo=NY) - timedelta(hours=6)
 
 
+@lru_cache(maxsize=50000)
 def bar_key(t, minutes):
     """(session day, index of the bar inside the session) of the bar of `minutes` that holds moment t."""
     day = session_day(t)
@@ -180,23 +187,37 @@ def state(inst, now=None):
 
 
 _page = {}
+_cells = {}
 
 
 def for_page(now=None):
     # operator 08.12 «максимально быстро»: the pages ask every 2 s; the answer changes only when a poll wrote the store
-    # (every 5 s) or a minute turns, so it is kept until then
+    # (every 5 s) or a minute turns, so it is kept until then. 24.12: kept per instrument — the three stores are written
+    # at different moments, so one key for all three recomputed all three on almost every ask
     if now is None:
-        key = (tuple(_path(i).stat().st_mtime if _path(i).exists() else 0 for i in INSTRUMENTS), int(time.time() // 60))
-        if _page.get('key') != key: _page.update(key=key, value=_for_page(time.time()))
+        now = time.time()
+        minute = int(now // 60)
+        cells = {}
+        for inst in INSTRUMENTS:
+            key = (_path(inst).stat().st_mtime if _path(inst).exists() else 0, minute)
+            c = _cells.get(inst)
+            if not c or c[0] != key: c = _cells[inst] = (key, state(inst, now))
+            cells[inst] = c[1]
+        key = tuple(_cells[i][0] for i in INSTRUMENTS)
+        if _page.get('key') != key: _page.update(key=key, value=_wrap(now, cells))
         return _page['value']
     return _for_page(now)
 
 
-def _for_page(now):
+def _wrap(now, cells):
     day = session_day(now)
     # day0 = midnight ET of the session's date: the page's minutes are counted from it (as the voice journal's)
     return dict(now=now, day=str(day), day0=datetime(day.year, day.month, day.day, tzinfo=NY).timestamp(), tfs=[tf for tf, _ in TFS],
-                cells={inst: state(inst, now) for inst in INSTRUMENTS})
+                cells=cells)
+
+
+def _for_page(now):
+    return _wrap(now, {inst: state(inst, now) for inst in INSTRUMENTS})
 
 
 COLOUR = {-1: 'red', 1: 'green'}

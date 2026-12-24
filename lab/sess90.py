@@ -46,6 +46,9 @@ def lines(d):
     are placed as the screen places that day (one day before today's minute 0); older ones at -100000 (off the left)."""
     b, et, D = d["b"], d["et"], d["D"]
     if not len(b): return []
+    # 24.12: et[i] one by one boxed a pandas time per candle (0.26 s of the 0.42 s of each /api/d24/day under the evening
+    # load); the same Timestamps taken once in bulk
+    ets = list(et)
     prev = None                                   # the previous trading day the screen shows before today's 18:00 ET
     for back in range(1, 6):
         P = D - pd.Timedelta(days=back)
@@ -62,12 +65,12 @@ def lines(d):
         return -100000
 
     out, cur = [], None
-    first_t = et[0]
+    first_t = ets[0]
     # the first session of the file is whole only if the file starts at the week's open (Sunday 18:00 ET)
     whole_first = first_t.weekday() == 6 and first_t.hour * 60 + first_t.minute == 1080
     prev_t = None
     for i in range(len(b)):
-        t = et[i]
+        t = ets[i]
         h, l = float(b[i, 2]), float(b[i, 3])
         s = slot_of(t.hour * 60 + t.minute)
         changed = cur is None or s != cur["slot"] or (t - prev_t) > GAP
