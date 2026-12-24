@@ -11163,7 +11163,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '5d553a056627';
+  const BUILD235 = 'cdb524734c8b';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -13109,6 +13109,8 @@
   // made a strong move, then the button is off (his decision 00:54). The page only hands over the rectangle's edges in time
   // and shows the state; closing the tab changes nothing. While it waits, the edges of the same rectangle may be moved.
   // After an empty call one press on «Пусто, жду дальше» waits on with the same rectangle.
+  // Operator 24.12: each instrument waits by itself. The button used to be one for all the windows: a press in the window of YM
+  // switched off the watch of NQ, and at six o'clock nobody was listening to NQ.
   // Nothing is written over the chart: a word next to the button, the numbers in its hint, a short message on a press.
   // Operator 23.12, later: Volatility pressed = on at once, the server takes the measure itself (the minutes right before the
   // move); the small square next to it = the rectangle in hand, his own range cuts that measure when it is drawn. The circle V
@@ -13148,14 +13150,14 @@
   }
   async function volatilityPoll235() {
     try {
-      const r = await fetch('/api/volatility', { cache: 'no-store' });
+      const r = await fetch('/api/volatility?instrument=' + A.inst, { cache: 'no-store' });
       if (!r.ok) throw new Error(String(r.status));
       volatilityTake235(await r.json());
     } catch (_) { VOL235.err++; volatilityPaint235(); }
   }
   async function volatilitySend235(q) {
     try {
-      const r = await fetch('/api/volatility', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q) });
+      const r = await fetch('/api/volatility', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ instrument: A.inst, ...q }) });
       const s = await r.json();
       if (!r.ok) throw new Error(s.error || String(r.status));
       volatilityTake235(s);

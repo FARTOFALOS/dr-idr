@@ -4,21 +4,23 @@ He presses Volatility when the market has gone quiet and walks away. The server 
 right after the close of the minute on which the market has made a strong move; then the button switches itself off (his
 decision, 23.12 00:54).
 
-The rule, rewritten on 23.12 in the evening: «звук срабатывает … не в сильно адекватных ситуациях, а в моменты, когда была
-волатильность, он молчал … полностью пересмотрели его алгоритм». The first rule compared the last three minutes with the
-ordinary minute of the range and with nothing else: in a dead market it called on nothing, after a busy hour its measure stayed
-too coarse, and a run of nine minutes passed in silence. Now:
+The rule. 23.12, evening: «звук срабатывает … не в сильно адекватных ситуациях, а в моменты, когда была волатильность, он молчал».
+24.12: «в 6.00 было супер движение … создай какой-то иной вид алгоритма подсчета, потому что мы пропускаем движение». The rule of
+23.12 measured every move by the last five days only: on the quiet morning before Christmas the minutes were half as wide, and it
+was deaf from 00:24 to 06:11. Now a move calls for either of two reasons:
   move    the height of the last n closed minutes, n = 1..SPAN, all of them after the press (the gap from the previous
           close counts): one very long candle, two or three wide ones, or a run of up to ten minutes. Direction does not count;
-  u       the ordinary minute before that move: the median range of the BACK minutes that stand right before it, held between
-          FLOOR and CEIL of the market's ordinary minute of the last DAYS sessions: a stir in a dead market is not a move,
-          and a move that is big for these days calls even in the middle of a loud hour;
-  call    the move is at least SHORT ordinary minutes, and at least LONG * sqrt(n) of them when it took longer: moves of
-          different length are then equally rare;
+  u       the ordinary minute before that move: the median range of the BACK minutes that stand right before it, not above
+          CEIL of the market's ordinary minute of the last DAYS sessions (a loud hour does not make the button deaf);
+  record  (24.12) the market against itself: the move is higher than every move of the same n minutes over the RECORD minutes
+          before it, and at least SHORT ordinary minutes, LONG * sqrt(n) of them when it took longer. No other day is asked;
+  big     (23.12) the move is as many ordinary minutes, u being held above FLOOR of the ordinary minute of the last days:
+          big for these days, it calls even when the last RECORD minutes saw a bigger one;
   strong  the move is at least STRONG ordinary minutes of the last days: after such a move the market usually stays alive.
 His own rectangle only cuts the measure on the left: the minutes before its edge (the jerk before the range) do not count in u.
 An FVG on the call is only named by the voice: as a condition it made the calls worse in every form tried.
-What was measured and what was not: docs/VOLATILITY.md; the study itself: FARTOFALOS/volatility-indicator, research/2026-12-23-reaudit.
+What was measured and what was not: docs/VOLATILITY.md; the study itself: FARTOFALOS/volatility-indicator, research/2026-12-23-reaudit and 2026-12-24-record.
+Every instrument has its own watch (24.12): a press in the window of YM used to switch off the watch of NQ without a word.
 
 Rules not to break (audit of 23.12, section 5): only closed minutes; every minute after the press is read again on every poll
 (a late or a corrected minute is not lost); a missing minute is never glued; the state is on disk, so a restart goes on
@@ -47,7 +49,8 @@ TICK = dict(NQ=.25, ES=.25, YM=1.)
 SHORT, LONG = 3.6, 1.8   # a move that calls, in ordinary minutes: 3.6 for 1-4 minutes, 1.8 * sqrt(n) for longer ones
 SPAN = 10                # minutes: the longest move looked at
 BACK = 30                # minutes right before the move whose median is the ordinary minute
-FLOOR, CEIL = .9, 1.5    # ... held between these shares of the ordinary minute of the last days: a dead market does not call, a loud hour does not make it deaf
+FLOOR, CEIL = .9, 1.5    # shares of the ordinary minute of the last days: «big» is measured from FLOOR up, no measure is above CEIL
+RECORD = 45              # minutes before the move that must not hold a bigger one of the same length
 DAYS, WORK = 5, (4, 16)  # sessions behind (three at least), hours of New York (11:00-23:00 Kyiv: the hours he works)
 M5 = 2.35                # an ordinary five-minute candle in ordinary minutes (2015-2018: NQ 2.38, YM 2.40, ES 2.17)
 STRONG = 5.              # ordinary minutes of the last days: from here the voice says «strong»
@@ -63,7 +66,7 @@ SILENT = 'Минутные свечи не идут: биржа закрыта �
 _lock = threading.RLock()
 _m1 = {}           # instrument -> {minute open, unix s: [o, h, l, c]}, closed minutes only
 _days = {}         # (instrument, session) -> (the ordinary minute of the DAYS sessions before it, when it was read, read from the store)
-_w = None          # the watch (dict) or None: it survives switching off, so the page can show the last call
+_ws = {}           # instrument -> its watch (dict): it survives switching off, so the page can show the last call
 _draw = 0.         # when the circle V asked for the rectangle (cmd 'draw'): an open page of 23.5 takes it in hand
 _say = queue.Queue()
 _threads = []
@@ -99,36 +102,58 @@ def scan(m1, after, day, left=None, tick=.25):
     """(call, now, peak). m1 {minute open: [o, h, l, c]}, closed minutes; after: the last minute before the press;
     day(t): the ordinary minute of the last days for minute t, 0 = unknown; left: the left edge of his rectangle.
     call  the first minute after the press that ends a move big enough, by the fewest minutes that suffice, or None;
-    now   what the next move has to beat (u) and how near the last minute was (k = 1 calls);
+    now   the ordinary minute now (u), the heights that would call from here in 1, 3 and SPAN minutes (need), how near the last minute was (k = 1 calls);
     peak  the nearest miss of the wait: the journal keeps it, so that a silence can be judged afterwards."""
     ts = sorted(t for t in m1 if left is None or t >= left)
-    first = bisect_right(ts, after); top, bot, size = {}, {}, []
-    for i in range(max(0, first - BACK), len(ts)):
+    first = bisect_right(ts, after); back = max(0, first - max(BACK, RECORD + SPAN)); top, bot, size = {}, {}, []
+    for i in range(back, len(ts)):
         o, h, l, c = m1[ts[i]]; p = m1.get(ts[i] - 60)          # over a missing minute there is no gap to add
         top[i], bot[i] = (max(h, p[3]), min(l, p[3])) if p else (h, l)
         size.append(max(top[i] - bot[i], tick))
-    back = max(0, first - BACK); base = {}
+    base, tall = {}, {}
 
     def unit(j, t):
-        """The ordinary minute before minute number j."""
+        """The ordinary minute before minute number j: as it is, and held above FLOOR of the last days."""
         if j not in base: v = size[max(0, j - BACK - back):j - back]; base[j] = _median(v) if len(v) >= MIN_N else 0.
         v, x = base[j], day(t)
-        return min(max(v, FLOOR * x), CEIL * x) if v and x else v
+        return (min(v, CEIL * x), min(max(v, FLOOR * x), CEIL * x)) if v and x else (v, v)
+
+    def height(i, n):
+        """The height of the n minutes that end with minute number i; 0 over a hole."""
+        if i not in tall:
+            hi, lo, out = float('-inf'), float('inf'), []
+            for m in range(SPAN):
+                if i - m < back or ts[i - m] != ts[i] - 60 * m: break
+                hi, lo = max(hi, top[i - m]), min(lo, bot[i - m]); out.append(hi - lo)
+            tall[i] = out
+        return tall[i][n - 1] if n <= len(tall[i]) else 0.
+
+    def before(j, n):
+        """The highest move of n minutes that ended in the RECORD minutes before minute number j; None: too few minutes to say."""
+        a = max(back, j - RECORD)
+        return max(height(i, n) for i in range(a, j)) if j - a >= MIN_N else None
+
+    def bar(j, n, t):
+        """The height that calls, and the record it has to beat."""
+        (u, v), x = unit(j, t), max(SHORT, LONG * n ** .5); b = before(j, n)
+        return min(v * x, max(u * x, b + tick)) if b is not None else v * x, b
 
     peak = last = None
     for i in range(first, len(ts)):
-        t = ts[i]; hi, lo, last = float('-inf'), float('inf'), None
+        t = ts[i]; last = None
         for n in range(1, SPAN + 1):
             j = i - n + 1
             if j < first or ts[j] != t - 60 * (n - 1): break     # only minutes after the press, never over a hole
-            hi, lo, u = max(hi, top[j]), min(lo, bot[j]), unit(j, t)
+            u = unit(j, t)[0]
             if not u: continue
-            k = (hi - lo) / (u * max(SHORT, LONG * n ** .5)); x = dict(t=t, n=n, size=hi - lo, u=u, k=k)
-            if k >= 1: return dict(x, day=day(t), strong=bool(day(t)) and hi - lo >= STRONG * day(t), fvg=fvg(m1, t)), x, peak
+            h = height(i, n); low = u * max(SHORT, LONG * n ** .5)  # the cheap half of the rule first: a poll reads the whole wait again
+            if last and h < low * last['k']: continue
+            need, b = bar(j, n, t); k = h / need; x = dict(t=t, n=n, size=h, u=u, k=k)
+            if k >= 1: return dict(x, day=day(t), record=b is not None and h > b, strong=bool(day(t)) and h >= STRONG * day(t), fvg=fvg(m1, t)), x, peak
             if last is None or k > last['k']: last = x
         if last and (peak is None or last['k'] > peak['k']): peak = last
-    u = unit(len(ts), ts[-1]) if ts else 0.
-    return None, (dict(t=ts[-1], u=u, k=last['k'] if last else 0.) if u else None), peak
+    u = unit(len(ts), ts[-1])[0] if ts else 0.
+    return None, (dict(t=ts[-1], u=u, need=[bar(len(ts), n, ts[-1])[0] for n in (1, 3, SPAN)], k=last['k'] if last else 0.) if u else None), peak
 
 
 def fvg(m1, t):
@@ -170,15 +195,16 @@ def _clock(t):
     return datetime.fromtimestamp(t, NY).strftime('%H:%M')          # the clock of the chart
 
 
-def _words(u):
-    return f'Позову, когда цена пройдёт около {_f(SHORT * u)} п. за 1–4 минуты или {_f(LONG * SPAN ** .5 * u)} п. за {SPAN}. Обычная минутка сейчас {_f(u)} п.'
+def _words(r):
+    a, b, c = map(_f, r['need'])
+    return f"Позову, когда ход станет самым большим за {RECORD} минут: сейчас это около {a} п. за минуту, {b} п. за 3 или {c} п. за {SPAN}. Обычная минутка {_f(r['u'])} п."
 
 
-def _phrase(call, late):
-    s = 'Volatility' + (', strong' if call['strong'] else '') + (', with a gap' if call['fvg'] else '')
+def _phrase(call, late, inst='NQ'):
+    s = 'Volatility' + ('' if inst == 'NQ' else ', ' + ' '.join(inst)) + (', strong' if call['strong'] else '') + (', with a gap' if call['fvg'] else '')
     if late:
         d = datetime.fromtimestamp(call['t'] + 60, NY)
-        s = f'Volatility was at {d.hour} {d.minute:02d}'
+        s = 'Volatility' + ('' if inst == 'NQ' else ', ' + ' '.join(inst) + ',') + f' was at {d.hour} {d.minute:02d}'
     return s
 
 
@@ -193,7 +219,7 @@ def _write(path, text):
 
 
 def _save():
-    try: _write(HOME / 'state.json', json.dumps(_w, ensure_ascii=False))
+    try: _write(HOME / 'state.json', json.dumps(_ws, ensure_ascii=False))
     except OSError: pass
 
 
@@ -252,73 +278,73 @@ def _scan(w, after):
     return scan(_m1.get(inst, {}), after, lambda t: _day(inst, t), w.get('a'), TICK[inst])
 
 
-def _off(why, kind='off'):
-    global _w
-    if _w and _w.get('on'):
-        _w.update(on=False, off_at=_now(), why=why)
-        _log(kind, instrument=_w['instrument'], why=why, waited=round((_now() - _w['pressed_at']) / 60), peak=_short(_w.get('peak')))
+def _off(w, why, kind='off'):
+    if w and w.get('on'):
+        w.update(on=False, off_at=_now(), why=why)
+        _log(kind, instrument=w['instrument'], why=why, waited=round((_now() - w['pressed_at']) / 60), peak=_short(w.get('peak')))
         _save()
 
 
 # ---------- what the page asks ----------
 def press(req):
-    """{cmd: 'on', instrument, ta, tb, box} | {cmd: 'auto', instrument} | {cmd: 'draw'} | {cmd: 'again'} | {cmd: 'off'} -> state(), with `refused` when it cannot start."""
-    global _w, _draw
-    cmd = req.get('cmd')
+    """{cmd: 'on', instrument, ta, tb, box} | {cmd: 'auto', instrument} | {cmd: 'draw'} | {cmd: 'again'} | {cmd: 'off'} -> state(), with `refused` when it cannot start.
+    A command speaks to the watch of its own instrument; without one, to NQ (the circle V)."""
+    global _draw
+    cmd, inst = req.get('cmd'), req.get('instrument') or 'NQ'
+    if inst not in TICK: raise ValueError('instrument')
     with _lock:
-        if cmd == 'draw': _draw = _now(); return state()
-        if cmd == 'off': _off('выключил сам'); return state()
-        if not _threads: return dict(state(), refused='Сервер запущен без живых свечей: Volatility не сработает')
+        w = _ws.get(inst)
+        if cmd == 'draw': _draw = _now(); return state(inst)
+        if cmd == 'off': _off(w, 'выключил сам'); return state(inst)
+        if not _threads: return dict(state(inst), refused='Сервер запущен без живых свечей: Volatility не сработает')
         now = _now()
         if cmd == 'again':
-            if not _w or _w.get('on') or not _w.get('call') or now - _w['call']['at'] > AGAIN: return dict(state(), refused='Звонок был давно: нажмите Volatility заново')
-            if not market_open(now): return dict(state(), refused='Рынок закрыт')
-            m = _minutes(_w['instrument'])
-            if not m or now - max(m) - 60 > STALE: return dict(state(), refused=SILENT)
-            _log('again', instrument=_w['instrument'], call=_w['call']['t'], seconds=round(now - _w['call']['at']))
-            _w.update(on=True, after=_closed(now, max(m)), pressed_at=now, call=None, why=None, stale=False, peak=None, again=_w.get('again', 0) + 1)
-            _check(); _save(); return state()
+            if not w or w.get('on') or not w.get('call') or now - w['call']['at'] > AGAIN: return dict(state(inst), refused='Звонок был давно: нажмите Volatility заново')
+            if not market_open(now): return dict(state(inst), refused='Рынок закрыт')
+            m = _minutes(inst)
+            if not m or now - max(m) - 60 > STALE: return dict(state(inst), refused=SILENT)
+            _log('again', instrument=inst, call=w['call']['t'], seconds=round(now - w['call']['at']))
+            w.update(on=True, after=_closed(now, max(m)), pressed_at=now, call=None, why=None, stale=False, peak=None, again=w.get('again', 0) + 1)
+            _check(w); _save(); return state(inst)
         if cmd not in ('on', 'auto'): raise ValueError('cmd: on, auto, draw, again, off')
-        inst = req.get('instrument')
-        if inst not in TICK: raise ValueError('instrument')
         ta, tb = (float(req['ta']), float(req['tb'])) if cmd == 'on' else (None, None)
-        if not market_open(now): return dict(state(), refused='Рынок закрыт')
+        if not market_open(now): return dict(state(inst), refused='Рынок закрыт')
         m = _minutes(inst)
         # right after 18:00 there is no closed minute yet: the automatic measure waits for it, a rectangle has nothing to hold
-        if (not m or now - max(m) - 60 > STALE) and (cmd == 'on' or market_open(now - STALE - 60)): return dict(state(), refused=SILENT)
+        if (not m or now - max(m) - 60 > STALE) and (cmd == 'on' or market_open(now - STALE - 60)): return dict(state(inst), refused=SILENT)
         last = max(m, default=0); a = b = None; box = ''; moved = False
         if cmd == 'on':
             box = str(req.get('box') or '')[:64]
-            moved = bool(_w and _w.get('on') and box and _w.get('box') == box and _w['instrument'] == inst)   # he moved the same rectangle
+            moved = bool(w and w.get('on') and box and w.get('box') == box)   # he moved the same rectangle
             a, b = edges(ta, tb)
-            if last - b > TOUCH and not moved: return dict(state(), refused='Рейндж уже старый: обведи последние свечи')
+            if last - b > TOUCH and not moved: return dict(state(inst), refused='Рейндж уже старый: обведи последние свечи')
             b = min(b, last) if moved else last                    # «to now»
             n = sum(1 for t in m if a <= t <= b)
-            if n < MIN_N: return dict(state(), refused='Мало свечей: обведи хотя бы три пятиминутки')
-            if n < .6 * ((b - a) / 60 + 1): return dict(state(), refused='За это время нет минутных свечей: обведи рейндж поновее')
-        _w = dict(id=f'{inst}-{int(now)}', on=True, instrument=inst, box=box, ta=min(ta, tb) if a else None, tb=max(ta, tb) if a else None, a=a, b=b,
+            if n < MIN_N: return dict(state(inst), refused='Мало свечей: обведи хотя бы три пятиминутки')
+            if n < .6 * ((b - a) / 60 + 1): return dict(state(inst), refused='За это время нет минутных свечей: обведи рейндж поновее')
+        w = _ws[inst] = dict(id=f'{inst}-{int(now)}', on=True, instrument=inst, box=box, ta=min(ta, tb) if a else None, tb=max(ta, tb) if a else None, a=a, b=b,
                   after=_closed(now, last), auto=a is None, pressed_at=now, call=None, why=None, stale=False, again=0)
-        _w['warn'] = bool(last) and _scan(_w, last - 300)[0] is not None    # a move of the last five minutes: he sees it himself, the call waits for the next
-        _check()
-        _log('auto' if a is None else 'move' if moved else 'on', instrument=inst, a=a, u=round(_w['now']['u'], 3) if _w.get('now') else None, day=round(_day(inst, last), 3), warn=_w['warn'])
+        w['warn'] = bool(last) and _scan(w, last - 300)[0] is not None    # a move of the last five minutes: he sees it himself, the call waits for the next
+        _check(w)
+        _log('auto' if a is None else 'move' if moved else 'on', instrument=inst, a=a, u=round(w['now']['u'], 3) if w.get('now') else None, day=round(_day(inst, last), 3), warn=w['warn'])
         _save()
-        return state()
+        return state(inst)
 
 
-def state():
+def state(inst='NQ'):
     """What the page shows; times are unix seconds, words are ready."""
     with _lock:
-        out = dict(ok=bool(_threads), on=False, draw=_draw)
-        if not _w: return out
-        w, r = _w, _w.get('now')
+        out = dict(ok=bool(_threads), on=False, draw=_draw, instrument=inst); w = _ws.get(inst)
+        if not w: return out
+        r = w.get('now')
         out.update({k: w.get(k) for k in ('id', 'on', 'instrument', 'box', 'ta', 'tb', 'why', 'stale', 'warn', 'again', 'pressed_at', 'auto')})
-        out['say'] = _words(r['u']) if r else 'Минуток пока мало: жду, пока их наберётся.'
+        out['say'] = _words(r) if r and r.get('need') else 'Минуток пока мало: жду, пока их наберётся.'
         if w.get('a'): out['say'] = f"Ваш рейндж с {_clock(w['a'])}. " + out['say']
         if r: out.update(u=r['u'], k=r['k'], last=r['t'])
         c = w.get('call')
         if c and 'size' in c:
             out['call'] = dict({k: c[k] for k in ('t', 'at', 'n', 'size', 'k', 'strong', 'fvg', 'late')},
-                               text=f"{_clock(c['t'] + 60)} · {'сильно' if c['strong'] else 'слабо'} · {_f(c['size'])} п. за {c['n']} мин{', с разрывом' if c['fvg'] else ''}")
+                               text=f"{_clock(c['t'] + 60)} · {'сильно' if c['strong'] else f'крупнейший за {RECORD} мин' if c.get('record') else 'ход'} · {_f(c['size'])} п. за {c['n']} мин{', с разрывом' if c['fvg'] else ''}")
             out['can_again'] = not w['on'] and _now() - c['at'] <= AGAIN
         return out
 
@@ -333,53 +359,56 @@ def observe(inst, raw):
             if b[0] + 60 <= now: have[int(b[0])] = [float(x) for x in b[1:5]]       # a corrected minute replaces the first reading
         if len(have) > KEEP // 60 + 200:
             for t in [t for t in have if t < now - KEEP]: del have[t]
-        if _w and _w.get('on') and _w['instrument'] == inst: _check()
+        if (_ws.get(inst) or {}).get('on'): _check(_ws[inst])
 
 
-def _check():
+def _check(w):
     """Every minute after the press is read again: a minute that came late or was corrected still calls."""
-    call, reading, peak = _scan(_w, _w['after'])
-    _w['peak'] = peak
-    if reading: _w['now'] = reading
+    call, reading, peak = _scan(w, w['after'])
+    w['peak'] = peak
+    if reading: w['now'] = reading
     if not call: return
     now = _now(); old = lambda c: now - c['t'] - 60 > 180                            # found after a restart or a hole
     while old(call):                                                                 # several moves passed meanwhile: the last one is said, so a move of now is never lost behind them
-        later = _scan(_w, call['t'])[0]
+        later = _scan(w, call['t'])[0]
         if not later: break
         call = later
     late = old(call)
-    _w.update(call=dict(call, at=now, late=late), on=False, off_at=now, why='позвала')
-    _log('call', instrument=_w['instrument'], **_short(call), late=late, delay=round(now - call['t'] - 60, 1), waited=round((call['t'] - _w['after']) / 60))
+    w.update(call=dict(call, at=now, late=late), on=False, off_at=now, why='позвала')
+    _log('call', instrument=w['instrument'], **_short(call), late=late, delay=round(now - call['t'] - 60, 1), waited=round((call['t'] - w['after']) / 60))
     _save()
-    _say.put((_w['instrument'], _phrase(call, late), 3, _w['id']))
-    _notify(call)
+    _say.put((w['instrument'], _phrase(call, late, w['instrument']), 3, w['id']))
+    _notify(w, call)
 
 
-def _notify(call):
+def _notify(w, call):
     """The day's feed of 23.5 repeats everything the voice says (operator 03.12): the call is there too."""
     try:
         import dr_voice
-        dr_voice._journal(dict(id=f"{_w['instrument']}:volatility:{call['t']}", instrument=_w['instrument'], session='', kind='volatility',
-                               text='Volatility · ' + state()['call']['text'].split(' · ', 1)[1], closed_at=call['t'] + 60),
+        dr_voice._journal(dict(id=f"{w['instrument']}:volatility:{call['t']}", instrument=w['instrument'], session='', kind='volatility',
+                               text='Volatility · ' + state(w['instrument'])['call']['text'].split(' · ', 1)[1], closed_at=call['t'] + 60),
                           dict(fetched_at=datetime.fromtimestamp(_now(), timezone.utc).isoformat()), True)
     except Exception: pass
 
 
 def tick():
-    """Once a second: silence of the source, the end of trading, the laptop kept awake while the button waits."""
-    with _lock:
-        if not _w or not _w.get('on'): return False
-        now, inst = _now(), _w['instrument']
-        if not market_open(now): _off('рынок закрыт'); return False
-        m = _m1.get(inst) or {}
-        if now - _w.get('alive', 0) >= 60: _w['alive'] = now; _save()                # load() sees how long the server was off
-        quiet = now - max(max(m, default=0) + 60, _w['pressed_at'], _w.get('woke_at', 0))
-        if quiet > DEAD: _off('свечи не идут', 'dead'); return False
-        if quiet > STALE and not _w['stale']:
-            _w['stale'] = True; _save(); _log('stale', instrument=inst); _say.put((inst, 'Volatility, no candles', 2, None))
-        elif quiet <= STALE and _w['stale']:
-            _w['stale'] = False; _save(); _log('fresh', instrument=inst); _say.put((inst, 'Volatility, candles are back', 1, None))
-        return True
+    """Once a second: silence of the source, the end of trading, the laptop kept awake while a button waits."""
+    with _lock: return any([_alive(w) for w in _ws.values()])
+
+
+def _alive(w):
+    if not w.get('on'): return False
+    now, inst = _now(), w['instrument']
+    if not market_open(now): _off(w, 'рынок закрыт'); return False
+    m = _m1.get(inst) or {}
+    if now - w.get('alive', 0) >= 60: w['alive'] = now; _save()                      # load() sees how long the server was off
+    quiet = now - max(max(m, default=0) + 60, w['pressed_at'], w.get('woke_at', 0))
+    if quiet > DEAD: _off(w, 'свечи не идут', 'dead'); return False
+    if quiet > STALE and not w['stale']:
+        w['stale'] = True; _save(); _log('stale', instrument=inst); _say.put((inst, 'Volatility, no candles', 2, None))
+    elif quiet <= STALE and w['stale']:
+        w['stale'] = False; _save(); _log('fresh', instrument=inst); _say.put((inst, 'Volatility, candles are back', 1, None))
+    return True
 
 
 # ---------- threads ----------
@@ -414,7 +443,8 @@ def _beep():
 def _heard(id):
     """The call was said aloud at least once: a restart does not repeat it."""
     with _lock:
-        if _w and _w.get('id') == id and _w.get('call'): _w['call']['said'] = True; _save()
+        for w in _ws.values():
+            if w.get('id') == id and w.get('call'): w['call']['said'] = True; _save()
 
 
 def _say_loop():
@@ -444,18 +474,19 @@ def _say_loop():
 def load():
     """After a restart the button goes on from where it was: the minutes missed meanwhile are read on the first poll. A server
     that was off for longer (the night, a closed laptop) starts with the button off: that wait is history."""
-    global _w
     with _lock:
-        try: _w = json.loads((HOME / 'state.json').read_text(encoding='utf-8'))
-        except (OSError, ValueError): _w = None
-        if _w and _w.get('auto'): _w.update(a=None, b=None)          # a wait begun under the first rule carried an automatic range
-        if _w and _w.get('on') and _now() - max(_w.get('alive', 0), _w['pressed_at']) > DEAD: _off('сервер был выключен')
-        if _w and _w.get('on'):
-            _w['woke_at'] = _now()
-            _minutes(_w['instrument'])
-        c = _w and _w.get('call')
-        if c and 'size' in c and not c.get('said') and _now() - c['at'] < 300:       # the server went down between the call and the voice
-            _say.put((_w['instrument'], _phrase(c, True), 3, _w['id']))
+        _ws.clear()
+        try: old = json.loads((HOME / 'state.json').read_text(encoding='utf-8')) or {}
+        except (OSError, ValueError): old = {}
+        if 'id' in old: old = {old['instrument']: old}               # until 24.12 there was one watch for all the instruments
+        _ws.update(old)
+        for w in _ws.values():
+            if w.get('auto'): w.update(a=None, b=None)               # a wait begun under the first rule carried an automatic range
+            if w.get('on') and _now() - max(w.get('alive', 0), w['pressed_at']) > DEAD: _off(w, 'сервер был выключен')
+            if w.get('on'): w['woke_at'] = _now(); _minutes(w['instrument'])
+            c = w.get('call')
+            if c and 'size' in c and not c.get('said') and _now() - c['at'] < 300:   # the server went down between the call and the voice
+                _say.put((w['instrument'], _phrase(c, True, w['instrument']), 3, w['id']))
 
 
 def start():
