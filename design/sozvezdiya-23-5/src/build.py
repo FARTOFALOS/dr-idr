@@ -22,7 +22,7 @@ app = read('app.js').replace('  /*__INTEGRATION24__*/\n', read('integration.js')
 # fact forms), built by contract/tools/build.py; the page renders only these labels and checks its registry hash
 # against the server's envelopes (a contract rebuilt without rebuilding this page is reported, never ignored)
 sc11 = open(os.path.join(REPO, 'contract', 'build', 'page_registry.json'), encoding='utf-8').read().strip()
-app = app.replace('  /*__DRAWING235__*/', read('volatility235.js') + '\n' + read('drawing235.js'))
+app = app.replace('  /*__DRAWING235__*/', read('volatility235.js') + '\n' + read('voice235.js') + '\n' + read('drawing235.js'))
 app = app.replace('/*__SC11__*/null', sc11)
 # the usage journal (usage235.js, spec/DR-LAB-23-5-USAGE-TRACKER.md) names the build of the page in every event, so a
 # change of the screen can be compared before / after (operator 23.11.2026); its report page is served at /23-5/usage/

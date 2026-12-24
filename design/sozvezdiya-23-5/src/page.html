@@ -54,6 +54,18 @@ button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer
 #volm:hover{background:var(--hover)}
 #volw[hidden],#volm[hidden],#volToast[hidden]{display:none}
 #volToast{position:fixed;top:84px;left:50%;transform:translateX(-50%);max-width:min(620px,90vw);padding:7px 14px;border-radius:6px;background:rgba(24,31,42,.94);border:1px solid rgba(245,184,65,.85);color:#F7D58A;font-size:13px;z-index:40;cursor:pointer}
+/* the voice journal (operator 23.12, voice235.js): a dot and a word; red only while the microphone is on */
+#vjb{height:28px;padding:0 10px;border-radius:6px;background:var(--raised);color:var(--text);display:flex;align-items:center;gap:6px}
+#vjb i{width:8px;height:8px;border-radius:50%;background:#7C8592}
+#vjb.none{opacity:.45}
+#vjb.recording,#vjb.starting{box-shadow:inset 0 0 0 1px rgba(240,82,95,.6)}
+#vjb.recording i,#vjb.starting i{background:#F0525F}
+#vjb.paused{color:#F7D58A;box-shadow:inset 0 0 0 1px rgba(245,184,65,.6)}
+#vjb.paused i{background:#F5B841}
+#vjb.trouble{color:#FF8A92;box-shadow:inset 0 0 0 1px #FF8A92}
+#vjp{height:28px;flex:0 0 26px;padding:0;margin-left:-4px;font-size:9px;border-radius:6px;background:var(--raised);color:var(--text2)}
+#vjb:hover,#vjp:hover{background:var(--hover)}
+#vjb[hidden],#vjp[hidden]{display:none}
 #clb.on{background:rgba(126,87,194,.22);color:#E4D9FA;box-shadow:inset 0 0 0 1px rgba(160,128,220,.7)}
 #clb:disabled{opacity:.45;cursor:default}
 #clw{display:flex;gap:1px;align-items:center;margin-left:-4px}
@@ -181,6 +193,7 @@ html:not(.win235) #focb{display:none}
   <button type="button" id="clb" aria-pressed="false" aria-label="Кластеры DR"><span>Кластеры DR</span></button>
   <span id="clw" hidden aria-label="Кластеры DR по неделям"></span>
   <button type="button" id="tvcb" aria-pressed="true" aria-label="Крестик из TradingView" title="Крестик из TradingView: мышь в TradingView ставит крестик 23.5 на то же время и цену (все окна, как своя мышь). Нажмите — выключить.">TV ⌖</button>
+  <button type="button" id="vjb" class="none" aria-pressed="false"><i></i><span>Запись</span></button><button type="button" id="vjp" hidden></button>
   <div class="sp"></div>
   <div id="apibar"></div>
   <button type="button" id="dayb">История</button>
