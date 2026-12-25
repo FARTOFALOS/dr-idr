@@ -138,7 +138,8 @@ def _refs(d, raw):
         if P.weekday() > 4: continue
         m = ((et - P) / pd.Timedelta(minutes=1)).to_numpy()
         w = (m >= -360) & (m < 1020)
-        if w.any() and m[w].min() < -300:                       # the day must be there from its start
+        if not w.any(): continue                                # audit 13.12: a holiday without candles, as day_view
+        if m[w].min() < -300:                                   # the day must be there from its start
             out["PDH"], out["PDL"] = float(b[w, 2].max()), float(b[w, 3].min())
         break
     return out
