@@ -6,7 +6,8 @@ Hermetic itself: lab/ (without .runtime and dist) and tests/ are copied into a t
 with the TradingView bridge forced off (DR_TV_BRIDGE unset, no tv_bridge.json in the copy).
 
 Until 13.12.2026 tests/passive_live.py wrote live/nq_hh1.json (300 synthetic M5 through live.fetch -> hh1.feed) and
-tests/dr_voice.py wrote live/dr_voice_seen.sqlite3 (synthetic journal rows of 06.11.2026).
+tests/dr_voice.py wrote live/dr_voice_seen.sqlite3 (synthetic journal rows of 06.11.2026); until 25.12.2026
+tests/volatility235.py wrote its calls of 04–06.11.2026 there too.
 
 Run: python -B tests/runtime_hermetic.py [test.py ...]
 """
@@ -18,7 +19,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TESTS = sys.argv[1:] or ['passive_live.py', 'dr_voice.py', 'hh1_rule.py', 'usage235.py', 'trades.py', 'sweeps235.py']
+TESTS = sys.argv[1:] or ['passive_live.py', 'dr_voice.py', 'hh1_rule.py', 'usage235.py', 'trades.py', 'sweeps235.py', 'volatility235.py']
 bad, ok = [], 0
 
 

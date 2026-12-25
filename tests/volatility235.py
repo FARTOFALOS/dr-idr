@@ -11,6 +11,9 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / 'lab')]
 import volatility as V
 import hh1
+import dr_voice
+
+dr_voice.RUNTIME = Path(tempfile.mkdtemp())      # звонки теста не должны попасть в журнал голоса оператора (lab/.runtime/live)
 
 done = []
 def W(): return V._w
