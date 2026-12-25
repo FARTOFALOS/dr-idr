@@ -136,6 +136,8 @@ def state(inst, raw):
     if now < 180:
         return dict(instrument=inst, now=clk(now), profiles=out), ev
     O = _box(closed, forming, 180)
+    if O is None:   # audit 13.12 (B6): 03:00:0x, the first ODR M5 not in the file yet: the picture of 02:59, not a crash
+        return dict(instrument=inst, now=clk(now), profiles=out), ev
     c_o = [b for b in closed if 180 <= b[0] < 570]
     up_o = O['open'] >= A['dl'] and all(b[4] >= A['dl'] for b in c_o)
     dn_o = O['open'] <= A['dh'] and all(b[4] <= A['dh'] for b in c_o)
@@ -158,7 +160,8 @@ def state(inst, raw):
         when = (_first_both(odr_s, A) if o_gt_a and took_hi and took_lo else _first_both(rdr_s, O) if r_both
                 else _first_beyond(rdr_s, O['dh'], 1) if dn_o else _first_beyond(rdr_s, O['dl'], -1))
         add('trumpet', 'active', when, 'trumpet')
-    if now < 570:
+    R = _box(closed, forming, 570)
+    if now < 570 or R is None:   # audit 13.12 (B6): 09:30:0x before the first RDR M5 arrives: the picture of 09:29
         if o_gt_a: add('rexp_table', 'active' if O['complete'] else 'forming', now)
         for s, alive, k in ((1, up_o, 'upside'), (-1, dn_o, 'downside')):
             other = dn_o if s == 1 else up_o
@@ -175,7 +178,6 @@ def state(inst, raw):
                 out.append(dict(key=k, name=P[k][0], goal=GOAL[k], expect=P[k][1], tape=P[k][2], status='broken', at=clk(b)))
                 ev.append(dict(instrument=inst, kind='profile', profile=k + '_broken', id=f'{key0}:{k}:broken', closed_at=at(b), live=False))
         return dict(instrument=inst, now=clk(now), profiles=out), ev
-    R = _box(closed, forming, 570)
     c_r = [b for b in closed if 570 <= b[0] < 960]
     if r_both:
         # the author: an RDR that took both ODR sides excludes upside and downside; a model alive until then is passed (red)
