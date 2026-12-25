@@ -46,7 +46,7 @@ result back as a commit on `main`.
   `git branch <name> archive/<name>` brings it back. Branches already contained in `main` were deleted without a tag.
 - **On GitHub now (25.12):** `dev` (every change lands here), `main`, `ekran-24-r9`, `codex/agent-trading-stack-spec` (PR #29),
   `audit/23-5-2026-12-13` (PR #38: its fixes are carried over, the branch itself is not for merging,
-  [audit/2026-12-13](audit/2026-12-13/README.md)), six `backup/*` branches of 13.12, the agents' `claude/*` and `sync/*` work
+  [audit/2026-12-13](audit/2026-12-13/README.md)), six `backup/*` branches of 13.12, the agents' `claude/*`, `sync/*` and `test/*`
   branches (most already in `dev`), 24 `archive/*` tags and `checkpoint/2026-12-07`. Of the `backup/*` only
   `local-main-2026-12-13` is in `dev`; `local-wip-2026-12-13` is a snapshot, not a merge candidate; what the others hold —
   CANDIDATES K37–K41 there. Nothing is deleted without the operator's word.
@@ -93,6 +93,6 @@ result back as a commit on `main`.
     private `lab/.runtime/levels-23-5.sqlite3`; the usage export carries it under `levels`. Backtest of the knots:
     `lab/knots_backtest.py`, results `studies/uzly_std_2026_12_03/`.
 11. The candle file keeps four days (`lab/live.py`). After a holiday next to a weekend yesterday is four days back (Monday
-    28.12.2026 → Thursday 24.12), so an instrument read from a 1-minute pane, or from a 5-minute pane that has loaded only
-    about 300 candles, loses PDH / PDL in the night and yesterday's RDR box on Monday. A ready change waits for the operator:
-    [S1](audit/2026-12-13/round2/proposals/README.md).
+    28.12.2026 → Thursday 24.12), so an instrument read from a 1-minute pane (on 14.12 ES and YM were) loses PDH / PDL in
+    the night and yesterday's RDR box during Monday; a 5-minute pane keeps what its chart has loaded. A ready change waits for
+    the operator: [S1](audit/2026-12-13/round2/proposals/README.md).

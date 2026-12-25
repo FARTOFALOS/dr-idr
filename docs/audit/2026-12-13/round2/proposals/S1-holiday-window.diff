@@ -1,52 +1,57 @@
 diff --git a/lab/live.py b/lab/live.py
-index c7dbf26..2d6007f 100755
+index c7dbf26..b3cd9ed 100755
 --- a/lab/live.py
 +++ b/lab/live.py
-@@ -208,6 +208,19 @@ def _stale_during_session(latest_bar, now):
+@@ -208,6 +208,15 @@ def _stale_during_session(latest_bar, now):
      return day.weekday() < 5 and any(start <= minute < end for start, _, end in SESS.values()) and now-latest_bar >= 360
  
  
-+def _keep_from(times, last):
-+    """The oldest M5 kept from the previous file: four days before the last one, and never later than the start (18:00 New
-+    York the evening before) of the previous trading day whose RDR is there. After a holiday next to a weekend that day is
-+    four calendar days back, so the plain four days cut its evening first (PDH / PDL) and its 09:30 box at 09:35."""
-+    D = (pd.Timestamp(last, unit='s', tz='UTC').tz_convert('America/New_York') + pd.Timedelta(hours=6)).normalize()
-+    have = set(times)
-+    for back in range(1, 6):                                   # as scene21.day_view looks for yesterday
-+        P = D - pd.DateOffset(days=back)
-+        if P.weekday() <= 4 and int((P + pd.Timedelta(minutes=570)).timestamp()) in have:
-+            return min(last - 4 * 86400, int((P - pd.Timedelta(hours=6)).timestamp()))
-+    return last - 4 * 86400
++def _yesterday_start(last):
++    """18:00 New York on the evening the previous trading day began: the last weekday CME did not close for whole. After a
++    holiday next to a weekend it is more than four days back (Monday 28.12.2026: Wednesday 23.12, 18:00)."""
++    from scene21 import _cme_closed
++    P = (pd.Timestamp(last, unit='s', tz='UTC').tz_convert('America/New_York') + pd.Timedelta(hours=6)).normalize() - pd.DateOffset(days=1)
++    while P.weekday() > 4 or _cme_closed(P): P -= pd.DateOffset(days=1)
++    return int((P - pd.Timedelta(hours=6)).timestamp())
 +
 +
  def _fetch(inst):
      """Pull bars of the instrument from TradingView Desktop in one node process (tv_fetch.mjs). A pane of the user's
      layout that already shows the future on 5 or 1 minute is read across all windows without switching anything.
-@@ -233,7 +246,8 @@ def _fetch(inst):
+@@ -233,7 +242,8 @@ def _fetch(inst):
      if _stale_during_session(bars[-1][0], now):
          raise RuntimeError('TradingView Desktop не обновил свечи. Показываю последний полученный срез.')
      # operator 2026-10-06: the screen shows the previous trading day back to its RDR, so older M5 are never dropped: the
 -    # previous file's bars before the new window are kept whatever the interval of this fetch (four days at most)
 +    # previous file's bars before the new window are kept whatever the interval of this fetch (four days, or the
-+    # whole previous trading day when a holiday puts it further back: _keep_from)
++    # whole previous trading day when a holiday puts it further back)
      old = _load(inst)
      seam = None
      if old and old.get("bars") and bars:
-@@ -245,7 +259,7 @@ def _fetch(inst):
+@@ -245,7 +255,7 @@ def _fetch(inst):
          if before and bars[0][0] - before[-1] > 300:
              seam = (before[-1], bars[0][0])
      if old and bars:
 -        keep_from = bars[-1][0] - 4 * 86400
-+        keep_from = _keep_from([b[0] for b in old["bars"]], bars[-1][0])
++        keep_from = min(bars[-1][0] - 4 * 86400, _yesterday_start(bars[-1][0]))
          merged = {b[0]: b for b in old["bars"] if keep_from <= b[0] < bars[-1][0]}
          merged.update({b[0]: b for b in bars})
          bars = [merged[t] for t in sorted(merged)]
+@@ -265,6 +275,8 @@ def _fetch(inst):
+     # the same for any older hole of the kept days (an hour of Friday missing on ES/YM, 14.12): every 10 min at most, one M5
+     # read fills whatever M5 it has inside the holes; a weekend or a minute without trades simply gets nothing
+     holes = [(a[0], b[0]) for a, b in zip(bars, bars[1:]) if b[0] - a[0] > 300]
++    if bars[0][0] > _yesterday_start(bars[-1][0]):             # the beginning of yesterday is missing: read back too
++        holes.insert(0, (_yesterday_start(bars[-1][0]) - 1, bars[0][0]))
+     now_t = time.time()
+     if holes and (seam and now_t - _seam_tried.get((inst, seam), 0) > 600 or now_t - _seam_tried.get(inst, 0) > 600):
+         _seam_tried[inst] = now_t
 diff --git a/tests/holiday_window235.py b/tests/holiday_window235.py
 new file mode 100644
-index 0000000..eece051
+index 0000000..dcf7e58
 --- /dev/null
 +++ b/tests/holiday_window235.py
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,81 @@
 +"""The candle file across a holiday next to a weekend (audit 13.12.2026, S1): Monday 28.12.2026, CME closed from Thursday
 +24.12 13:15 to Sunday 27.12 18:00 New York. An instrument read from a pane that holds only 300 candles (1-minute, or a
 +5-minute one just loaded) must still have the whole Thursday on Monday: PDH / PDL and yesterday's RDR box.
@@ -112,7 +117,19 @@ index 0000000..eece051
 +            assert v['refs'].get('PDH') == 300 and v['refs'].get('PDL') == 10, (interval, when, v['refs'])
 +            assert v['prev'] and v['prev']['name'] == 'RDR 24.12' and v['prev']['drH'] == 300, (interval, when, v['prev'])
 +    print(f'PASS: a {interval}-minute pane with 300 candles: PDH / PDL and RDR 24.12 all Monday 28.12.2026')
-+# an ordinary day: the four days stay as they were
-+last_bar = ts('2026-12-16 12:00')
-+assert live._keep_from([ts('2026-12-15 09:30')], last_bar) == last_bar - 4 * 86400
++# the change installed late: the file is already cut (it begins on Monday 00:00); a 1-minute pane reads Thursday back
++with tempfile.TemporaryDirectory() as f, patch.object(live, 'LIVE', Path(f)), patch.object(hh1, 'LIVE', Path(f)), \
++     patch.object(live, '_tv', pane(1)), patch.object(live.time, 'time', lambda: clock[0]), \
++     patch.object(scene21, '_boxes', lambda inst: None):
++    clock[0] = ts('2026-12-28 10:05')
++    cut = [b for b in M5 if ts('2026-12-28 00:00') <= b[0] < clock[0] - 600]
++    (Path(f) / 'nq.json').write_text(json.dumps(dict(instrument='NQ', fetched_at='2026-12-28T14:55:00+00:00', bars=cut)))
++    live.fetch('NQ')
++    v = scene21.day_view('NQ')
++    assert v['refs'].get('PDH') == 300 and v['prev'] and v['prev']['name'] == 'RDR 24.12', (v['refs'], v['prev'])
++print('PASS: installed on Monday with the file already cut: Thursday is read back')
++# ordinary days: yesterday begins less than four days back, so the four days stay as they were
++for day in ('2026-12-14 12:00', '2026-12-16 12:00', '2026-12-18 16:00', '2026-11-27 12:00'):
++    assert ts(day) - 4 * 86400 <= live._yesterday_start(ts(day)), day
++assert live._yesterday_start(ts('2026-12-28 12:00')) == ts('2026-12-23 18:00')
 +print('ALL GOOD')

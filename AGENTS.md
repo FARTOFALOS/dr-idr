@@ -324,7 +324,7 @@ baseline, epochs) belong to G3; this repository keeps the tool and its own studi
 | `DR_IDR_MARKET` | `../g3-market-research/data/market` | root of the minute tape (`<inst>/close_ts_utc_ns.npy`, `open.npy`, …) |
 | `TV_MCP_DIR` | `%USERPROFILE%\Claude\tradingview-mcp` | local checkout of tradingview-mcp (CLI + CDP connection) |
 | `PYTHONUTF8` | unset | set to `1` for `contract/tools/build.py` in a cp1251 console |
-| `DR_TV_BRIDGE` | unset | `1` turns the 70 % / 50 % bridge to TradingView on without `lab/.runtime/tv_bridge.json` (`lab/tv_bridge.py`) |
+| `DR_TV_BRIDGE` | unset | `1` turns the bridge to TradingView (70 % / 50 % and the 1HH line) on without `lab/.runtime/tv_bridge.json` (`lab/tv_bridge.py`) |
 | `DRLAB_WATCHDOG` | unset | set by `watchdog-dr-lab-23-5.ps1` for the launcher it runs; only tags its lines in `logs/launch.log` |
 
 Ports: 8735 (23.5), 8767 (DR Lab: screen 24 classic, integration), 9222 (TradingView debugging); the helper processes'

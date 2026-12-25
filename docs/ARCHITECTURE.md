@@ -72,8 +72,8 @@ Tick sizes: NQ, ES 0.25; YM 1. History bars carry the **close** minute of each M
 ## HTTP API (`lab/server.py`)
 
 Not in this table: `/api/profile`, `/api/voice/events`, `/api/voice/levels`, `/api/hh1`, `/api/clusters`, `/api/circles90`,
-`/api/volatility`, `/integration-config.js`, `/api/family-v1`; what each is — `contract/registry/60-surfaces.yaml`, most of
-them also [`STACK-23-5.md`](STACK-23-5.md) §3.2. `tests/routes_declared.py` compares the server's routes with the contract.
+`/api/volatility`, `/api/family-v1`; what each is — `contract/registry/60-surfaces.yaml`, most of them also
+[`STACK-23-5.md`](STACK-23-5.md) §3.2. `tests/routes_declared.py` compares the server's routes with the contract.
 
 | Endpoint | Purpose |
 |---|---|
