@@ -98,4 +98,14 @@ v = view(raw)
 assert v['prev']['name'] == 'RDR 24.12', v['prev']
 assert v['refs'].get('PDH') == 300 and v['refs'].get('PDL') == 10, v['refs']
 print('PASS: holiday: on Monday 28.12.2026 PDH / PDL are those of Thursday 24.12, the last day that traded')
+# a weekday with no candles that is not a holiday is a hole in the file (the PC was off): no PDH / PDL, not an older day's
+hole = lambda t: at(t, '2026-12-14', 1080, 1440) or str(t.date()) == '2026-12-15' or at(t, '2026-12-16', 0, 65)
+raw = dict(instrument='NQ', fetched_at=pd.Timestamp('2026-12-16 06:05', tz=NY).tz_convert('UTC').isoformat(),
+           bars=tape('2026-12-13 18:00', '2026-12-16 06:05', closed=hole))
+assert not {'PDH', 'PDL'} & set(view(raw)['refs']), view(raw)['refs']
+closed = [str(d.date()) for d in pd.date_range('2021-12-01', '2029-01-05', freq='B') if scene21._cme_closed(d)]
+assert closed == ['2021-12-24', '2022-04-15', '2022-12-26', '2023-01-02', '2023-04-07', '2023-12-25', '2024-01-01', '2024-03-29',
+                  '2024-12-25', '2025-01-01', '2025-04-18', '2025-12-25', '2026-01-01', '2026-04-03', '2026-12-25', '2027-01-01',
+                  '2027-03-26', '2027-12-24', '2028-04-14', '2028-12-25', '2029-01-01'], closed
+print('PASS: a hole in the file is not a holiday: no PDH / PDL; the closed days of 2021-2028')
 print('ALL GOOD')
