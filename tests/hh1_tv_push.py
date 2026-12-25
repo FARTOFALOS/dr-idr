@@ -48,6 +48,7 @@ state = dict(cfg=dict(enabled=False, layout_ids=['L1'], node='node'), lines=[], 
 def fake_run(args, input=None, **kw):
     state['calls'].append(json.loads(input)['lines'])
     st = state['status'].pop(0) if len(state['status']) > 1 else state['status'][0]
+    if st == 'timeout': raise hh1_tv.subprocess.TimeoutExpired(args, 60)
     return SimpleNamespace(returncode=0, stdout=json.dumps(dict(status=st)), stderr='')
 
 
@@ -84,6 +85,8 @@ with patch.object(hh1_tv.tv_bridge, '_cfg', lambda: dict(state['cfg'])), \
           and step([line(98.0, 300)], status='error') == [[line(98.0, 300)]])
     # TradingView still shows 99.0 (the last push that succeeded); the empty set must remove it
     check('after a failed push an empty set still removes the lines', step([]) == [[]])
+    step([line(97.0, 300)])
+    check('the same after a push that hung', step([line(96.0, 300)], status='timeout') == [[line(96.0, 300)]] and step([]) == [[]])
 
 for x in bad: print(x)
 print(f'hh1_tv_push: ALL GOOD · {ok} checks' if not bad else f'hh1_tv_push: {len(bad)} FAILED · {ok} ok')

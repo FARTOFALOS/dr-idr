@@ -82,6 +82,7 @@ def more(sample, levels=None):
 # «boxsoon» is one phrase for YM, ES and NQ since 15.12 (490749a): its id names no instrument, so it is day:session:boxsoon
 soon = more(raw(626))
 assert list(soon) == ['boxsoon'] and soon['boxsoon']['closed_at'] == ts(625) and soon['boxsoon']['session'] == 'RDR'
+assert soon['boxsoon']['raw'] and soon['boxsoon']['say'] == 'Five minutes to D R box.'     # said as it is, no instrument before it
 assert soon['boxsoon']['id'] == voice.more_events('ES', raw(626))[0]['id']      # the same id for ES: said once
 box = more(raw(631))
 assert box['RDR:box']['box'] == 'green' and box['RDR:box']['closed_at'] == ts(630) and 'boxsoon' not in box
