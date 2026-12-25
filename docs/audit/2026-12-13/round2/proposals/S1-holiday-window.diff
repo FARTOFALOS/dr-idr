@@ -1,0 +1,118 @@
+diff --git a/lab/live.py b/lab/live.py
+index c7dbf26..2d6007f 100755
+--- a/lab/live.py
++++ b/lab/live.py
+@@ -208,6 +208,19 @@ def _stale_during_session(latest_bar, now):
+     return day.weekday() < 5 and any(start <= minute < end for start, _, end in SESS.values()) and now-latest_bar >= 360
+ 
+ 
++def _keep_from(times, last):
++    """The oldest M5 kept from the previous file: four days before the last one, and never later than the start (18:00 New
++    York the evening before) of the previous trading day whose RDR is there. After a holiday next to a weekend that day is
++    four calendar days back, so the plain four days cut its evening first (PDH / PDL) and its 09:30 box at 09:35."""
++    D = (pd.Timestamp(last, unit='s', tz='UTC').tz_convert('America/New_York') + pd.Timedelta(hours=6)).normalize()
++    have = set(times)
++    for back in range(1, 6):                                   # as scene21.day_view looks for yesterday
++        P = D - pd.DateOffset(days=back)
++        if P.weekday() <= 4 and int((P + pd.Timedelta(minutes=570)).timestamp()) in have:
++            return min(last - 4 * 86400, int((P - pd.Timedelta(hours=6)).timestamp()))
++    return last - 4 * 86400
++
++
+ def _fetch(inst):
+     """Pull bars of the instrument from TradingView Desktop in one node process (tv_fetch.mjs). A pane of the user's
+     layout that already shows the future on 5 or 1 minute is read across all windows without switching anything.
+@@ -233,7 +246,8 @@ def _fetch(inst):
+     if _stale_during_session(bars[-1][0], now):
+         raise RuntimeError('TradingView Desktop не обновил свечи. Показываю последний полученный срез.')
+     # operator 2026-10-06: the screen shows the previous trading day back to its RDR, so older M5 are never dropped: the
+-    # previous file's bars before the new window are kept whatever the interval of this fetch (four days at most)
++    # previous file's bars before the new window are kept whatever the interval of this fetch (four days, or the
++    # whole previous trading day when a holiday puts it further back: _keep_from)
+     old = _load(inst)
+     seam = None
+     if old and old.get("bars") and bars:
+@@ -245,7 +259,7 @@ def _fetch(inst):
+         if before and bars[0][0] - before[-1] > 300:
+             seam = (before[-1], bars[0][0])
+     if old and bars:
+-        keep_from = bars[-1][0] - 4 * 86400
++        keep_from = _keep_from([b[0] for b in old["bars"]], bars[-1][0])
+         merged = {b[0]: b for b in old["bars"] if keep_from <= b[0] < bars[-1][0]}
+         merged.update({b[0]: b for b in bars})
+         bars = [merged[t] for t in sorted(merged)]
+diff --git a/tests/holiday_window235.py b/tests/holiday_window235.py
+new file mode 100644
+index 0000000..eece051
+--- /dev/null
++++ b/tests/holiday_window235.py
+@@ -0,0 +1,69 @@
++"""The candle file across a holiday next to a weekend (audit 13.12.2026, S1): Monday 28.12.2026, CME closed from Thursday
++24.12 13:15 to Sunday 27.12 18:00 New York. An instrument read from a pane that holds only 300 candles (1-minute, or a
++5-minute one just loaded) must still have the whole Thursday on Monday: PDH / PDL and yesterday's RDR box.
++
++Offline: the real live.fetch and scene21.day_view on a synthetic tape; TradingView, the clock and lab/.runtime replaced.
++    python -B tests/holiday_window235.py"""
++import bisect
++import json
++import sys
++import tempfile
++from pathlib import Path
++from types import SimpleNamespace
++from unittest.mock import patch
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lab'))
++import pandas as pd
++
++import hh1
++import live
++import scene21
++
++NY = 'America/New_York'
++ts = lambda s: int(pd.Timestamp(s, tz=NY).timestamp())
++SHUT, OPEN = ts('2026-12-24 13:15'), ts('2026-12-27 18:00')
++BOX = ts('2026-12-24 09:30')
++
++M1 = []
++for t in range(ts('2026-12-21 18:00'), ts('2026-12-28 17:00'), 60):
++    d = pd.Timestamp(t, unit='s', tz='UTC').tz_convert(NY)
++    if SHUT <= t < OPEN or 1020 <= d.hour * 60 + d.minute < 1080: continue
++    k = t - BOX
++    M1.append([t, 100., 300. if k == 1500 else 101., 10. if k == 2400 else 99., 101. if 0 <= k < 3600 else 100.5])
++M5 = live.aggregate_m1(M1, 0)
++K1, K5 = [b[0] for b in M1], [b[0] for b in M5]
++clock = [0]
++
++
++def last(rows, keys, n):
++    j = bisect.bisect_right(keys, clock[0] - 1)
++    return rows[max(0, j - n):j]
++
++
++def pane(interval):
++    def tv(inst, extra=()):
++        if 'need5' in extra: d = dict(interval='5', bars=last(M5, K5, 1500))
++        elif interval == 5: d = dict(interval='5', bars=last(M5, K5, 300), minute_bars=last(M1, K1, 240))
++        else: d = dict(interval='1', bars=last(M1, K1, 300))
++        return SimpleNamespace(stdout=json.dumps(dict(d, success=True)), stderr='')
++    return tv
++
++
++for interval in (1, 5):
++    with tempfile.TemporaryDirectory() as f, patch.object(live, 'LIVE', Path(f)), patch.object(hh1, 'LIVE', Path(f)), \
++         patch.object(live, '_tv', pane(interval)), patch.object(live.time, 'time', lambda: clock[0]), \
++         patch.object(scene21, '_boxes', lambda inst: None):
++        for t in K5[::12]:
++            if t < ts('2026-12-23 12:00'): continue
++            clock[0] = t + 301
++            live.fetch('NQ')
++            if t < OPEN: continue
++            v = scene21.day_view('NQ')
++            when = pd.Timestamp(clock[0], unit='s', tz='UTC').tz_convert(NY).strftime('%a %H:%M')
++            assert v['refs'].get('PDH') == 300 and v['refs'].get('PDL') == 10, (interval, when, v['refs'])
++            assert v['prev'] and v['prev']['name'] == 'RDR 24.12' and v['prev']['drH'] == 300, (interval, when, v['prev'])
++    print(f'PASS: a {interval}-minute pane with 300 candles: PDH / PDL and RDR 24.12 all Monday 28.12.2026')
++# an ordinary day: the four days stay as they were
++last_bar = ts('2026-12-16 12:00')
++assert live._keep_from([ts('2026-12-15 09:30')], last_bar) == last_bar - 4 * 86400
++print('ALL GOOD')

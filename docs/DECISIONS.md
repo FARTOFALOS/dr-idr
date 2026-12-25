@@ -4,6 +4,10 @@ Dated, with where each came from. "Operator" = the human trader, in the live cha
 2026-09-24. Paraphrases, not quotes. A decision here is evidence of what was agreed, not a new authority: if a record
 and the operator disagree, the operator wins.
 
+This file has no entries between 06.11 and 16.12.2026: the decisions of those weeks are the nodes of
+[`meaning/07-cepochka-reshenij.md`](../meaning/07-cepochka-reshenij.md) and the entries of
+[`meaning/13-zhurnal-vizualizacii.md`](../meaning/13-zhurnal-vizualizacii.md). Since 16.12 both are kept.
+
 | Date | Decision | Source |
 |---|---|---|
 | 2026-09-24 | Build a clone of the M7 "DR lab" idea on our own 20-year data: same DR/IDR rules, statistics of where price went after similar inputs ("кластеры"). Jev (a probabilistic model) may be attached later, not now. | operator |
@@ -303,3 +307,15 @@ NQ. Числа, цена и невыполненное требование: `do
 Владелец 25.12.2026 в Claude Duet, письменно, на вопрос «Влить их в dev?» о PR dinosaur 6 и dr-idr 40: «Влей». Добавлены только
 разбор и скрипты синтетики в `studies/tp_null_2026_12_16/`; экран, `lab/` и контракт не менялись. Выводы разбора — работа агента, не
 решение владельца. Ждёт владельца: менять ли формулировку результата от 17.12 в `meaning/07` и README опыта.
+
+## 25.12.2026 · Исправления аудита 13.12 перенесены на свежую dev
+
+Владелец 25.12.2026 (звонок): первой взять задачу «аудит 23.5», что в нём осталось перенести. PR №38 целиком не вливается: он стоит на
+`main` от 09.12. Перенесены его исправления и тесты, верные для нынешней `dev` поправки документов и итог аудита с разделом
+«Состояние на 25.12» ([AUDIT](audit/2026-12-13/AUDIT.md)). Решения исполнителя (Claude, облако): отчёты раунда 1 не копировать,
+они целиком в коммите `a8cd04e`; привести к решению 15.12 проверку голоса; закрыть запись теста Volatility в журнал голоса.
+
+Ждёт владельца, лучше до понедельника 28.12: хранить ли в файле свечей целый предыдущий торговый день вместо ровно четырёх суток
+([S1](audit/2026-12-13/round2/proposals/README.md)). Без этого в понедельник PDH / PDL могут пропасть ещё ночью, а вчерашняя RDR — днём.
+
+ТУПИК: вливать ветку аудита целиком; применять её `B4-B5-notify235.diff` (B4 исправлен иначе, B5 сдвинул бы не ту свечу).
