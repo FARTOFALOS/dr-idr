@@ -8,6 +8,9 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lab'))
 import live
 import dr_voice
+import hh1
+import hh1_tv
+import knots235
 import pandas as pd
 
 m1=[[t,1,2,0,1] for t in range(0,600,60)]
@@ -36,9 +39,9 @@ with tempfile.TemporaryDirectory() as folder:
         except RuntimeError: pass
         else: raise AssertionError('stale candles were re-stamped as fresh')
     assert cache.read_bytes()==before
-    with patch.object(live,'LIVE',dest), patch.object(live.time,'time',return_value=now), \
+    with patch.object(live,'LIVE',dest), patch.object(hh1,'LIVE',dest), patch.object(live.time,'time',return_value=now), \
          patch.object(live,'_tv',return_value=SimpleNamespace(stdout=json.dumps(good),stderr='')):
-        value=live.fetch('NQ')
+        value=live.fetch('NQ')     # audit 13.12: hh1.feed writes nq_hh1.json into the temporary folder, not lab/.runtime
     assert json.loads(cache.read_text())==value and not value['switched']
     assert not (dest/'nq.tmp').exists()
 print('PASS: failed source preserves prior cache, successful M5 refresh publishes complete JSON')
@@ -53,6 +56,10 @@ class StopAfterRecovery:
     def wait(self, seconds):
         assert 0.2 <= seconds <= 5.6   # operator 08.12: a read 0.6 s after each 5-second mark (lab/live.py run); was 1..63
         self.samples.append(json.loads(self.path.read_text(encoding='utf-8')))
+# audit 13.12: the minute work (knots235.observe -> lab/.runtime/levels-23-5.sqlite3, hh1_tv.update -> TradingView) runs
+# on its own executor thread, possibly after the patches below are lifted: stubbed for the rest of this process
+knots235.observe = lambda *a, **k: None
+hh1_tv.update = lambda *a, **k: None
 calls=[]
 def source(inst):
     calls.append(inst)
