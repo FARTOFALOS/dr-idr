@@ -17,7 +17,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(os.environ.get('DR_IDR_ROOT') or Path(__file__).resolve().parents[1])
+ROOT = Path(__file__).resolve().parents[1]
 TESTS = sys.argv[1:] or ['passive_live.py', 'dr_voice.py', 'hh1_rule.py', 'usage235.py', 'trades.py', 'sweeps235.py']
 bad, ok = [], 0
 

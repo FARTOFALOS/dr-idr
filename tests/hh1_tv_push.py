@@ -7,7 +7,7 @@ once; the same set is not pushed again; an empty set after a non-empty one remov
 an error never raises; after a failed push an empty set is still pushed, so the lines of the last successful push do
 not stay on TradingView (audit 13.12.2026: that last check failed before lab/hh1_tv.py marked a failed push as None).
 
-Run: python hh1_tv_push.py            (repo root from DR_IDR_ROOT, else the parent of this file's folder)
+Run: python -B tests/hh1_tv_push.py
 """
 import json
 import os
@@ -17,7 +17,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-ROOT = Path(os.environ.get('DR_IDR_ROOT') or Path(__file__).resolve().parents[1])
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'lab'))
 import hh1_tv  # noqa: E402
 
