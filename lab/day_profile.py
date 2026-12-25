@@ -67,6 +67,12 @@ def _frame(raw):
     return stamp, day, now, closed, forming
 
 
+def _day_back(day, k):
+    """Audit 13.12: minutes from today's 00:00 ET back to 00:00 ET k calendar days earlier (-1440·k, one hour less or
+    more across a DST change), so «09:30 that day» stays 09:30 New York time on the Monday after the clocks moved."""
+    return ((day - pd.DateOffset(days=k)) - day).total_seconds() / 60
+
+
 def _box(closed, forming, a):
     rows = [b for b in closed if a <= b[0] < a + 60]
     allb = rows + ([forming] if forming is not None and a <= forming[0] < a + 60 else [])
@@ -123,7 +129,7 @@ def state(inst, raw):
         return dict(instrument=inst, now=clk(now), profiles=out), ev
     prev = None
     for k in range(1, 5):
-        Pb = _box(closed, None, 570 - 1440 * k)
+        Pb = _box(closed, None, 570 + _day_back(day, k))
         if Pb and Pb['complete']: prev = Pb; break
     if prev and A['dh'] <= prev['dh'] and A['dl'] >= prev['dl']:
         add('contraction', 'active', -210, 'contraction', at(-210))

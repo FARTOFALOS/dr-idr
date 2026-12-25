@@ -51,7 +51,7 @@ def lines(d):
     ets = list(et)
     prev = None                                   # the previous trading day the screen shows before today's 18:00 ET
     for back in range(1, 6):
-        P = D - pd.Timedelta(days=back)
+        P = D - pd.DateOffset(days=back)          # calendar days: 00:00 ET also after a DST change (as scene21)
         if P.weekday() <= 4 and ((et >= P) & (et < P + pd.Timedelta(days=1))).any():
             prev = P
             break
