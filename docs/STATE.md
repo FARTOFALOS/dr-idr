@@ -1,4 +1,4 @@
-# State of the repository · 02.12.2026 (updated 07.12.2026)
+# State of the repository · 02.12.2026 (updated 07.12.2026; branches and gaps 2 and 11 on 25.12.2026)
 
 The short answer to «what is where, right now». Update this file whenever branches, the live checkout or the
 running screens change. Meaning and decisions stay in [`meaning/07`](../meaning/07-cepochka-reshenij.md) and
@@ -44,8 +44,12 @@ result back as a commit on `main`.
 - **Archived as tags** `archive/<branch>`: every other branch that existed on 02.12 (closed PRs, lenses, studies,
   earlier screens, Codex and Claude work branches). A tag keeps the exact head; `git checkout archive/<name>` or
   `git branch <name> archive/<name>` brings it back. Branches already contained in `main` were deleted without a tag.
-- **On GitHub now:** `main`, `codex/agent-trading-stack-spec` (PR #29), `ekran-24-r9`, and 24 `archive/*` tags. All other
-  remote branches were deleted on 02.12 after checking that each is in `main` or in its tag.
+- **On GitHub now (25.12):** `dev` (every change lands here), `main`, `ekran-24-r9`, `codex/agent-trading-stack-spec` (PR #29),
+  `audit/23-5-2026-12-13` (PR #38: its fixes are carried over, the branch itself is not for merging,
+  [audit/2026-12-13](audit/2026-12-13/README.md)), six `backup/*` branches of 13.12, the agents' `claude/*` and `sync/*` work
+  branches (most already in `dev`), 24 `archive/*` tags and `checkpoint/2026-12-07`. Of the `backup/*` only
+  `local-main-2026-12-13` is in `dev`; `local-wip-2026-12-13` is a snapshot, not a merge candidate; what the others hold —
+  CANDIDATES K37–K41 there. Nothing is deleted without the operator's word.
 - **Local worktrees still present** (not removed: they may hold uncommitted files or serve a shortcut): `.worktrees/`
   ekran-23-5, ekran-24-r9, fom, trade-journal, usage-23-5, xreach; `.claude/worktrees/` modest-volhard, upbeat-leakey;
   two Codex worktrees under `C:\Users\Admin\.codex\worktrees`. Their branches are in `main` or in `archive/*`.
@@ -56,8 +60,10 @@ result back as a commit on `main`.
 
 1. Closed 02.12: the live checkout equals `main` (contract fix and rebuilt pages applied while 23.5 ran; the server
    reloads `contract/build/registry.json` by its mtime, so no restart was needed — an open page needs a browser reload).
-2. `meaning/13-zhurnal-vizualizacii.md` has two entries numbered 64 (05.11 and 06.11) and no 69–70; entries after
-   27.11 carry dates only. Refer to entries by date and title, not by number.
+2. `meaning/13-zhurnal-vizualizacii.md` has two entries numbered 64 (05.11 and 06.11) and no 69–70; from 25.11 the
+   entries carry dates only, except 71 and 72. Refer to entries by date and title, not by number. Why 69–70 are empty (audit
+   13.12): the five colour entries of PR #32 (24–25.11, numbered 66–70 in its branch) did not come along when the working copy
+   became `main` on 02.12, its code did. Their text is in git at `6a71c50`; bringing them back is the operator's decision.
 3. `integration/candidates/build/*` was last built with LinkML 1.12.1; the local `.venv-linkml` has 1.11.1, which
    writes a slightly different JSON Schema. Rebuild candidates only with 1.12.1, or the diff is noise.
 4. Three old `git stash` entries (SWPC-1.0 drafts, pre-time-SD rollback) are superseded by `main` and by
@@ -86,3 +92,7 @@ result back as a commit on `main`.
 10. Level tracker (03.12): `lab/knots235.py` records the STD knots of 23.5 and their touches each minute into the
     private `lab/.runtime/levels-23-5.sqlite3`; the usage export carries it under `levels`. Backtest of the knots:
     `lab/knots_backtest.py`, results `studies/uzly_std_2026_12_03/`.
+11. The candle file keeps four days (`lab/live.py`). After a holiday next to a weekend yesterday is four days back (Monday
+    28.12.2026 → Thursday 24.12), so an instrument read from a 1-minute pane, or from a 5-minute pane that has loaded only
+    about 300 candles, loses PDH / PDL in the night and yesterday's RDR box on Monday. A ready change waits for the operator:
+    [S1](audit/2026-12-13/round2/proposals/README.md).
