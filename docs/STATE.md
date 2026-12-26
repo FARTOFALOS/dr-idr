@@ -92,7 +92,6 @@ result back as a commit on `main`.
 10. Level tracker (03.12): `lab/knots235.py` records the STD knots of 23.5 and their touches each minute into the
     private `lab/.runtime/levels-23-5.sqlite3`; the usage export carries it under `levels`. Backtest of the knots:
     `lab/knots_backtest.py`, results `studies/uzly_std_2026_12_03/`.
-11. The candle file keeps four days (`lab/live.py`). After a holiday next to a weekend yesterday is four days back (Monday
-    28.12.2026 → Thursday 24.12), so an instrument read from a 1-minute pane (on 14.12 ES and YM were) loses PDH / PDL in
-    the night and yesterday's RDR box during Monday; a 5-minute pane keeps what its chart has loaded. A ready change waits for
-    the operator: [S1](audit/2026-12-13/round2/proposals/README.md).
+11. Closed 26.12 (operator): the candle file keeps four days or the whole previous trading day, whichever is longer
+    (`lab/live.py::_yesterday_start`), so after a holiday next to a weekend PDH / PDL and yesterday's RDR stay. Not yet seen
+    live: the first such day is Monday 28.12.2026. [S1](audit/2026-12-13/round2/proposals/README.md).

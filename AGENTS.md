@@ -226,7 +226,7 @@ python -B tests/contract_sc11.py         # the contract: expect ALL GOOD
 ```
 
 - **No data needed** (any machine, the cloud too; none of them writes into `lab/.runtime`): `python -B tests/<name>` for
-  `prev_day235.py` (yesterday after a clock change or a holiday), `profile_edges235.py`, `hh1_tv_push.py`, `hh1_rule.py`,
+  `prev_day235.py` (yesterday after a clock change or a holiday), `holiday_window235.py` (the candle file across a holiday), `profile_edges235.py`, `hh1_tv_push.py`, `hh1_rule.py`,
   `runtime_hermetic.py` (the tests leave `lab/.runtime` alone), `routes_declared.py` (every route is in the contract),
   `clusters_bands.py`, `health_watchdog.py`, `knots_parity.py`, `live_refresh_log.py`, `passive_live.py`, `ps1_bom.py`,
   `page235_build.py` (`lab/dist/23-5` = its sources), `sess90_rule.py`, `tp11_parity.py`, `voice_journal.py`, `dr_voice.py`,
