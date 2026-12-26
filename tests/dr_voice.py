@@ -62,8 +62,8 @@ with tempfile.TemporaryDirectory() as folder:
         assert q.qsize()==1
         voice.observe('ES',raw());voice.observe('YM',raw())
         assert q.qsize()==3
-    with patch.object(voice,'_queue',q), patch.object(voice,'_started',stamp+1):
-        voice.observe('NQ',raw())
+    with patch.object(voice,'RUNTIME',Path(folder)), patch.object(voice,'_queue',q), patch.object(voice,'_started',stamp+1):
+        voice.observe('NQ',raw())       # audit 13.12: RUNTIME patched here too, the journal stays in the temporary folder
         assert q.qsize()==3
     level_queue=queue.Queue()
     with patch.object(voice,'RUNTIME',Path(folder)), patch.object(voice,'_queue',level_queue), \
@@ -72,17 +72,20 @@ with tempfile.TemporaryDirectory() as folder:
         voice.observe('NQ',sample)
         assert level_queue.qsize()==1  # 1 SD was reached on a full M5 after startup (0.7 SD is not said: 04.12)
         assert [level_queue.get_nowait()['sd'] for _ in range(1)]==[1]
-    with patch.object(voice,'_queue',level_queue), patch.object(voice,'_started',stamp-301), \
-         patch.object(voice.time,'time',return_value=reaches[-1]['closed_at']+181):
+    with patch.object(voice,'RUNTIME',Path(folder)), patch.object(voice,'_queue',level_queue), \
+         patch.object(voice,'_started',stamp-301), patch.object(voice.time,'time',return_value=reaches[-1]['closed_at']+181):
         voice.observe('YM',sample)
         assert level_queue.empty()  # old observations cannot turn into fresh announcements
 # The voice additions of 04.12 (dr_voice.more_events). Box 09:30-10:30: open 92, close 108 (green), IDR 92-108, DR 90-110.
 def more(sample, levels=None):
     return {e['id'].split(':', 2)[2]: e for e in voice.more_events('NQ', sample, levels)}
+# «boxsoon» is one phrase for YM, ES and NQ since 15.12 (490749a): its id names no instrument, so it is day:session:boxsoon
 soon = more(raw(626))
-assert list(soon) == ['RDR:boxsoon'] and soon['RDR:boxsoon']['closed_at'] == ts(625)
+assert list(soon) == ['boxsoon'] and soon['boxsoon']['closed_at'] == ts(625) and soon['boxsoon']['session'] == 'RDR'
+assert soon['boxsoon']['raw'] and soon['boxsoon']['say'] == 'Five minutes to D R box.'     # said as it is, no instrument before it
+assert soon['boxsoon']['id'] == voice.more_events('ES', raw(626))[0]['id']      # the same id for ES: said once
 box = more(raw(631))
-assert box['RDR:box']['box'] == 'green' and box['RDR:box']['closed_at'] == ts(630) and 'RDR:boxsoon' not in box
+assert box['RDR:box']['box'] == 'green' and box['RDR:box']['closed_at'] == ts(630) and 'boxsoon' not in box
 # 10:30 M5 closes 110: beyond the IDR high, inside the DR -> early indication long at 10:35, said once
 early = more(raw(660))
 assert early['RDR:early']['side'] == 1 and early['RDR:early']['closed_at'] == ts(635)

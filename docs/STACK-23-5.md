@@ -185,7 +185,7 @@ operator 03.12 «при закрытии минуты сразу») fetches the 
 `live/refresh_status.json`. `_tv` runs `node tv_fetch.mjs <symbol> 1500 [need5]` (12 s timeout). `aggregate_m1`
 (`:115-130`): clock M5 from the minutes PRESENT (a minute without trades is not a hole; since 04.12, so YM keeps its
 thin night and its ADR); only the group cut by the start of the read window is dropped. `_fetch` keeps `minute_bars`
-for 2 h, merges the previous file up to 4 days back, backfills M5 once a day when < 22 h is known, raises «stale» in
+for 2 h, merges the previous file up to 4 days back (the whole previous trading day if longer, 26.12), backfills M5 once a day when < 22 h is known, raises «stale» in
 a session if the newest bar is ≥ 360 s old. Files: `live/<i>.json`, `live/<i>_refs.json`. `_put` / `_load` retry
 (Windows refuses to replace a file another request reads).
 
