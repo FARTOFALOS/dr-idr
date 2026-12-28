@@ -44,10 +44,21 @@ try {
   await press(); s = await until(x => !x.on); const off = !s.on;
   await press(); s = await until(x => x.on);
   ck(off && s.on && s.title.startsWith('NQ') && asked.join() === 'off,auto', 'two presses there: off, and NQ again (' + asked.join(', ') + ')');
-  const now = Math.floor(Date.now() / 1000); call = { t: now - 60, at: now, text: '06:02 · крупнейший за 45 мин · 24 п. за 2 мин' };
+  const now = Math.floor(Date.now() / 1000); call = { t: now - 60, at: now, dir: 1, gaps: 1, text: '06:02 · long · крупнейший за 45 мин · 24 п. за 2 мин · BISI' };
   s = await until(x => x.word.startsWith('06:02'));
   ck(s.on && s.word.startsWith('06:02') && (s.toast || '').includes('24 п. за 2 мин') && s.title.includes('Последний раз: 06:02'), 'a call: still green, the call is shown (' + s.word + ')');
-  call = { t: now + 600, at: now + 1, text: '06:14 · сильно · 60 п. за 3 мин' }; s = await until(x => x.word.startsWith('06:14'));
+  const plate = () => evaluate(cdp, () => { const e = document.getElementById('volToast'), r = e.getBoundingClientRect(), m = document.getElementById('cv').getBoundingClientRect(); return { shown: !e.hidden && !e.classList.contains('out'), text: e.innerText, area: r.width * r.height, top: r.top - m.top, gap: m.right - r.right }; });
+  let p = await plate();
+  ck(p.shown && p.text.startsWith('Long · 24 п. за 2 мин') && p.text.includes('BISI'), 'the plate: ' + p.text.replace('\n', ' / '));
+  ck(p.area < 6000 && p.top < 12 && p.gap < 200, 'small, in the top right corner of the chart (' + Math.round(p.area) + ' px², was 16000)');
+  await evaluate(cdp, () => document.getElementById('volToast').click()); await sleep(2500);
+  ck(!(await plate()).shown, 'a click closes it, the next poll does not bring it back');
+  call = { ...call, gaps: 2, gap_at: Math.floor(Date.now() / 1000), text: call.text + ' ×2' }; await sleep(2500);
+  ck((await plate()).shown && (await plate()).text.includes('BISI ×2'), 'the second FVG of the same move shows it again');
+  await sleep(27000); const late = (await plate()).shown; await sleep(5500);
+  ck(late && await evaluate(cdp, () => document.getElementById('volToast').hidden), 'goes out by itself after half a minute');
+  ck((await look()).word.startsWith('06:02 · long'), 'the word next to the button stays');
+  call = { t: now + 600, at: Math.floor(Date.now() / 1000), dir: -1, gaps: 0, text: '06:14 · short · сильно · 60 п. за 3 мин' }; s = await until(x => x.word.startsWith('06:14'));
   ck(s.on && (s.toast || '').includes('60 п.') && !(await evaluate(cdp, () => Boolean(document.getElementById('volm')))), 'the next call without a press: shown too, no button «Пусто, жду дальше»');
 } finally { await B.close(); }
 console.log(bad ? bad + ' check(s) failed' : 'all checks passed');

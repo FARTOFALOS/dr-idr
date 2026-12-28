@@ -154,15 +154,32 @@ def scan(m1, after, day, left=None, tick=.25):
             h = height(i, n); low = u * max(SHORT, LONG * n ** .5)  # the cheap half of the rule first: a poll reads the whole wait again
             if last and h < low * last['k']: continue
             need, b = bar(j, n, t); k = h / need; x = dict(t=t, n=n, size=h, u=u, k=k)
-            if k >= 1: return dict(x, day=day(t), record=b is not None and h > b, strong=bool(day(t)) and h >= STRONG * day(t), fvg=fvg(m1, t)), x, peak
+            if k >= 1: return dict(x, day=day(t), record=b is not None and h > b, strong=bool(day(t)) and h >= STRONG * day(t), **side(m1, t, n)), x, peak
             if last is None or k > last['k']: last = x
         if last and (peak is None or last['k'] > peak['k']): peak = last
     u = unit(len(ts), ts[-1])[0] if ts else 0.
     return None, (dict(t=ts[-1], u=u, need=[bar(len(ts), n, ts[-1])[0] for n in (1, 3, SPAN)], k=last['k'] if last else 0.) if u else None), peak
 
 
+def side(m1, t, n):
+    """Which way the n minutes that end with minute t went, and the FVG of that way in them (operator 28.12: «куда? В long или в short?»).
+    dir   1 long, -1 short, 0 there and back: from the close before the move to its last close, at least a third of its height;
+    gaps  how many minutes of the move completed an FVG of its direction. Two in a row are two: each has its own three candles."""
+    a = t - 60 * (n - 1); rows = [m1[a + 60 * k] for k in range(n)]; p = m1.get(a - 60); start = p[3] if p else rows[0][0]
+    hi, lo = max([r[1] for r in rows] + [start]), min([r[2] for r in rows] + [start]); net = rows[-1][3] - start
+    d = 0 if 3 * abs(net) < hi - lo or not net else 1 if net > 0 else -1
+    return dict(dir=d, gaps=gaps(m1, a, t, d))
+
+
+def gaps(m1, a, b, d):
+    """How many minutes a..b completed an FVG of direction d."""
+    return sum(1 for x in range(int(a), int(b) + 60, 60) if fvg(m1, x) == d) if d else 0
+
+
 def fvg(m1, t):
-    """The gap of RIZ v9.7 on the close of minute t: 1 up, -1 down, 0 none."""
+    """The fair value gap of ICT on the close of minute t, the third candle: 1 BISI (buyside imbalance, sellside inefficiency: its low
+    is above the high of the first one), -1 SIBI (its high is below the low of the first one), 0 none. As in RIZ v9.7, the body of the
+    middle candle has traded in the gap: a jump of price between two candles alone is not one."""
     x, y, z = m1.get(t - 120), m1.get(t - 60), m1.get(t)
     if not (x and y and z): return 0
     top, bot = max(y[0], y[3]), min(y[0], y[3])
@@ -205,12 +222,26 @@ def _words(r):
     return f"Позову, когда ход станет самым большим за {RECORD} минут: сейчас это около {a} п. за минуту, {b} п. за 3 или {c} п. за {SPAN}. Обычная минутка {_f(r['u'])} п."
 
 
+WAY = {1: 'long', -1: 'short', 0: 'both ways'}
+KIND = {1: 'BISI', -1: 'SIBI'}
+SAID = {1: 'Bissy', -1: 'Sibby'}                                     # as ICT says them; written in capitals the Windows voice spells SIBI by letters
+COUNT = {1: '', 2: 'two ', 3: 'three ', 4: 'four '}
+
+
 def _phrase(call, late):
-    s = 'Volatility' + (', strong' if call['strong'] else '') + (', with a gap' if call['fvg'] else '')
+    d, n = call.get('dir'), call.get('gaps')                         # a call saved before 28.12 has neither
+    way = f', {WAY[d]}' if d is not None else ''
     if late:
-        d = datetime.fromtimestamp(call['t'] + 60, NY)
-        s = f'Volatility was at {d.hour} {d.minute:02d}'
-    return s
+        at = datetime.fromtimestamp(call['t'] + 60, NY)
+        return f'Volatility was at {at.hour} {at.minute:02d}{way}'
+    return 'Volatility' + way + (', strong' if call['strong'] else '') + (f', {COUNT.get(n, "many ")}{SAID[d]}' if n else '')
+
+
+def _text(c):
+    d, n = c.get('dir'), c.get('gaps')
+    return ' · '.join([_clock(c['t'] + 60)] + ([{1: 'long', -1: 'short', 0: 'туда-обратно'}[d]] if d is not None else [])
+                      + ['сильно' if c['strong'] else f'крупнейший за {RECORD} мин' if c.get('record') else 'ход', f"{_f(c['size'])} п. за {c['n']} мин"]
+                      + ([KIND[d] + (f' ×{n}' if n > 1 else '')] if n else []))
 
 
 # ---------- state ----------
@@ -338,8 +369,7 @@ def state():
         if r: out.update(u=r['u'], k=r['k'], last=r['t'])
         c = w.get('call')
         if c and 'size' in c:
-            out['call'] = dict({k: c[k] for k in ('t', 'at', 'n', 'size', 'k', 'strong', 'fvg', 'late')},
-                               text=f"{_clock(c['t'] + 60)} · {'сильно' if c['strong'] else f'крупнейший за {RECORD} мин' if c.get('record') else 'ход'} · {_f(c['size'])} п. за {c['n']} мин{', с разрывом' if c['fvg'] else ''}")
+            out['call'] = dict({k: c.get(k) for k in ('t', 'at', 'n', 'size', 'k', 'strong', 'record', 'dir', 'gaps', 'gap_at', 'late')}, text=_text(c))
         return out
 
 
@@ -361,6 +391,7 @@ def observe(inst, raw):
 def _check():
     """Every minute after the press or the last call (of the last hour) is read again: a minute that came late or was corrected still calls."""
     call, reading, peak = _scan(_w, max(_w['after'], _now() - REREAD))
+    _more()
     if peak and (not _w.get('peak') or peak['k'] > _w['peak']['k']): _w['peak'] = peak
     if reading: _w['now'] = reading
     if not call: return
@@ -375,6 +406,22 @@ def _check():
     _save()
     _say.put((_w['instrument'], _phrase(call, late), _w['id']))
     _notify(call)
+
+
+def _more():
+    """The minutes after a call that belong to the same move may complete its first or its second FVG (operator 28.12: «если в одном
+    этом движении … формируется потом 2 FVG … добавь озвучку»): each is said once, on the close of its third candle. Then silence."""
+    c = _w.get('call')
+    if not c or not c.get('dir') or c['late'] or c['gaps'] >= 2: return
+    m = _m1.get(INST, {}); end = c['t'] + 60 * PAUSE; last = max((t for t in m if t <= end), default=0)
+    if last <= c['t']: return
+    n = gaps(m, c['t'] - 60 * (c['n'] - 1), last, c['dir'])
+    if n <= c['gaps']: return
+    now, kind, had = _now(), SAID[c['dir']], c['gaps']
+    if now - last - 60 > 180: return                                 # after a hole: that is history
+    c.update(gaps=n, gap_at=now); _save(); _log('fvg', instrument=_w['instrument'], t=last, call=c['t'], dir=c['dir'], gaps=n)
+    _say.put((_w['instrument'], f'second {kind}' if had else (COUNT.get(n, 'many ') + kind), None))
+    _notify(c)
 
 
 def _notify(call):

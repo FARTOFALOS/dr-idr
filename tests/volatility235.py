@@ -85,7 +85,7 @@ ck(s['on'] and s['auto'] and s['u'] == 12 and not s['warn'] and 'около 43 �
 # ---------- на что зовёт ----------
 t.calm(7, 12).run(1, 46); n = play(t, t.t + 1)
 c = W()['call']; ck(n == 8 and c['n'] == 1 and W()['on'], 'одна очень длинная свеча: позвала на закрытии её минутки и осталась включённой')
-ck(said() == ['Volatility'] and '48 п. за 1 мин' in V.state()['call']['text'] and 'крупнейший за 45 мин' in V.state()['call']['text'], 'голос и слова: ' + V.state()['call']['text'])
+ck(said() == ['Volatility, long'] and ' · long · ' in V.state()['call']['text'] and '48 п. за 1 мин' in V.state()['call']['text'] and 'крупнейший за 45 мин' in V.state()['call']['text'], 'голос и слова: ' + V.state()['call']['text'])
 
 fresh(); t = Tape().calm(180, 12); press(t); t.calm(5, 12).run(3, 18); n = play(t, t.t + 1); ck(n == 8 and W()['call']['n'] == 3, 'три широкие свечи подряд: позвала на третьей')
 
@@ -93,7 +93,7 @@ fresh(); t = Tape().calm(180, 12); press(t); t.calm(5, 12).run(9, 8.5); n = play
 ck(n and 6 <= n - 5 <= 9 and c['n'] >= 6 and max(r[2] - r[3] for r in t.rows[-9:]) < 12, f'девять мелких свечей в одну сторону (так 23.12 прошёл NQ): позвала на {n - 5}-й, ни одна из них не широкая')
 said()
 
-fresh(); t = Tape().calm(180, 12); press(t); t.calm(3, 12).run(1, 70); play(t, t.t + 1); ck(W()['call']['strong'] and said() == ['Volatility, strong'], 'ход от пяти обычных минуток дня: «strong»')
+fresh(); t = Tape().calm(180, 12); press(t); t.calm(3, 12).run(1, 70); play(t, t.t + 1); ck(W()['call']['strong'] and said() == ['Volatility, long, strong'], 'ход от пяти обычных минуток дня: «strong»')
 
 fresh(); t = Tape().calm(120, 40).calm(35, 11); s = press(t); t.calm(4, 11).run(2, 22)
 ck(s['u'] == 11 and play(t, t.t + 1) == 6, 'бурный час прошёл полчаса назад: мерка уже нынешняя, ход пойман')
@@ -101,6 +101,21 @@ ck(s['u'] == 11 and play(t, t.t + 1) == 6, 'бурный час прошёл п�
 fresh(); t = Tape().calm(180, 40); s = press(t); t.calm(4, 40).run(3, 20)
 ck(s['u'] == 1.5 * DAY and play(t, t.t + 1) == 6 and W()['call']['strong'], 'шумный час ещё идёт: ход от 5,4 обычных минуток дня звонит всегда, каким бы громким ни было соседнее')
 said()
+
+# ---------- куда и какой FVG (28.12: «куда? В long или в short? … не просто FVG», а BISI или SIBI) ----------
+def m3(*rows): return {T0 + 60 * k: [float(x) for x in r] for k, r in enumerate(rows)}
+E = T0 + 120
+ck(V.fvg(m3((100, 105, 98, 104), (104, 120, 103, 119), (119, 125, 106, 124)), E) == 1, 'минимум третьей свечи выше максимума первой: BISI')
+ck(V.fvg(m3((100, 102, 95, 96), (96, 97, 80, 81), (81, 94, 75, 76)), E) == -1, 'максимум третьей ниже минимума первой: SIBI')
+ck(V.fvg(m3((100, 105, 98, 104), (104, 120, 103, 119), (119, 125, 105, 124)), E) == 0, 'тени первой и третьей соприкоснулись: FVG нет')
+x = V.side(m3((100, 101, 80, 81), (81, 82, 60, 61), (61, 99, 60, 98)), E, 3); ck(x == dict(dir=0, gaps=0), 'вниз и сразу обратно: ни long, ни short')
+
+fresh(); t = Tape().calm(180, 12); press(t); t.calm(4, 12).run(2, -23); play(t, t.t + 1); c = V.state()['call']
+ck(c['dir'] == -1 and c['gaps'] == 1 and said() == ['Volatility, short, Sibby'] and c['text'].endswith('SIBI') and ' · short · ' in c['text'], 'ход вниз с SIBI: ' + c['text'])
+t.run(1, -18); at(t, t.t + 1); c = V.state()['call']; ck(said() == ['second Sibby'] and c['gaps'] == 2 and c['text'].endswith('SIBI ×2') and c['gap_at'] == clock[0], 'в том же ходе закрылся второй: сказала один раз, ' + c['text'])
+at(t, t.t + 3); t.run(1, -18); at(t, t.t + 1); ck(said() == [], 'третий того же хода: молчит')
+fresh(); t = Tape().calm(180, 12); press(t); t.calm(4, 12).run(2, -23); play(t, t.t + 1); said(); t.add(t.p, t.p + 30, t.p - 1, t.p + 28).run(3, 9); at(t, t.t + 1); ck(said() == [], 'после хода вниз BISI навстречу к нему не относится')
+fresh(); t = Tape().calm(180, 12); press(t); t.calm(4, 12).run(2, -23); play(t, t.t + 1); said(); t.add(t.p, t.p + 30, t.p - 1, t.p + 28).calm(5, 12).run(2, -10); at(t, t.t + 1); ck(V.fvg(V._m1['NQ'], t.t - 60) == -1 and said() == [], 'пять минут прошли: ход окончен, о его FVG больше не говорит')
 
 # ---------- на что молчит ----------
 fresh(); t = Tape().calm(180, 5); s = press(t); t.calm(5, 5).run(1, 3).run(2, 2).calm(9, 5)
@@ -127,11 +142,11 @@ fresh(); t = Tape().calm(180, 12); press(t); t.calm(3, 12).run(2, 14).hole(6); t
 
 # ---------- не выключается сама (24.12: «пока я ее вручную не отключу … говорит каждый следующий») ----------
 fresh(); t = Tape().calm(180, 12); press(t); t.calm(2, 12).run(1, 46); a = play(t, t.t + 1); keep = W()['id']; t.run(4, 25); b = play(t, t.t + 1)
-ck(a == 3 and b is None and said() == ['Volatility'], 'ход продолжается ещё четыре минуты: второй раз о нём не говорит')
-t.calm(6, 12).run(1, 130); n = play(t, t.t + 1); ck(n and W()['on'] and W()['id'] == keep and said() == ['Volatility, strong'], 'следующий ход: позвала снова, без нового нажатия')
-t.calm(50, 12).run(1, 60); ck(play(t, t.t + 1) and len(said()) == 1, 'и третий')
+ck(a == 3 and b is None and said() == ['Volatility, long', 'Bissy', 'second Bissy'], 'ход продолжается ещё четыре минуты: второй раз о нём не зовёт, называет только первый и второй BISI')
+t.calm(6, 12).run(1, 130); n = play(t, t.t + 1); ck(n and W()['on'] and W()['id'] == keep and said() == ['Volatility, long, strong'], 'следующий ход: позвала снова, без нового нажатия')
+t.calm(50, 12).run(1, 60); ck(play(t, t.t + 1) and [x for x in said() if x != 'Bissy'] == ['Volatility, long, strong'], 'и третий')
 V.press(dict(cmd='off')); t.calm(50, 12).run(1, 60); at(t, t.t + 1); ck(not V.state()['on'] and said() == [], 'выключил сам: молчит')
-kinds = [json.loads(x)['kind'] for x in (V.HOME / 'log.jsonl').read_text(encoding='utf-8').splitlines()]; ck(kinds == ['auto', 'call', 'call', 'call', 'off'], 'в журнале каждый звонок: ' + ', '.join(kinds))
+kinds = [json.loads(x)['kind'] for x in (V.HOME / 'log.jsonl').read_text(encoding='utf-8').splitlines()]; kinds = [k for k in kinds if k != 'fvg']; ck(kinds == ['auto', 'call', 'call', 'call', 'off'], 'в журнале каждый звонок: ' + ', '.join(kinds))
 
 e = int(datetime(2026, 11, 4, 17, 0, tzinfo=V.NY).timestamp()); fresh(); t = Tape(e - 3 * 3600).calm(180, 12); clock[0] = e - 60; at(t, clock[0]); V.press(dict(cmd='auto'))
 for clock[0] in range(e, e + 3600, 60): V.tick()
@@ -141,10 +156,10 @@ ck(W()['on'] and said() == ['Volatility, no candles'], 'в 18:00 свечей н
 clock[0] = e + 86400 + 1800; V.tick(); clock[0] = e + 86400 + 3600; V.tick(); ck(said() == [], 'через сутки свечей всё нет: не говорит, что они вернулись')
 t.hole(1440).calm(15, 12).run(1, 46).calm(1, 12)
 for clock[0] in range(clock[0], t.t + 1, 5): V.observe('NQ', feed(t.rows, clock[0])); V.tick()
-ck(W()['on'] and said() == ['Volatility, candles are back', 'Volatility'], 'свечи вернулись: сказала и позвала на первый же ход')
+ck(W()['on'] and said() == ['Volatility, candles are back', 'Volatility, long', 'Bissy'], 'свечи вернулись: сказала, позвала на первый же ход и назвала его BISI минутой позже')
 
 fresh(); t = Tape().calm(180, 12); press(t); t.calm(5, 12).run(1, 46).calm(90, 12); at(t, t.t + 1)
-ck(W()['on'] and said() == [], 'ноутбук спал полтора часа: о ходе, который прошёл за это время, не зовёт'); t.run(1, 46); ck(play(t, t.t + 1) == 1 and said() == ['Volatility'], 'а на ход после пробуждения зовёт')
+ck(W()['on'] and said() == [], 'ноутбук спал полтора часа: о ходе, который прошёл за это время, не зовёт'); t.run(1, 46); ck(play(t, t.t + 1) == 1 and said() == ['Volatility, long'], 'а на ход после пробуждения зовёт')
 fresh(); t = Tape().calm(180, 12); press(t); t.calm(5, 12).run(1, 46).calm(8, 12); at(t, t.t + 1); ck(said()[0].startswith('Volatility was at'), 'свечи опоздали на восемь минут: сказала, когда был ход')
 fresh(); t = Tape().calm(180, 12); press(t); V._save(); t.calm(5, 12).run(1, 46).calm(60, 12); V._w = None; V._m1.clear(); clock[0] = t.t + 1; V.load(); at(t, t.t + 1)
 ck(W()['on'] and said() == [], 'сервер стоял час: ждёт дальше, о прошедшем не зовёт')
@@ -163,7 +178,7 @@ fresh(); t = Tape().calm(180, 12); press(t); V._save(); t.calm(3, 12).run(1, 46)
 ck(W()['on'] and W()['id'] == keep, 'перезапуск сервера: ждёт дальше'); at(t, t.t + 1)
 ck(W()['call'] and W()['call']['late'] and said()[-1].startswith('Volatility was at 12 04'), 'ход прошёл, пока сервер стоял: сказала, когда он был')
 fresh(); t = Tape().calm(180, 12); press(t); V._save(); t.calm(2, 12).run(1, 46).calm(12, 12).run(1, 70); V._w = None; V._m1.clear(); clock[0] = t.t + 1; V.load(); at(t, t.t + 1)
-ck(W()['call']['t'] == t.t - 60 and not W()['call']['late'] and said() == ['Volatility, strong'], 'пока сервер стоял, прошёл один ход, сейчас идёт другой: звонит нынешний, а не старый')
+ck(W()['call']['t'] == t.t - 60 and not W()['call']['late'] and said() == ['Volatility, long, strong'], 'пока сервер стоял, прошёл один ход, сейчас идёт другой: звонит нынешний, а не старый')
 V._w = None; clock[0] += 60; V.load(); ck(said()[0].startswith('Volatility was at'), 'сервер упал между звонком и голосом: после запуска сказала')
 V._heard(W()['id']); V._w = None; V.load(); ck(said() == [], 'сказанный звонок после запуска не повторяется')
 
@@ -198,4 +213,4 @@ sys.modules['dr_voice'] = SimpleNamespace(_Host=Host, _journal=lambda *a: None);
 fresh(); t = Tape().calm(180, 12); press(t); t.run(1, 46); play(t, t.t + 1); threading.Thread(target=V._say_loop, daemon=True).start(); end = time.time() + 5
 while not heard and time.time() < end: time.sleep(.02)
 time.sleep(.5)                                                            # second and third would have come by now
-ck(heard == ['Volatility'] and bells == [1] and json.loads((V.HOME / 'state.json').read_text(encoding='utf-8'))['call']['said'], 'голос: один сигнал и одно слово, и записано, что он прозвучал'); print(len(done), 'проверок')
+ck(heard == ['Volatility, long'] and bells == [1] and json.loads((V.HOME / 'state.json').read_text(encoding='utf-8'))['call']['said'], 'голос: один сигнал и одно слово, и записано, что он прозвучал'); print(len(done), 'проверок')
