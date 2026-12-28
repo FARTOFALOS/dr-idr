@@ -30,7 +30,7 @@ h2 + .note { margin-bottom: 8px; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { color: var(--t3); font-weight: 500; font-size: 12px; }
-td.n { text-align: right; }
+td.n, th.n { text-align: right; }
 td .id { color: var(--t3); font-size: 11px; }
 .bar { height: 8px; border-radius: 0 4px 4px 0; background: var(--acc); display: inline-block; vertical-align: middle; }
 .st-used { color: var(--t2); } .st-unused { color: var(--amb); } .st-never { color: var(--t3); }
@@ -129,6 +129,7 @@ td .id { color: var(--t3); font-size: 11px; }
       [M.dead_clicks.reduce((a, x) => a + x.n, 0), 'кликов без отклика'], [unused, 'доступно, но не тронуто'],
       [(M.away ? M.away.times : 0) + ' · ' + sec(M.away ? M.away.seconds : 0), 'курсор на другом экране']].map(([v, t]) => '<div class="tile"><b>' + v + '</b><span>' + t + '</span></div>').join('') + '</div>');
     out.push('<p class="note">' + esc(X.reading) + '</p>');
+    out.push(volatility(X.volatility));
     if (!X.events_count) { out.push('<div class="empty">За этот период записей нет. Запись идёт сама при работе с экраном 23.5.</div>'); $('out').innerHTML = out.join(''); return; }
     const maxA = Math.max(1, ...M.actions.map(x => x.calls)), maxH = Math.max(1, ...M.hover_views.map(x => x.seconds));
     out.push('<div class="grid2"><section><h2>Действия</h2><div class="note">Что изменилось на экране после вашего нажатия, клавиши или жеста</div><table><tr><th>Функция</th><th></th><th>раз</th><th>открытий</th><th>чем</th></tr>' +
@@ -157,6 +158,24 @@ td .id { color: var(--t3); font-size: 11px; }
     $('out').innerHTML = out.join('');
     heatScreen(M.mouse.screen_grid); heatChart(M.mouse.chart_grid);
     if (M.mouse.rest_screen_grid) heatScreen(M.mouse.rest_screen_grid, 'hr', 'весь экран: где курсор лежал 2 с и дольше');
+  }
+  // operator 28.12: what the button Volatility called and what 90 % of its height would have called (lab/volatility_journal.py). The market's
+  // side, from the button's own journal: this one keeps no prices
+  function volatility(v) {
+    if (!v) return '';
+    const p = Math.round(100 * (v.low || .9)) + ' %', n = x => x == null ? '—' : String(x).replace('.', ','), cell = x => '<td class="n">' + n(x) + '</td>';
+    const top = '<section id="volatility"><h2>Volatility: порог 100 % и ' + p + '</h2><div class="note">Когда кнопка позвала и когда позвала бы при пороге ' + p + ', рядом с минутками NQ и вашими действиями на 23.5. Из фильтров сверху здесь действуют только даты</div>';
+    if (v.error) return top + '<p>Журнал кнопки не прочитан: ' + esc(v.error) + '</p></section>';
+    const words = '<p>' + v.words.map(esc).join('<br>') + '</p>';
+    if (!v.hours) return top + words + '</section>';
+    const row = (name, g) => '<tr><td>' + name + '</td>' + [g.n, g.day, g.after, g.alive, g.here, g.came, g.away].map(cell).join('') + '</tr>';
+    const way = { 1: 'long', '-1': 'short', 0: 'туда-обратно' }, was = { here: 'были у 23.5', came: 'подошли', away: 'не были' };
+    const L = v.list.slice(0, 300).map(r => '<tr><td>' + r.at.slice(8, 10) + '.' + r.at.slice(5, 7) + ' ' + r.at.slice(11) + '</td><td class="n">' + (r.k < 1 ? Math.min(99, Math.round(100 * r.k)) : Math.round(100 * r.k)) + ' %</td><td>' + (way[r.dir] || '') + ' · ' + n(r.size) + ' п. за ' + r.n + ' мин</td><td>' + (r.own ? 'через ' + r.own + ' мин' : 'промолчала') + '</td>' + cell(r.up) + cell(r.down) + '<td class="note">' + (was[r.place] || '—') + '</td></tr>').join('');
+    const heads = (a, num) => '<tr>' + a.map((t, i) => '<th' + (num.includes(i) ? ' class="n"' : '') + '>' + t + '</th>').join('') + '</tr>', wide = t => '<div style="overflow-x:auto">' + t + '</div>';
+    return top + words + wide('<table>' + heads(['', 'раз', 'за 13 ч ожидания', 'минуты 3–12 после, п.', 'ожил из 100', 'вы были у 23.5', 'подошли после', 'не были'], [1, 2, 3, 4, 5, 6, 7]) +
+      row('Нынешние звонки', v.now) + row('Добавочные при ' + p, v.added) + row('Любая минута ожидания', v.any) + '</table>') +
+      '<div class="note">«Были» — ваша рука на 23.5 в пять минут до звонка, «подошли» — только в пять минут после</div>' +
+      (L ? '<details style="margin-top:8px"><summary>Добавочные по одному: ' + v.list.length + '</summary>' + wide('<table>' + heads(['Нью-Йорк', 'набрано', 'ход', 'сама позвала', 'за 30 мин вверх, п.', 'вниз, п.', 'вы'], [1, 4, 5]) + L + '</table>') + '</details>' : '') + '</section>';
   }
   function lineName(k) {
     const m = /^reach(\d+)$/.exec(k); if (m) return 'дошли ' + m[1] + ' % (ценовая колонка)';

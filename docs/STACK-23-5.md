@@ -219,6 +219,8 @@ forming waiting noconf confirmed broken done; only closed M5 confirm or break). 
 - `lab/knots235.py` — STD knots of 23.5 and their touches each minute → `lab/.runtime/levels-23-5.sqlite3`.
 - `lab/usage235.py` — the operator's usage journal (no prices) → `lab/.runtime/usage-23-5.sqlite3`; report page
   `/23-5/usage/`; CLI `export|summary`.
+- `lab/volatility.py` — the button Volatility ([VOLATILITY.md](VOLATILITY.md)): calls, presses and what 90 % of the height would have called →
+  `lab/.runtime/volatility/log.jsonl`; `lab/volatility_journal.py` counts them for the report page above.
 - `lab/trades.py` — trade journal from a COPY of NinjaTrader's sqlite (never writes to NinjaTrader) →
   `lab/.runtime/trades/` (private); prop vs Sim101.
 - `lab/nt_market_archive.py` — NinjaTrader M1 archive (NQ ES YM + micros) → `lab/.runtime/nt-market/`.
@@ -238,6 +240,7 @@ forming waiting noconf confirmed broken done; only closed M5 confirm or break). 
 | `live/tv_bridge.log`; config `tv_bridge.json` | tv_bridge.py |
 | `levels-23-5.sqlite3` | knots235.py |
 | `usage-23-5.sqlite3` | usage235.py |
+| `volatility/` (`log.jsonl`, `state.json`) | volatility.py |
 | `trades/`, `nt-market/` | trades.py, nt_market_archive.py |
 | `server8735.{out,err}.log`, `autostart.log` | the launcher, the autostart task |
 | `tv_solo.log` | tv_solo.mjs |

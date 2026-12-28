@@ -37,16 +37,28 @@
     if (!way || p.length < 4) { volatilityToast235('Volatility', VOL_SHOWN, c.text); return; }
     volatilityToast235(way + ' · ' + p[3], VOL_SHOWN, [p[4], p[2]].filter(Boolean).join(' · '));
   }
+  // Operator 28.12, on why it is silent: «давай подписью кнопки». While there is nothing to call, the word says how near the last hour
+  // came to a call: the minute and how much of the height there was. The numbers are in its hint; when the call comes is not touched.
+  const NEAR235 = 'ближе всего ';
   function volatilityPaint235() {
     const s = VOL235.s || {}, b = dom('volb'), w = dom('volw'), c = s.on && s.call && Date.now() / 1000 - s.call.at < 600 ? s.call : null;
+    const near = s.on && !s.stale && !c && !VOL235.arm && VOL235.err <= 2 && s.near || null;
     b.setAttribute('aria-pressed', String(Boolean(s.on)));
     b.classList.toggle('arm', VOL235.arm);
-    const word = VOL235.arm ? 'обведите рейндж' : VOL235.err > 2 && s.on ? 'сервер молчит' : s.on ? (s.stale ? 'нет свечей' : c ? c.text.split(' · ').slice(0, 3).join(' · ') : 'жду') : '';
-    w.textContent = word; w.hidden = !word;
+    const word = VOL235.arm ? 'обведите рейндж' : VOL235.err > 2 && s.on ? 'сервер молчит' : s.on ? (s.stale ? 'нет свечей' : c ? c.text.split(' · ').slice(0, 3).join(' · ') : near ? NEAR235 + near.text : 'жду') : '';
+    if (w.textContent !== word) {
+      w.textContent = word; w.hidden = !word;
+      if (near) {                                         // what a narrow bar may give back, in parts: the words, then the minute (page.html, toolbarFit)
+        const part = t => { const i = document.createElement('i'); i.textContent = t; return i; }, k = near.text.indexOf(', ') + 2;
+        w.replaceChildren(part(NEAR235), part(near.text.slice(0, k)), near.text.slice(k));
+      }
+      if (P24.fit) toolbarFit();
+    }
+    w.title = near ? near.say : '';
     w.className = VOL235.err > 2 && s.on || s.on && s.stale ? 'bad' : c ? 'hit' : '';
     if (VOL235.arm) w.className = '';
     dom('volr').setAttribute('aria-pressed', String(VOL235.arm));
-    b.title = s.on ? (s.instrument + ' · ' + (s.say || '') + (s.call ? ' Последний раз: ' + s.call.text + '.' : '') + ' Нажмите, чтобы выключить.')
+    b.title = s.on ? (s.instrument + ' · ' + (s.say || '') + (s.near ? ' ' + s.near.say : '') + (s.call ? ' Последний раз: ' + s.call.text + '.' : '') + ' Нажмите, чтобы выключить.')
       : VOL235.arm ? 'Обведите рейндж прямоугольником на 5-минутках. Нажмите ещё раз, чтобы передумать.'
       : 'Volatility: нажмите и отходите. Голос позовёт на каждый сильный ход NQ, пока не выключите. Свой рейндж — квадратик справа.';
   }

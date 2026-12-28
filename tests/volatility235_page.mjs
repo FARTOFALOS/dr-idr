@@ -14,8 +14,8 @@ const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'lab'
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let bad = 0;
 const ck = (ok, what) => { if (!ok) bad++; console.log((ok ? '  ok   ' : '  FAIL ') + what); };
-let on = true, call = null; const asked = [];
-const state = () => ({ ok: true, on, draw: 0, id: 'NQ-1', instrument: 'NQ', box: '', say: 'Позову, когда ход станет самым большим за 45 минут.', ...(call ? { call } : {}) });
+let on = true, call = null, near = null; const asked = [];
+const state = () => ({ ok: true, on, draw: 0, id: 'NQ-1', instrument: 'NQ', box: '', say: 'Позову, когда ход станет самым большим за 45 минут.', ...(on && near ? { near } : {}), ...(call ? { call } : {}) });
 const B = await startChrome();
 try {
   const { cdp } = B, send = (id, body, type) => cdp.send('Fetch.fulfillRequest', { requestId: id, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: type }], body: Buffer.from(body).toString('base64') });
@@ -44,9 +44,20 @@ try {
   await press(); s = await until(x => !x.on); const off = !s.on;
   await press(); s = await until(x => x.on);
   ck(off && s.on && s.title.startsWith('NQ') && asked.join() === 'off,auto', 'two presses there: off, and NQ again (' + asked.join(', ') + ')');
+  // operator 28.12: «давай подписью кнопки» — while it is silent, how near the last hour came to a call
+  const quiet = () => evaluate(cdp, () => { const w = document.getElementById('volw'); return { shows: w.innerText, cls: w.className, tip: w.title }; });
+  let q = await quiet(); ck(q.shows === 'жду', 'nothing to measure yet: ' + q.shows);
+  near = { t: 1798476540, k: .947, text: '11:49, 95 %', say: 'За последний час молчания ближе всего было в 11:49: 41,75 п. за 4 мин из нужных 44,25 (95 %).' };
+  s = await until(x => x.word.startsWith('ближе')); q = await quiet();
+  ck(q.shows === 'ближе всего 11:49, 95 %' && q.cls === '' && q.tip === near.say && s.title.includes(near.say), 'silent: «' + q.shows + '», quiet, the numbers are in the hint');
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 700, deviceScaleFactor: 1, mobile: false }); await sleep(1500); q = await quiet();
+  ck(q.shows === '11:49, 95 %' && q.tip === near.say, 'a narrow window: only the minute and the percent (' + q.shows + ')');
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 960, deviceScaleFactor: 1, mobile: false }); await sleep(1500);
+  ck((await quiet()).shows === 'ближе всего 11:49, 95 %', 'a wide one again: in full');
   const now = Math.floor(Date.now() / 1000); call = { t: now - 60, at: now, dir: 1, gaps: 1, text: '06:02 · long · крупнейший за 45 мин · 24 п. за 2 мин · BISI' };
   s = await until(x => x.word.startsWith('06:02'));
   ck(s.on && s.word.startsWith('06:02') && (s.toast || '').includes('24 п. за 2 мин') && s.title.includes('Последний раз: 06:02'), 'a call: still green, the call is shown (' + s.word + ')');
+  ck((await quiet()).tip === '', 'the word of a call has no hint of a miss');
   const plate = () => evaluate(cdp, () => { const e = document.getElementById('volToast'), r = e.getBoundingClientRect(), m = document.getElementById('cv').getBoundingClientRect(); return { shown: !e.hidden && !e.classList.contains('out'), text: e.innerText, area: r.width * r.height, top: r.top - m.top, gap: m.right - r.right }; });
   let p = await plate();
   ck(p.shown && p.text.startsWith('Long · 24 п. за 2 мин') && p.text.includes('BISI'), 'the plate: ' + p.text.replace('\n', ' / '));

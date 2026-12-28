@@ -19,7 +19,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TESTS = sys.argv[1:] or ['passive_live.py', 'dr_voice.py', 'hh1_rule.py', 'usage235.py', 'trades.py', 'sweeps235.py', 'volatility235.py']
+TESTS = sys.argv[1:] or ['passive_live.py', 'dr_voice.py', 'hh1_rule.py', 'usage235.py', 'trades.py', 'sweeps235.py', 'volatility235.py', 'volatility_stats.py']
 bad, ok = [], 0
 
 

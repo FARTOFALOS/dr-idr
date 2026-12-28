@@ -64,6 +64,8 @@ def feed(rows, now):
 
 def at(tape, t, inst='NQ'): clock[0] = t; V.observe(inst, feed(tape.rows, t))
 
+def rows(*kinds): return [r for r in map(json.loads, (V.HOME / 'log.jsonl').read_text(encoding='utf-8').splitlines()) if not kinds or r['kind'] in kinds]
+
 def play(tape, until, inst='NQ', step=5):
     """До звонка: возвращает номер минутки звонка от нажатия или от прошлого звонка (1 — первая, которая считается) или None."""
     start, was = W()['after'], (W()['call'] or {}).get('t')
@@ -146,7 +148,7 @@ ck(a == 3 and b is None and said() == ['Volatility, long', 'Bissy', 'second Biss
 t.calm(6, 12).run(1, 130); n = play(t, t.t + 1); ck(n and W()['on'] and W()['id'] == keep and said() == ['Volatility, long, strong'], 'следующий ход: позвала снова, без нового нажатия')
 t.calm(50, 12).run(1, 60); ck(play(t, t.t + 1) and [x for x in said() if x != 'Bissy'] == ['Volatility, long, strong'], 'и третий')
 V.press(dict(cmd='off')); t.calm(50, 12).run(1, 60); at(t, t.t + 1); ck(not V.state()['on'] and said() == [], 'выключил сам: молчит')
-kinds = [json.loads(x)['kind'] for x in (V.HOME / 'log.jsonl').read_text(encoding='utf-8').splitlines()]; kinds = [k for k in kinds if k != 'fvg']; ck(kinds == ['auto', 'call', 'call', 'call', 'off'], 'в журнале каждый звонок: ' + ', '.join(kinds))
+kinds = [r['kind'] for r in rows('auto', 'call', 'off')]; ck(kinds == ['auto', 'call', 'call', 'call', 'off'], 'в журнале каждый звонок: ' + ', '.join(kinds))
 
 e = int(datetime(2026, 11, 4, 17, 0, tzinfo=V.NY).timestamp()); fresh(); t = Tape(e - 3 * 3600).calm(180, 12); clock[0] = e - 60; at(t, clock[0]); V.press(dict(cmd='auto'))
 for clock[0] in range(e, e + 3600, 60): V.tick()
@@ -163,7 +165,48 @@ ck(W()['on'] and said() == [], 'ноутбук спал полтора часа:
 fresh(); t = Tape().calm(180, 12); press(t); t.calm(5, 12).run(1, 46).calm(8, 12); at(t, t.t + 1); ck(said()[0].startswith('Volatility was at'), 'свечи опоздали на восемь минут: сказала, когда был ход')
 fresh(); t = Tape().calm(180, 12); press(t); V._save(); t.calm(5, 12).run(1, 46).calm(60, 12); V._w = None; V._m1.clear(); clock[0] = t.t + 1; V.load(); at(t, t.t + 1)
 ck(W()['on'] and said() == [], 'сервер стоял час: ждёт дальше, о прошедшем не зовёт')
-fresh(); t = Tape().calm(29 * 60, 12); press(t); W()['after'] = t.rows[60][0]; z = time.perf_counter(); V._check(); z = time.perf_counter() - z; ck(z < .15 and W()['on'], f'после суток ожидания один опрос занимает {z * 1000:.0f} мс')
+fresh(); t = Tape().calm(29 * 60, 12); press(t); W()['after'] = t.rows[60][0]; z = time.perf_counter(); V._check(); V._quiet(); z = time.perf_counter() - z; ck(z < .15 and W()['on'], f'после суток ожидания один опрос занимает {z * 1000:.0f} мс')
+
+# ---------- подпись у кнопки: сколько не хватило (владелец 28.12: «давай подписью кнопки») ----------
+def go(tape):                                                              # минутка за минуткой, как на живом: скачок больше DEAD модуль считает сном
+    while clock[0] < tape.t: at(tape, min(clock[0] + 60, tape.t + 1))
+    return tape
+def one(tape, size): return tape.add(tape.p, tape.p + size - 6, tape.p, tape.p + size - 6)        # ход этого размаха за две минутки: 6 п. даёт низ предыдущей
+def rest(tape, n): tape.p = 20014.; return tape.calm(n, 12)                # после хода рынок стоит внутри него и размаха не добавляет
+def move(size):                                                            # полчаса спокойного рынка и один такой ход
+    fresh(); t = Tape().calm(180, 12); press(t); go(one(t.calm(30, 12), size)); return t, V.state()
+t, s = move(41); ck('call' not in s and s['near']['text'] == f"12:30, {round(100 * W()['near']['k'])} %" and 85 < 100 * s['near']['k'] < 100, 'не хватило: названа минутка, как она подписана на графике, и сколько набрано: ' + s['near']['text'])
+need = float(s['near']['say'].split('из нужных ')[1].split(' ')[0].replace(',', '.')); low, high = move(need - V.TICK)[1], move(need)[1]
+ck('41 п. за 2 мин' in s['near']['say'] and 'call' not in low and high['call']['size'] == need, f'названная высота и есть порог: на {need - V.TICK:g} молчит, на {need:g} зовёт')
+ck('near' not in high and 'лиже всего' not in low['say'], 'после звонка промаха нет; слова ответа на нажатие прежние: их печатает и кружок V')
+t, s = move(41); go(one(rest(t, 20), 37)); a = V.state()['near']; go(rest(t, 45)); b = V.state()['near']
+ck(a['text'].startswith('12:30') and b['text'].startswith('12:51') and b['k'] < a['k'], 'только последний час: ' + a['text'] + ', потом ' + b['text'])
+clock[0] += 3800; ck('near' not in V.state(), 'свечей нет больше часа: подписи нет'); V.press(dict(cmd='off')); ck('near' not in V.state(), 'выключена: подписи нет')
+fresh(); t = Tape().calm(180, 12); s = press(t); ck(s['on'] and 'near' not in s, 'только что нажата: мерить ещё нечего, «жду»')
+
+# ---------- второй, молчащий порог для журнала (владелец 28.12: «вестись какие-то логи … чтобы … не на мой глаз … посмотреть статистику») ----------
+t, s = move(41); q = rows('call90'); ck(len(q) == 1 and q[0]['t'] == t.t - 60 and .9 <= q[0]['k'] < 1 and not rows('call') and said() == [] and 'call' not in s, 'при 90 % позвала бы: записано, а сама молчит и ничего не показывает')
+go(t.add(t.p, t.p, t.p - 41, t.p - 41)); ck(V.state()['near']['text'] and len(rows('call90')) == 1 and said() == [], 'та же пауза пять минут: второй раз об одном ходе не пишет')
+go(one(rest(t, 50), 60)); a, b = rows('call'), rows('call90'); ck(len(a) == 1 and len(b) == 2 and a[0]['t'] == b[1]['t'] and said() == ['Volatility, long, strong'], 'полный ход: в журнале оба, вслух один')
+ck([r['low'] for r in rows('auto')] == [V.LOW] and all(r['late'] is False for r in b), 'нажатие помнит, при каком пороге ведётся второй')
+t, s = move(36); ck(not rows('call90'), f"набрано {s['near']['text'].split(', ')[1]}: ниже порога журнала, записи нет")
+scan = V._scan                                                             # запись сломалась: звонок уже ушёл
+def broken(w, after, level=1.):
+    if level != 1: raise RuntimeError('запись')
+    return scan(w, after)
+fresh(); t = Tape().calm(180, 12); press(t); one(t.calm(5, 12), 60); V._scan = broken
+try: at(t, t.t + 1); raise SystemExit('НЕ ПРОШЛО: поломка записи осталась незаметной')
+except RuntimeError: pass
+finally: V._scan = scan
+ck(V.state()['call'] and said() == ['Volatility, long, strong'], 'поломка второй записи не мешает звонку и видна серверу')
+fresh(); t = Tape().calm(180, 12); press(t); t.calm(5, 12); at(t, t.t + 1); gone = t.t; t.run(1, 60).calm(90, 12); at(t, t.t + 1); q = rows('deaf')
+ck(len(q) == 1 and q[0]['since'] == gone and not rows('call', 'call90'), 'проспала полтора часа: в журнале с какой минуты, и ни один порог не зовёт на прошлое')
+at(t, t.t + 1); ck(len(rows('deaf')) == 1, 'и записано это один раз')
+fresh(); t = Tape().calm(180, 12); press(t); w = dict(W()); w.pop('low'); w.pop('near', None); V._write(V.HOME / 'state.json', json.dumps(w)); V._w = None; V._m1.clear(); V.load()
+ck([r['low'] for r in rows('low')] == [V.LOW] and W()['low']['after'] >= w['after'], 'ожидание, начатое до 28.12: с этой минуты пишутся оба порога')
+go(one(t.calm(3, 12), 41)); ck(len(rows('call90')) == 1, 'и второй порог работает')
+w = json.loads((V.HOME / 'state.json').read_text(encoding='utf-8')); n = len(rows('low')); V._w = None; V.load(); a = len(rows('low')); w['low']['k'] = .8; V._write(V.HOME / 'state.json', json.dumps(w)); V._w = None; V.load()
+ck(a == n and len(rows('low')) == n + 1 and W()['low']['k'] == V.LOW, 'простой перезапуск второй порог не трогает, другая граница начинает его заново')
 
 # ---------- прямоугольник ----------
 fresh(); t = Tape().calm(150, 12).calm(16, 40).calm(12, 12); s = press(t); a = W()['now']['u']

@@ -365,7 +365,18 @@ def export(t0=None, t1=None, path=None, instrument=None, session=None):
         regions=REGIONS, builds=_builds(ev), server_gaps=server_gaps, events=ev,
         # operator 03.12: the profile «Отработка уровней» (lab/knots235.py) — the market's side, kept in its own file
         # (this journal stays free of prices); the same days as the range asked
-        levels=_levels(t0, t1))
+        levels=_levels(t0, t1),
+        # operator 28.12: the calls of the button Volatility and what 90 % of its height would have called, from the button's own
+        # journal, next to his actions of the same days (lab/volatility_journal.py). Always NQ: the filters do not touch it
+        volatility=_volatility(t0, t1, path))
+
+
+def _volatility(t0, t1, path):
+    try:
+        import volatility_journal
+        return volatility_journal.count(t0.timestamp(), t1.timestamp(), path)
+    except Exception as exc:
+        return dict(error=str(exc))
 
 
 def _levels(t0, t1):

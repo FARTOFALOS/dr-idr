@@ -169,7 +169,7 @@
   // the button: an eye, open when the clusters are on; its title says what is shown or why nothing is
   const EYE = on => on ? '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1 8s2.6-4.6 7-4.6S15 8 15 8s-2.6 4.6-7 4.6S1 8 1 8z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="2.1" fill="currentColor"/></svg>'
     : '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1 8s2.6-4.6 7-4.6S15 8 15 8s-2.6 4.6-7 4.6S1 8 1 8z" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".7"/><path d="M2.5 13.5l11-11" stroke="currentColor" stroke-width="1.3"/></svg>';
-  // what of the clusters and of Volatility's word decides whether the toolbar fits its window (app.js::toolbar, class tight)
+  // what of the clusters and of Volatility's word decides whether the toolbar fits its window (app.js::toolbarFit, classes slim and tight)
   const clBarKey = () => [dcOn(), vcOn(), dom('volw') && !dom('volw').hidden ? dom('volw').textContent : ''].join();
   function vcToolbar(ctx) {
     const b = dom('vcb'), w = dom('vcw');

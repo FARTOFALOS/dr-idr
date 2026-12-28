@@ -7500,6 +7500,16 @@
   const ifoot = (F, more) => '<div class="if">' + lbl('FF:SHARE-STEP', 'foot', { from: F.from, end: clk(F.end), step: pct(100 / F.N) }) + (more || '') + '</div>';
 
   // ---------- toolbar and the day picker ----------
+  // DR-LAB-SWPC-1.1 §8.4 (W01, A1): the cut is never hidden — when the clock's pill would leave the window (a break
+  // day's longer event names at 1600 px) the event names of the toolbar fold, as they already do below 1500 px
+  // measured only when what decides it changes (the window, the clock, the event names), so a full render forces no layout
+  // 28.12: first the words of Volatility's quiet caption (slim), and only when that is not enough the date and the names (tight)
+  function toolbarFit() {
+    const tbar = dom('tb'), pillEl = dom('clock').querySelector('.pill'), fit = [window.innerWidth, dom('clock').textContent, dom('ev').textContent, dom('dayb').textContent,TRIAL.continuations,st.mode,clBarKey()].join('|');
+    if (fit === P24.fit) return;
+    P24.fit = fit; tbar.classList.remove('slim', 'tight');
+    for (const step of ['slim', 'tight']) if (pillEl && pillEl.getBoundingClientRect().right > window.innerWidth) tbar.classList.add(step);
+  }
   function toolbar(ctx) {
     const F = ctx.F;
     dom('sess').innerHTML = ORDER.map(k => '<button data-s="' + k + '" class="' + (k === st.session ? 'on' : '') + '">' + k + '</button>').join('');
@@ -7539,14 +7549,7 @@
       : ctx.live ? '<button type="button" id="modeb" class="pill" title="Режим: сегодня LIVE, история, случайный день"><span class="dot"></span><span id="live">LIVE ' + clk(NOW) + ' ET</span> ▾</button>'
         : '<div style="display:flex;gap:6px"><button type="button" id="modeb" class="pill rp" title="Режим: сегодня LIVE, история, случайный день"><span class="dot"></span>Повтор ' + ctx.s.k + ' · ' + clk(ctx.obs) + ' ▾</button><button id="back">К текущему</button></div>';
     dom('menu').innerHTML = LAYERS.map(([k, n, col]) => '<label><input type="checkbox" data-l="' + k + '"' + (st.L[k] ? ' checked' : '') + '><span class="sw" style="background:' + col + '"></span>' + n + '</label>').join('');
-    // DR-LAB-SWPC-1.1 §8.4 (W01, A1): the cut is never hidden — when the clock's pill would leave the window (a break
-    // day's longer event names at 1600 px) the event names of the toolbar fold, as they already do below 1500 px
-    // measured only when what decides it changes (the window, the clock, the event names), so a full render forces no layout
-    const tbar = dom('tb'), pillEl = dom('clock').querySelector('.pill'), fit = [window.innerWidth, dom('clock').textContent, dom('ev').textContent, dom('dayb').textContent,TRIAL.continuations,st.mode,clBarKey()].join('|');
-    if (fit !== P24.fit) {
-      P24.fit = fit; tbar.classList.remove('tight');
-      if (pillEl && pillEl.getBoundingClientRect().right > window.innerWidth) tbar.classList.add('tight');
-    }
+    toolbarFit();
     // DR-LAB-SWPC-1.1 §7.2 (NEW_SWPC): with the summary hidden, its own button carries the scene's contract state — a
     // steady «!» and an outline while a number of this scene is withheld or refused, its name and tooltip giving the reason
     // in the panel's own words and where it stands; with no violation the name only says why the panel would show no
@@ -11187,7 +11190,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = 'c57d879717aa';
+  const BUILD235 = 'e63bf7358506';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -12314,7 +12317,7 @@
   // the button: an eye, open when the clusters are on; its title says what is shown or why nothing is
   const EYE = on => on ? '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1 8s2.6-4.6 7-4.6S15 8 15 8s-2.6 4.6-7 4.6S1 8 1 8z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="2.1" fill="currentColor"/></svg>'
     : '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1 8s2.6-4.6 7-4.6S15 8 15 8s-2.6 4.6-7 4.6S1 8 1 8z" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".7"/><path d="M2.5 13.5l11-11" stroke="currentColor" stroke-width="1.3"/></svg>';
-  // what of the clusters and of Volatility's word decides whether the toolbar fits its window (app.js::toolbar, class tight)
+  // what of the clusters and of Volatility's word decides whether the toolbar fits its window (app.js::toolbarFit, classes slim and tight)
   const clBarKey = () => [dcOn(), vcOn(), dom('volw') && !dom('volw').hidden ? dom('volw').textContent : ''].join();
   function vcToolbar(ctx) {
     const b = dom('vcb'), w = dom('vcw');
@@ -13281,16 +13284,28 @@
     if (!way || p.length < 4) { volatilityToast235('Volatility', VOL_SHOWN, c.text); return; }
     volatilityToast235(way + ' · ' + p[3], VOL_SHOWN, [p[4], p[2]].filter(Boolean).join(' · '));
   }
+  // Operator 28.12, on why it is silent: «давай подписью кнопки». While there is nothing to call, the word says how near the last hour
+  // came to a call: the minute and how much of the height there was. The numbers are in its hint; when the call comes is not touched.
+  const NEAR235 = 'ближе всего ';
   function volatilityPaint235() {
     const s = VOL235.s || {}, b = dom('volb'), w = dom('volw'), c = s.on && s.call && Date.now() / 1000 - s.call.at < 600 ? s.call : null;
+    const near = s.on && !s.stale && !c && !VOL235.arm && VOL235.err <= 2 && s.near || null;
     b.setAttribute('aria-pressed', String(Boolean(s.on)));
     b.classList.toggle('arm', VOL235.arm);
-    const word = VOL235.arm ? 'обведите рейндж' : VOL235.err > 2 && s.on ? 'сервер молчит' : s.on ? (s.stale ? 'нет свечей' : c ? c.text.split(' · ').slice(0, 3).join(' · ') : 'жду') : '';
-    w.textContent = word; w.hidden = !word;
+    const word = VOL235.arm ? 'обведите рейндж' : VOL235.err > 2 && s.on ? 'сервер молчит' : s.on ? (s.stale ? 'нет свечей' : c ? c.text.split(' · ').slice(0, 3).join(' · ') : near ? NEAR235 + near.text : 'жду') : '';
+    if (w.textContent !== word) {
+      w.textContent = word; w.hidden = !word;
+      if (near) {                                         // what a narrow bar may give back, in parts: the words, then the minute (page.html, toolbarFit)
+        const part = t => { const i = document.createElement('i'); i.textContent = t; return i; }, k = near.text.indexOf(', ') + 2;
+        w.replaceChildren(part(NEAR235), part(near.text.slice(0, k)), near.text.slice(k));
+      }
+      if (P24.fit) toolbarFit();
+    }
+    w.title = near ? near.say : '';
     w.className = VOL235.err > 2 && s.on || s.on && s.stale ? 'bad' : c ? 'hit' : '';
     if (VOL235.arm) w.className = '';
     dom('volr').setAttribute('aria-pressed', String(VOL235.arm));
-    b.title = s.on ? (s.instrument + ' · ' + (s.say || '') + (s.call ? ' Последний раз: ' + s.call.text + '.' : '') + ' Нажмите, чтобы выключить.')
+    b.title = s.on ? (s.instrument + ' · ' + (s.say || '') + (s.near ? ' ' + s.near.say : '') + (s.call ? ' Последний раз: ' + s.call.text + '.' : '') + ' Нажмите, чтобы выключить.')
       : VOL235.arm ? 'Обведите рейндж прямоугольником на 5-минутках. Нажмите ещё раз, чтобы передумать.'
       : 'Volatility: нажмите и отходите. Голос позовёт на каждый сильный ход NQ, пока не выключите. Свой рейндж — квадратик справа.';
   }

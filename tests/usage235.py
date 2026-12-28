@@ -92,6 +92,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check(any('rejected 4' in g['what'] for g in X['server_gaps']), 'the refused events are a known gap of the period')
     F = U.export(NOW - timedelta(days=1), NOW + timedelta(minutes=1), db, instrument='ES')
     check({(e.get('context') or {}).get('instrument') for e in F['events'] if e['kind'] not in ('visit', 'gap', 'tracker')} == {'ES'}, 'the instrument filter')
+    check(isinstance(X.get('volatility'), dict) and ('words' in X['volatility'] or 'error' in X['volatility']), 'the calls of the button Volatility stand next to it, from their own journal (tests/volatility_stats.py counts them)')
     txt = json.dumps(X, ensure_ascii=False)
     check('21500' not in txt, 'no price reaches the journal')
     check(A['visits'] == 1, 'one visit')

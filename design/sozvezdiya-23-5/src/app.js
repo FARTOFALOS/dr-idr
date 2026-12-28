@@ -4457,6 +4457,16 @@
   const ifoot = (F, more) => '<div class="if">' + lbl('FF:SHARE-STEP', 'foot', { from: F.from, end: clk(F.end), step: pct(100 / F.N) }) + (more || '') + '</div>';
 
   // ---------- toolbar and the day picker ----------
+  // DR-LAB-SWPC-1.1 §8.4 (W01, A1): the cut is never hidden — when the clock's pill would leave the window (a break
+  // day's longer event names at 1600 px) the event names of the toolbar fold, as they already do below 1500 px
+  // measured only when what decides it changes (the window, the clock, the event names), so a full render forces no layout
+  // 28.12: first the words of Volatility's quiet caption (slim), and only when that is not enough the date and the names (tight)
+  function toolbarFit() {
+    const tbar = dom('tb'), pillEl = dom('clock').querySelector('.pill'), fit = [window.innerWidth, dom('clock').textContent, dom('ev').textContent, dom('dayb').textContent,TRIAL.continuations,st.mode,clBarKey()].join('|');
+    if (fit === P24.fit) return;
+    P24.fit = fit; tbar.classList.remove('slim', 'tight');
+    for (const step of ['slim', 'tight']) if (pillEl && pillEl.getBoundingClientRect().right > window.innerWidth) tbar.classList.add(step);
+  }
   function toolbar(ctx) {
     const F = ctx.F;
     dom('sess').innerHTML = ORDER.map(k => '<button data-s="' + k + '" class="' + (k === st.session ? 'on' : '') + '">' + k + '</button>').join('');
@@ -4496,14 +4506,7 @@
       : ctx.live ? '<button type="button" id="modeb" class="pill" title="Режим: сегодня LIVE, история, случайный день"><span class="dot"></span><span id="live">LIVE ' + clk(NOW) + ' ET</span> ▾</button>'
         : '<div style="display:flex;gap:6px"><button type="button" id="modeb" class="pill rp" title="Режим: сегодня LIVE, история, случайный день"><span class="dot"></span>Повтор ' + ctx.s.k + ' · ' + clk(ctx.obs) + ' ▾</button><button id="back">К текущему</button></div>';
     dom('menu').innerHTML = LAYERS.map(([k, n, col]) => '<label><input type="checkbox" data-l="' + k + '"' + (st.L[k] ? ' checked' : '') + '><span class="sw" style="background:' + col + '"></span>' + n + '</label>').join('');
-    // DR-LAB-SWPC-1.1 §8.4 (W01, A1): the cut is never hidden — when the clock's pill would leave the window (a break
-    // day's longer event names at 1600 px) the event names of the toolbar fold, as they already do below 1500 px
-    // measured only when what decides it changes (the window, the clock, the event names), so a full render forces no layout
-    const tbar = dom('tb'), pillEl = dom('clock').querySelector('.pill'), fit = [window.innerWidth, dom('clock').textContent, dom('ev').textContent, dom('dayb').textContent,TRIAL.continuations,st.mode,clBarKey()].join('|');
-    if (fit !== P24.fit) {
-      P24.fit = fit; tbar.classList.remove('tight');
-      if (pillEl && pillEl.getBoundingClientRect().right > window.innerWidth) tbar.classList.add('tight');
-    }
+    toolbarFit();
     // DR-LAB-SWPC-1.1 §7.2 (NEW_SWPC): with the summary hidden, its own button carries the scene's contract state — a
     // steady «!» and an outline while a number of this scene is withheld or refused, its name and tooltip giving the reason
     // in the panel's own words and where it stands; with no violation the name only says why the panel would show no

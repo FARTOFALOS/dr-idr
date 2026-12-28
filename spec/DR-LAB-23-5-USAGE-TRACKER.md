@@ -42,6 +42,7 @@ python lab/usage235.py summary --days 14                   # только сво
 | Отчёт (`http://127.0.0.1:8735/23-5/usage/`) | [design/sozvezdiya-23-5/src/usage_report.html](../design/sozvezdiya-23-5/src/usage_report.html) |
 | Хранилище, проверка событий, сводка, выгрузка | [lab/usage235.py](../lab/usage235.py) |
 | Маршруты `POST /api/usage/23-5/events`, `GET /api/usage/23-5/export` | [lab/server.py](../lab/server.py); объявлены SERVICE в [contract/registry/60-surfaces.yaml](../contract/registry/60-surfaces.yaml) |
+| Звонки кнопки Volatility рядом с журналом (раздел отчёта, поле `volatility` выгрузки) | [lab/volatility_journal.py](../lab/volatility_journal.py), свой журнал `lab/.runtime/volatility/log.jsonl`; [VOLATILITY](../docs/VOLATILITY.md) |
 | Проверка | [tests/usage235.py](../tests/usage235.py) (`python -B tests/usage235.py`, временная база) |
 | Решения и их история | [meaning/07](../meaning/07-cepochka-reshenij.md) (узел 23.11.2026), [meaning/13](../meaning/13-zhurnal-vizualizacii.md) (запись 67) |
 
@@ -239,3 +240,9 @@ python lab/usage235.py summary --days 14                   # только сво
 `returned`, после загрузки ODR в доступность попали окна, закрепление окна, зоны, ячейки цены и выделение
 области. Рабочий журнал пересчитан новой сводкой: проводки вдоль 70 % — 2 (YM, окно LATE, 23–55 % ширины).
 
+**Дополнение 28.12: звонки Volatility.** Оператор попросил вести срабатывания волатильности там же, где его клики, чтобы о пороге решать по
+статистике. Цен в этом журнале нет по его же решению 23.11, поэтому звонки пишет сама кнопка в свой журнал, а выгрузка кладёт их рядом по времени:
+поле `volatility` (`lab/volatility_journal.py::count`) и раздел отчёта «Volatility: порог 100 % и 90 %». Из этого журнала туда берётся одно: была ли
+его рука на 23.5 в пять минут до звонка или появилась в пять минут после. Фильтры инструмента, сессии и режима на раздел не действуют: кнопка
+слушает только NQ и только живой рынок. Сломанный журнал кнопки выгрузку не ломает (`volatility.error`). Проверки: `tests/usage235.py`,
+`tests/volatility_stats.py`.
