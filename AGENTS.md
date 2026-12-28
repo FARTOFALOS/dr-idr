@@ -127,6 +127,7 @@ today («История»). **Legacy surfaces** still served but outside the con
 0. `meaning/README.md` — the semantic layer (Russian, no code).
 1. This file, then `docs/STACK-23-5.md` — the whole working stack of 23.5 taken apart (launch, server, page, voice,
    TradingView, rules, what was decided 02–04.12, what not to lose).
+   Which area a task belongs to, its short note and who knows it: [`docs/areas/README.md`](docs/areas/README.md) (28.12).
 2. `meaning/25-tp-2-0-specifikaciya.md` — the current base of 23.5, with the engineer's map (§13–§14).
 3. `contract/README.md` — the machine contract: what it enforces, how to change it without breaking the pages.
 4. `docs/ARCHITECTURE.md` — the stack, processes, data flow, API, the contract gate.
