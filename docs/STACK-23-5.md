@@ -165,6 +165,7 @@ market|demo`, `--integration`, `--passive-live-refresh` (starts `live.start_minu
 | GET `/api/voice/events?day=` | the day's notifications (voice journal) | dr_voice.journal | 115 |
 | GET `/api/health` | status, workspace, source/data revisions, integration, passive_live_refresh | runtime_identity | 121 |
 | GET `/api/circles90` | script-90 green circles | circles90 | 131 |
+| GET `/api/riz?instrument=&day=&prev=` | the yellow and white RIZ his TradingView shows now | riz235 | — |
 | GET `/api/live`, `/api/day`, `/api/cohort`, `/api/family*` | classic and design-21/22 layers | live, scene21 | 135-162 |
 | GET `/api/contract` | SC-1.1 registry and status | contract | 163 |
 | GET `/api/d24/now`, `/dates`, `/day[?refresh=1]`, `/family` | the data of 23.5 (fail-closed when the contract is stale) | scene24, now24, contract | 166-199 |
@@ -184,7 +185,7 @@ operator 03.12 «при закрытии минуты сразу») fetches the 
 `live/refresh_status.json`. `_tv` runs `node tv_fetch.mjs <symbol> 1500 [need5]` (12 s timeout). `aggregate_m1`
 (`:115-130`): clock M5 from the minutes PRESENT (a minute without trades is not a hole; since 04.12, so YM keeps its
 thin night and its ADR); only the group cut by the start of the read window is dropped. `_fetch` keeps `minute_bars`
-for 2 h, merges the previous file up to 4 days back, backfills M5 once a day when < 22 h is known, raises «stale» in
+for 2 h, merges the previous file up to 4 days back (the whole previous trading day if longer, 26.12), backfills M5 once a day when < 22 h is known, raises «stale» in
 a session if the newest bar is ≥ 360 s old. Files: `live/<i>.json`, `live/<i>_refs.json`. `_put` / `_load` retry
 (Windows refuses to replace a file another request reads).
 
@@ -221,8 +222,9 @@ forming waiting noconf confirmed broken done; only closed M5 confirm or break). 
 - `lab/trades.py` — trade journal from a COPY of NinjaTrader's sqlite (never writes to NinjaTrader) →
   `lab/.runtime/trades/` (private); prop vs Sim101.
 - `lab/nt_market_archive.py` — NinjaTrader M1 archive (NQ ES YM + micros) → `lab/.runtime/nt-market/`.
-- `lab/circles90.py` + `lab/tv_circles90.mjs` — reads the script-90 3-6-9 circles after a 3/6/9 minute, speaks a new
-  green one.
+- `lab/circles90.py` + `lab/tv_circles90.mjs` — reads the script-90 3-6-9 circles after a 3/6/9 minute and after each
+  5-min close (17.12), re-reads a pane «90» is still recalculating, speaks a new green one
+  ([VOICE-CIRCLES90.md](VOICE-CIRCLES90.md), `tests/circles90_timing.py`).
 - `lab/contract.py` — the SC-1.1 gate: every number of the page is a registered quantity, re-derived by the server
   (`contract/`).
 
@@ -280,7 +282,7 @@ not built.
 | `notify235.js` | the day's notifications in «Сводка» (`GET /api/voice/events` every 15 s), soft highlight on the chart |
 | `prof235.js` | «Профиль дня» box; a click lights the profile's defining lines |
 | `usage235.js` | usage journal (view changes, hovers, opens, pointer trace in method coordinates; no prices) |
-| `drawing235.js/.css` | drawing tools as in TradingView (ray, fib, box, vertical, path, gann, short/long, circle, text, line, oval, pen), per day in localStorage |
+| `drawing235.js/.css` | drawing tools as in TradingView (ray, fib, box, vertical, path, gann, short/long, circle, text, line, arrow, oval, pen): floating style toolbar, right-click menu, Settings dialog (Style · Text · Coordinates), style remembered per tool, Ctrl + drag clones, Ctrl+Z / Ctrl+Y; per instrument in localStorage (18.12) |
 | `matrix235.js` | the 27.10 time × SD table, now only `#tp=0` and the «Клетки» layer |
 | `sweeps235.js` | «Съёмы лоу» SW-0.1, off by default |
 | `time_sd235.js` | retired 26.10 view, route kept |
@@ -369,8 +371,8 @@ not built.
 - **Vertical lines**: solid «50%» = by the close of this M5 half of ALL known events of the set had happened; dashed
   «70%» = 70 % of all, cumulative from the start, not of the remainder (`tpQuant`, `tp235.js:76-81`). Words only for the
   hovered line, on a dark plate (04.12; earlier «½», read as «1.2»).
-- **Windows**: W1 = first bunch → median; W2 = median → 70 %; «позже» after; «до окна» before W1. Capsules carry the
-  family share; a click pins a window (`#tpw=W2` too); a second click releases.
+- **Windows**: W1 = first bunch → median; W2 = median → 70 %; «late» after (until 15.12 «позже»); «до окна» before W1.
+  Capsules carry the family share; a click pins a window (`#tpw=W2` too); a second click releases.
   Colour by the scenario in force (07.12 night, `tpWindowState`): ACTIVE green = today's deepest point is in it; OVER red
   = it held that point once (`tpHeldWindows`, running minimum over the day's closed M5), then price went deeper in a
   later window; MISSED red = its time passed without holding it; NOW / AHEAD grey. The ✓ (visited) is separate.
@@ -436,7 +438,7 @@ not built.
 Hash: `inst date session at ev view det area pt lvl col scope=all zone geo cells hov`, `tp=0`, `tpw=W`, `anc=1`,
 `ant=1`, `usage=0`, `trial=…`, `mode=continuations`, frame `win n inst`. localStorage: `drlab.d235.layout`,
 `drlab.d235.cfg` (+ backups), `drlab.d235.cfgOpen`, `drlab.d235.alerts`, `drlab.auto`, `drlab.d235.panel[.wN]`,
-`drlab.d235.ntseen`, `drlab.d235.drawings.v1`, `drlab.d235.trials*`, `drlab.usage235.q[.wN]`, `drlab.usage235.off`;
+`drlab.d235.ntseen`, `drlab.d235.drawings.v2` (v1 per day, migrated once and kept), `drlab.d235.drawstyle.v1`, `drlab.d235.drawbar.v1`, `drlab.d235.drawclip.v1`, `drlab.d235.trials*`, `drlab.usage235.q[.wN]`, `drlab.usage235.off`;
 sessionStorage `drlab.d235.fsauto`. `window.__d24` (`app.js:4812`): `st A render cur V hit cfg verify levels stdKnots
 refLevels pastStd sd10Rays … tp() tpHit contract() ant()`; also `window.__usage235`, `window.__anc`.
 
@@ -454,7 +456,7 @@ Run `node tests/<file> http://127.0.0.1:8735` (pass the origin; the test adds `/
 | `dblwin235_page.mjs` | double click windows ↔ one; order YM ES NQ (flaky once on 04.12, passed on rerun) |
 | `draw235_page.mjs` | drawing tools as in TradingView |
 | `net_recover235_page.mjs` | recovery from a hung / failed request without reload |
-| `notify235_page.mjs` | «Сводка» = outcome + notifications; click, mute, Esc |
+| `notify235_page.mjs` | «Сводка» = outcome + notifications; click, mute (every event of the day, 1HH too), Esc |
 
 Python: `tests/dr_voice.py`, `tests/passive_live.py`, `tests/*235*.py`. Visual check: headless Edge 1900×1000, one
 window and three (`localStorage drlab.d235.layout = {"n":1|3,"v":2}`), look at the PNG.
@@ -476,9 +478,10 @@ browser being open (since 04.12, see 5.4).
 | 6 | `lab/dr_voice.py:304` `_journal` | every event of the day goes to the table `journal` of `lab/.runtime/live/dr_voice_seen.sqlite3` with `said` true/false |
 | 7 | `GET /api/voice/events` (`lab/server.py:115`) → `notify235.js` | the page's «Уведомления · YM · ES · NQ» list in «Сводка» (the `profile` kind is not listed there: «Профиль дня» box shows it) |
 
-**Once only.** Every event has an id (`<inst>:<trading date>:<session>:<what>`); the table `spoken` of the same
-sqlite file keeps the ids already said (`_seen`, `lab/dr_voice.py:287`). A touch said on the minute inside a forming M5
-(`said_as`) is not said again when that M5 closes.
+**Once only.** Every event has an id (`<inst>:<trading date>:<session>:<what>`; «boxsoon» has no instrument in it, 1HH has
+no date: `<inst>:hh1a|hh1:<unix time>:<side>`, so the day of an event is read from the journal, never from its id); the
+table `spoken` of the same sqlite file keeps the ids already said (`_seen`, `lab/dr_voice.py:287`). A touch said on the
+minute inside a forming M5 (`said_as`) is not said again when that M5 closes.
 
 **Never stale.** `observe` drops (keeps unsaid in the journal) anything that happened before the server started, more
 than 180 s ago, or that was already true on the first poll after launch (`_primed`); a page level counts only once a poll
@@ -565,8 +568,26 @@ WebSocket. In-page API: `window.TradingViewApi` — `_chartWidgetCollection.getA
 `getAllStudies()`, `getStudyById(id).isVisible()/setVisible()`, `layoutId()`, `_chartApiInstance`.
 
 Readers: candles (3.3, read-only); script-90 circles (`lab/tv_circles90.mjs` + `lab/circles90.py`: labels of style
-`cir` of the study «90min Cycle Extremes» on 1/5-min panes, read 3 s after a minute whose root is 3/6/9; active = opaque,
-not grey).
+`cir` of the study «90min Cycle Extremes» on 1/5-min panes, read 3 s after a minute whose root is 3/6/9 and after each 5-min close (17.12); active = opaque,
+not grey). The strong RIZ, yellow and white (18.12, drawn as on TradingView since 23.12; `lab/tv_riz.mjs` + `lab/riz235.py`, `GET
+/api/riz`): the boxes of every visible study «RIZ…» on NQ / ES / YM panes, read only while 23.5 asks (every 10 s). RIZ has
+no labels: its digits (the RIZ's own timeframe) are the text of a second, transparent box of the same top and bottom.
+Yellow starts at ×4 in both scripts, ×3 is white, ×2 stays blue and is not taken. Both are drawn on 23.5 by the rules of TradingView's own box
+renderer, at the scale of his window (`riz235.js`). RIZ itself is never touched. `tools/list-riz.cmd` (19.12) reads once
+and prints the list for checking.
+
+**Prices and depth of his charts (measured 23.12.2026).** Every pane is contract-adjusted («B-ADJ» on): the candles before
+the last roll are shifted by the sum of the roll gaps, so an old price on his screen is not the price of our tape or of
+NinjaTrader. To put an old level on his chart, add the shift of that trading day = the daily candle of `…1!` asked with
+`backadjustment: "default"` minus the same candle without it. Near a roll our tape can sit on the neighbouring contract: take
+the shift that fits the day's high and low. At every roll all old prices move again (the next one is in the middle of March
+2027), so a list of old levels lives for one quarter. His plan gives about 10–13 thousand candles per timeframe: 1 min ≈ 10
+days, 5 min ≈ 7 weeks, 1 h ≈ 2 years, 4 h ≈ 6–7 years, the day since 2003. An expired contract (`CME_MINI:ESM2025`) gives its own
+last 10 thousand: that is how to see old small-timeframe candles. The ChartApi fallback of `tv_passive.mjs` (3.3) asks for
+unadjusted candles: equal to his panes since the last roll, different before it, so in the first days after a roll
+yesterday's levels read through the fallback may be off by the roll gap (read from the code, not seen on the screen, not fixed).
+The clusters' reader `tv_clusters.mjs` asks for adjusted candles since 28.12.2026; before that its bands older than 14.12 stood
+off his charts by 271.5 (NQ), 62.5 (ES) and 396 (YM) points, measured.
 
 ### 6.2 Layouts
 

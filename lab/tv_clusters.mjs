@@ -4,6 +4,8 @@
 //     public study API (getInputValues), on a pane of this instrument when there is one;
 //   - M5 candles through TradingView's data channel (one private series session, read once and deleted — the same door
 //     the live candles of 23.5 come through when no pane is on M5, lab/tv_passive.mjs).
+// 28.12: the candles are asked contract-adjusted, as his charts show them (docs/STACK-23-5.md §6.1). Without it every band
+// older than the last roll stood off his TradingView by the roll gap (NQ 271.5, ES 62.5, YM 396 points on 14.12.2026).
 // The bands themselves are counted by lab/clusters235.py with the script's own rules.
 // 09.12 (later): the first version ran the script itself in a private session (createStudy); afterwards the left NQ pane
 // of BASE was found rebuilt with a duplicate hidden «Кластеры DR». The cause was not proven, but no study is created in
@@ -31,7 +33,7 @@ const BARS = (symbol, n) => `(async () => {
   try{
    ca.createSession(sid,{onMessage:()=>{}});
    await ca.chartCreateSession(sid,'');
-   ca.resolveSymbol(sid,'sds_sym_1','='+JSON.stringify({symbol:${JSON.stringify(symbol)},adjustment:'splits',session:'extended'}),()=>{});
+   ca.resolveSymbol(sid,'sds_sym_1','='+JSON.stringify({symbol:${JSON.stringify(symbol)},adjustment:'splits',session:'extended',backadjustment:'default'}),()=>{});
    ca.createSeries(sid,'sds_1','s1','sds_sym_1','5',${n},null,m=>{
     const x=m&&(m.method?m:m.m)||m;
     if(x&&x.method==='data_update'){const d=Array.isArray(x.params)?(x.params[1]||x.params[0]):x.params;const plots=d&&(d.plots||(d.sds_1&&d.sds_1.s));
@@ -58,7 +60,7 @@ const main = async () => {
   }
   if (!inp) { console.log(JSON.stringify({success: false, error: 'на графиках TradingView нет скрипта «Кластеры DR»'})); return; }
   const v = inp.v, days = +v['Сколько торговых дней назад'] || 15;
-  const n = Math.min(20000, Math.max(6000, Math.round((days * 1.45 + 6) * 288)));
+  const n = Math.min(20000, Math.max(9000, Math.round((days * 1.45 + 6) * 288)));   // 9000 M5 ≈ 6 weeks: 23.5 groups up to 3 weeks back (operator 10.12)
   await conn.reconnectTo(page);
   const r = await conn.evaluate(BARS(symbol, n), {awaitPromise: true});
   if (!r || r.error || !Array.isArray(r.bars) || r.bars.length < 50) { console.log(JSON.stringify({success: false, error: (r && r.error) || 'TradingView не отдал свечи M5'})); return; }

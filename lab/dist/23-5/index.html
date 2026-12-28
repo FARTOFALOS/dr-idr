@@ -37,10 +37,56 @@ button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer
 #ancb{height:28px;border-radius:6px;background:var(--raised);color:var(--text);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:0 8px;font-size:10.5px;line-height:1.08}
 #ancb:hover{background:var(--hover)}
 /* «Кластеры DR» (clusters235.js, operator 09.12): an eye and the script's name, as the eye of the study on TradingView */
-#clb{height:28px;border-radius:6px;background:var(--raised);color:var(--text);display:flex;align-items:center;gap:5px;padding:0 9px;font-size:11.5px}
-#clb:hover{background:var(--hover)}
+#clb,#vcb{height:28px;border-radius:6px;background:var(--raised);color:var(--text);display:flex;align-items:center;gap:5px;padding:0 9px;font-size:11.5px}
+#clb:hover,#vcb:hover{background:var(--hover)}
+/* Volatility (operator 23.12, volatility235.js): off grey, armed orange frame, waiting green; the word next to it */
+#volb{height:28px;padding:0 10px;border-radius:6px;background:var(--raised);color:var(--text)}
+#volb:hover{background:var(--hover)}
+#volb.arm{box-shadow:inset 0 0 0 1px #F5B841}
+#volb[aria-pressed=true]{background:rgba(63,185,128,.2);color:#C9F2DD;box-shadow:inset 0 0 0 1px rgba(63,185,128,.8)}
+#volr{height:28px;flex:0 0 26px;padding:0;margin-left:-4px;font-size:15px;border-radius:6px;background:var(--raised);color:var(--text2)}
+#volr:hover{background:var(--hover)}
+#volr[aria-pressed=true]{color:#F7D58A;box-shadow:inset 0 0 0 1px #F5B841}
+#volw{font-size:11.5px;color:var(--text2);white-space:nowrap}
+#volw.hit{color:#F7D58A;font-weight:600}
+#volw.bad{color:#FF8A92}
+#volw[hidden],#volToast[hidden]{display:none}
+/* operator 28.12: a small quiet plate in the top right corner of the chart (volatility235.js sets `right`: left of the prices) */
+#volToast{position:absolute;top:8px;right:8px;max-width:210px;padding:3px 8px;border-radius:5px;background:rgba(18,21,27,.92);border:1px solid var(--line2);color:var(--text2);font-size:11px;line-height:1.3;z-index:6;cursor:pointer;opacity:1;transition:opacity .6s;animation:volIn .4s}
+#volToast b{display:block;font-weight:400}
+#volToast.call{white-space:nowrap;border-color:rgba(245,184,65,.3);border-left:2px solid rgba(245,184,65,.8)}
+#volToast.call b{font-size:11.5px;font-weight:600;color:#F7D58A}
+#volToast.call span{font-size:10px;color:#B9A67C}
+#volToast.out{opacity:0}
+@keyframes volIn{from{opacity:0}}
+/* the voice journal (operator 23.12, voice235.js): a dot and a word; red only while the microphone is on */
+#vjb{height:28px;padding:0 10px;border-radius:6px;background:var(--raised);color:var(--text);display:flex;align-items:center;gap:6px}
+#vjb i{width:8px;height:8px;border-radius:50%;background:#7C8592}
+#vjb.none{opacity:.45}
+#vjb.recording,#vjb.starting{box-shadow:inset 0 0 0 1px rgba(240,82,95,.6)}
+#vjb.recording i,#vjb.starting i{background:#F0525F}
+#vjb.paused{color:#F7D58A;box-shadow:inset 0 0 0 1px rgba(245,184,65,.6)}
+#vjb.paused i{background:#F5B841}
+#vjb.trouble{color:#FF8A92;box-shadow:inset 0 0 0 1px #FF8A92}
+#vjp{height:28px;flex:0 0 26px;padding:0;margin-left:-4px;font-size:9px;border-radius:6px;background:var(--raised);color:var(--text2)}
+#vjb:hover,#vjp:hover{background:var(--hover)}
+#vjb[hidden],#vjp[hidden]{display:none}
 #clb.on{background:rgba(126,87,194,.22);color:#E4D9FA;box-shadow:inset 0 0 0 1px rgba(160,128,220,.7)}
-#clb:disabled{opacity:.45;cursor:default}
+#vcb.on{background:rgba(242,154,56,.2);color:#FBE3C6;box-shadow:inset 0 0 0 1px rgba(242,154,56,.65)}
+#clb:disabled,#vcb:disabled{opacity:.45;cursor:default}
+#clw,#vcw{display:flex;gap:1px;align-items:center;margin-left:-4px}
+#clw[hidden],#vcw[hidden]{display:none}
+#clw button,#vcw button{height:20px;border-radius:3px;background:none;color:var(--muted, #9AA3AE);display:flex;align-items:center;gap:2px;padding:0 3px;font-size:10px}
+#clw button i,#vcw button i{width:9px;height:9px;border:1px solid rgba(160,128,220,.7);border-radius:2px;font-style:normal;font-size:7px;line-height:8px;text-align:center;color:#E4D9FA}
+#clb em,#vcw em{font-style:normal}
+/* 28.12: when the clock would leave the window, these fold first (toolbar(), class tight) */
+#tb.tight{gap:5px}
+#tb.tight #clb em,#tb.tight #vcw em,#tb.tight #date{display:none}
+#tb.tight #volw{max-width:84px;overflow:hidden;text-overflow:ellipsis}
+#vcw button i{border-color:rgba(242,154,56,.7);color:#FBE3C6}
+#clw button.on,#vcw button.on{color:var(--text)}
+#clw button.on i{background:rgba(126,87,194,.55)}
+#clw button:hover{background:var(--hover)}
 #tvcb{height:28px;border-radius:6px;background:var(--raised);color:var(--text2,var(--text));padding:0 9px;font-size:11.5px}
 #tvcb:hover{background:var(--hover)}
 #tvcb.on{color:var(--text);box-shadow:inset 0 0 0 1px rgba(150,160,175,.55)}
@@ -408,17 +454,66 @@ html.win235 .seg button{padding:0 6px}
 #draw235-tools{display:flex;gap:2px;align-items:center;flex-shrink:0;padding-inline:4px;border-inline:1px solid #414d61}
 #draw235-tools button{min-width:26px;padding:3px 4px;font-size:16px;line-height:1.15}
 #draw235-tools button[aria-pressed=true],#draw235-list button[aria-pressed=true],#draw235-objects[aria-expanded=true]{background:#2c5066;color:#fff;border-color:#70afcb}
-:is(#draw235-menu,#draw235-object-panel,#draw235-text){position:fixed;box-sizing:border-box;color:#edf1f7;background:#171c26;border:1px solid #414d61;border-radius:6px;box-shadow:0 6px 18px #0008;font:inherit}
-#draw235-menu{z-index:29;min-width:130px;padding:4px;display:grid;gap:3px}
-#draw235-menu button,#draw235-menu label,#draw235-list button{font:inherit;color:inherit;background:#252f40;border:1px solid #45536a;border-radius:4px;padding:5px 8px;text-align:left;cursor:pointer}
-#draw235-menu label{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#draw235-menu button:hover,#draw235-menu button:focus-visible{background:#2c5066}
-#draw235-color{width:29px;height:21px;padding:0;cursor:pointer}
+:is(#draw235-menu,#draw235-object-panel,#draw235-text,#draw235-bar,#draw235-pop,#draw235-dlg){position:fixed;box-sizing:border-box;color:#edf1f7;background:#171c26;border:1px solid #414d61;border-radius:6px;box-shadow:0 6px 18px #0008;font:inherit;font-size:13px}
+/* the drawing's menu (right click, ⋯): TradingView's list with key hints on the right */
+#draw235-menu{z-index:31;min-width:210px;padding:4px 0;display:grid}
+#draw235-menu button{display:flex;justify-content:space-between;gap:18px;font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:6px 12px;text-align:left;cursor:pointer}
+#draw235-menu button:hover,#draw235-menu button:focus-visible{background:#2c3a50;outline:none}
+#draw235-menu button.danger{color:#ff8a92}
+#draw235-menu kbd{font:inherit;font-size:11.5px;color:#8e98a8}
+#draw235-menu hr{border:0;border-top:1px solid #333d4f;margin:4px 0}
 #draw235-text{z-index:30;width:min(220px,calc(100vw - 8px));padding:4px 7px}
-#draw235-object-panel{top:48px;right:12px;z-index:26;width:min(220px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;padding:8px}
-#draw235-list>div{display:flex;align-items:center;gap:4px;margin:3px 0}
-#draw235-list button:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-:is(#draw235-menu,#draw235-menu button,#draw235-text,#draw235-object-panel)[hidden]{display:none}
+/* the floating toolbar of the selected drawing */
+#draw235-bar{z-index:27;display:flex;align-items:center;gap:1px;padding:2px 3px;user-select:none}
+#draw235-bar .grip{cursor:grab;color:#6f7a8c;padding:0 4px;letter-spacing:-3px;font-size:14px}
+#draw235-bar button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:30px;height:28px;padding:0 6px;font:inherit;font-size:12.5px;color:#d6dbe4;background:none;border:1px solid transparent;border-radius:4px;cursor:pointer}
+#draw235-bar button:hover{background:#2a3446}
+#draw235-bar button[aria-pressed=true]{color:#fff;background:#2c5066}
+#draw235-bar .sw{position:absolute;left:6px;right:6px;bottom:3px;height:3px;border-radius:1px;box-shadow:0 0 0 1px #0006}
+#draw235-bar .tglyph{font-size:15px;line-height:1}
+/* a popover: palette, widths, line styles, sizes */
+#draw235-pop{z-index:40;padding:8px;display:grid;gap:6px;min-width:120px}
+.d235-pal{display:grid;grid-template-columns:repeat(10,18px);gap:3px}
+.d235-pal button{width:18px;height:18px;padding:0;border:1px solid #0005;border-radius:3px;cursor:pointer}
+.d235-pal button.on{outline:2px solid #fff;outline-offset:1px}
+.d235-row{display:flex;align-items:center;gap:8px;justify-content:space-between;font-size:12px;color:#b8c0cc}
+.d235-row input[type=color]{width:34px;height:22px;padding:0;border:1px solid #45536a;background:none;cursor:pointer}
+.d235-row input[type=range]{flex:1;min-width:90px}
+.d235-pct{min-width:34px;text-align:right;color:#edf1f7}
+.d235-opt{display:flex;align-items:center;gap:10px;font:inherit;color:inherit;background:none;border:0;border-radius:4px;padding:5px 8px;cursor:pointer;text-align:left}
+.d235-opt:hover{background:#2a3446}.d235-opt.on{background:#2c5066}
+/* the settings dialog: Style · Text · Coordinates, «Шаблон», «Отмена» / «Ок» */
+#draw235-dlg{z-index:35;width:min(440px,calc(100vw - 8px));max-height:calc(100vh - 8px);display:flex;flex-direction:column;box-shadow:0 12px 36px #000a}
+.d235-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px;cursor:move;font-size:15px}
+.d235-x{font:inherit;font-size:20px;line-height:1;color:#9aa3b2;background:none;border:0;cursor:pointer}
+.d235-tabs{display:flex;gap:16px;padding:0 14px;border-bottom:1px solid #2e3747}
+.d235-tabs button{font:inherit;color:#9aa3b2;background:none;border:0;border-bottom:2px solid transparent;padding:7px 0;cursor:pointer}
+.d235-tabs button[aria-selected=true]{color:#edf1f7;border-bottom-color:#5b9cf6}
+.d235-tabs button:focus{outline:none}.d235-tabs button:focus-visible{outline:1px solid #5b9cf6;outline-offset:3px;border-radius:2px}
+.d235-body{padding:12px 14px;display:grid;gap:10px;overflow:auto}
+.d235-frow{display:flex;align-items:center;gap:10px}
+.d235-flbl{min-width:92px;color:#b8c0cc}
+.d235-fval{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.d235-body select,.d235-body input[type=number],.d235-body input[type=datetime-local],.d235-body textarea{font:inherit;color:#edf1f7;background:#0f141c;border:1px solid #45536a;border-radius:4px;padding:4px 6px}
+.d235-body input[type=number]{width:96px}
+.d235-body textarea{width:100%;box-sizing:border-box;resize:vertical}
+.d235-sw{width:28px;height:24px;padding:0;border:1px solid #45536a;border-radius:4px;cursor:pointer;background:linear-gradient(var(--c),var(--c)),repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/8px 8px}
+.d235-tog{min-width:26px;height:24px;font:inherit;color:#d6dbe4;background:#252f40;border:1px solid #45536a;border-radius:4px;cursor:pointer}
+.d235-tog[aria-pressed=true]{background:#2c5066;color:#fff}
+.d235-chk{display:inline-flex;align-items:center;gap:4px;color:#d6dbe4;cursor:pointer;margin-right:6px}
+.d235-sub{color:#8e98a8;font-size:12px}
+.d235-note{margin:0;color:#8e98a8}
+.d235-foot{display:flex;align-items:center;gap:8px;padding:10px 14px 12px;border-top:1px solid #2e3747}
+.d235-foot .sp{flex:1}
+.d235-foot button{font:inherit;color:#edf1f7;background:#252f40;border:1px solid #45536a;border-radius:4px;padding:6px 14px;cursor:pointer}
+.d235-foot button.ok{background:#2962ff;border-color:#2962ff}
+/* the object list */
+#draw235-object-panel{top:48px;right:12px;z-index:26;width:min(300px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;padding:8px}
+#draw235-list>div{display:flex;align-items:center;gap:3px;margin:3px 0}
+#draw235-list>div.off button:first-child{opacity:.5}
+#draw235-list button{font:inherit;color:inherit;background:#252f40;border:1px solid #45536a;border-radius:4px;padding:4px 6px;text-align:left;cursor:pointer;display:inline-flex;align-items:center}
+#draw235-list button:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+:is(#draw235-menu,#draw235-text,#draw235-object-panel,#draw235-bar,#draw235-pop,#draw235-dlg)[hidden]{display:none}
 
 /* «+» at the price scale (operator 03.12): a menu as in TradingView, same look as the drawing menu */
 #alplus-menu{position:fixed;z-index:30;min-width:190px;padding:4px;display:grid;gap:3px;box-sizing:border-box;color:#edf1f7;background:#171c26;border:1px solid #414d61;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
@@ -442,8 +537,13 @@ html.win235 .seg button{padding:0 6px}
   <button type="button" id="areab" title="Выбрать область R мышью: цена или цена × время; R/X меняется вместе с текущим фокусом">▭ Область · R</button>
   <div id="draw235-tools" role="toolbar" aria-label="Инструменты графика"></div>
   <button type="button" id="draw235-objects" aria-expanded="false" aria-controls="draw235-object-panel">Объекты</button>
+  <button type="button" id="volb" aria-pressed="false">Volatility</button><button type="button" id="volr" aria-pressed="false" aria-label="Обвести рейндж самому" title="Обвести рейндж самому: прямоугольник на 5-минутках. Пока не обвели, Volatility меряет сама.">▭</button><span id="volw" role="status" hidden></span>
   <button type="button" id="clb" aria-pressed="false" aria-label="Кластеры DR"><span>Кластеры DR</span></button>
+  <span id="clw" hidden aria-label="Кластеры DR по неделям"></span>
+  <button type="button" id="vcb" aria-pressed="false" aria-label="Кластеры VI"><span>VI</span></button>
+  <span id="vcw" hidden aria-label="Кластеры VI по неделям"></span>
   <button type="button" id="tvcb" aria-pressed="true" aria-label="Крестик из TradingView" title="Крестик из TradingView: мышь в TradingView ставит крестик 23.5 на то же время и цену (все окна, как своя мышь). Нажмите — выключить.">TV ⌖</button>
+  <button type="button" id="vjb" class="none" aria-pressed="false"><i></i><span>Запись</span></button><button type="button" id="vjp" hidden></button>
   <div class="sp"></div>
   <div id="apibar"></div>
   <button type="button" id="dayb">История</button>
@@ -461,11 +561,7 @@ html.win235 .seg button{padding:0 6px}
 <div id="cfgp" hidden></div>
 <div id="dayp" hidden></div>
 <div id="alplus-menu" hidden role="menu" aria-label="Действия у цены"><button type="button" data-a="alert"></button><button type="button" data-a="ray"></button></div>
-<div id="draw235-menu" hidden aria-label="Действия с объектом">
-  <button type="button" id="draw235-edit" hidden>Изменить текст</button>
-  <label>Цвет <input type="color" id="draw235-color" value="#f4c267"></label>
-  <button type="button" id="draw235-remove">Удалить</button>
-</div>
+<div id="draw235-menu" hidden role="menu" aria-label="Действия с рисунком"></div>
 <input id="draw235-text" hidden type="text" maxlength="160" aria-label="Текст на графике" placeholder="Текст">
 <section id="draw235-object-panel" hidden aria-label="Объекты разметки">
   <strong id="draw235-count">Объекты</strong>

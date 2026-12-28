@@ -7,6 +7,7 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 
 Add-Type @"
 using System;
@@ -18,6 +19,7 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr p);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint cmd);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -68,6 +70,7 @@ $cfg = [pscustomobject]@{
   restoreMinimizedTV = $true    # свёрнутые окна TradingView разворачивать
   restoreMinimized235 = $false  # свёрнутые окна 23.5 разворачивать (у владельца в config.json = true)
   fullscreenLeft235 = $true     # окно 23.5 на левом мониторе всегда в полноэкранном режиме (F11)
+  b235Url      = 'http://127.0.0.1:8735/23-5/'  # если в окне 23.5 нет вкладки 23.5, открыть этот адрес новой вкладкой
 }
 if (Test-Path $cfgPath) {
   $j = Get-Content $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -85,21 +88,53 @@ function ProcOf($h) {
   $procName[$pid_]
 }
 
+# Окна браузера, которые кнопка уже считала окнами 23.5 (дескрипторы живут, пока окно открыто).
+# Список хранится в known.json, чтобы перезапуск кнопки его не терял.
+$knownPath = Join-Path $dir 'known.json'
+$script:known = New-Object 'System.Collections.Generic.HashSet[long]'
+if (Test-Path $knownPath) { try { $arr = ConvertFrom-Json (Get-Content $knownPath -Raw); foreach ($v in $arr) { [void]$script:known.Add([long]$v) } } catch {} }
+function Save-Known { try { ConvertTo-Json -InputObject @($script:known) -Compress | Set-Content $knownPath -Encoding ASCII } catch {} }
+
 function Groups {
+  $changed = $script:known.RemoveWhere([Predicate[long]]{ param($v) -not [W]::IsWindow([IntPtr]$v) }) -gt 0
   $tv = New-Object System.Collections.Generic.List[IntPtr]
-  $b = New-Object System.Collections.Generic.List[IntPtr]
-  $firstTv = -1; $firstB = -1; $i = 0
+  $bi = New-Object System.Collections.Generic.List[object]    # (глубина, окно) окон 23.5
+  $spare = New-Object System.Collections.Generic.List[object] # прочие окна браузера, не свёрнутые
+  $firstTv = -1; $i = 0
   foreach ($h in [W]::TopLevel()) {
     $t = [W]::Title($h)
     if ($t -eq '') { $i++; continue }
     $p = ProcOf $h
     if ($p -match "^($($cfg.tvProcess))$" -and ($cfg.tvTitle -eq '' -or $t -match $cfg.tvTitle)) {
       $tv.Add($h); if ($firstTv -lt 0 -and -not [W]::IsIconic($h)) { $firstTv = $i }
-    } elseif ($p -match "^($($cfg.b235Process))$" -and $t -match $cfg.b235Title -and -not ($cfg.b235Exclude -and $t -match $cfg.b235Exclude)) {
+    } elseif ($p -match "^($($cfg.b235Process))$" -and -not ($cfg.b235Exclude -and $t -match $cfg.b235Exclude)) {
       $ic = [W]::IsIconic($h)
-      if ($cfg.restoreMinimized235 -or -not $ic) { $b.Add($h); if ($firstB -lt 0 -and -not $ic) { $firstB = $i } }
+      # Окно, хоть раз показавшее 23.5, остаётся окном 23.5 и после перехода в нём на другую страницу:
+      # иначе кнопка его теряет и экран остаётся на TradingView (баг 17.12).
+      if ($t -match $cfg.b235Title -or $script:known.Contains([long]$h)) {
+        if ($script:known.Add([long]$h)) { $changed = $true }
+        if ($cfg.restoreMinimized235 -or -not $ic) { $bi.Add(@($i, $h)) }
+      } elseif (-not $ic) { $spare.Add(@($i, $h)) }
     }
     $i++
+  }
+  # Запасное правило: на мониторе, где есть TradingView, но нет окна 23.5, окном 23.5 считается
+  # верхнее окно браузера этого монитора (кнопку запустили, когда 23.5 там уже был на другой странице).
+  $have = @{}; foreach ($x in $bi) { $have[[System.Windows.Forms.Screen]::FromHandle($x[1]).DeviceName] = 1 }
+  foreach ($h in $tv) {
+    $dev = [System.Windows.Forms.Screen]::FromHandle($h).DeviceName
+    if ($have.ContainsKey($dev)) { continue }
+    foreach ($x in $spare) {
+      if ([System.Windows.Forms.Screen]::FromHandle($x[1]).DeviceName -eq $dev) {
+        $bi.Add($x); [void]$script:known.Add([long]$x[1]); $changed = $true; $have[$dev] = 1
+        Log ("окно браузера на {0} принято за 23.5: '{1}'" -f $dev, [W]::Title($x[1])); break
+      }
+    }
+  }
+  if ($changed) { Save-Known }
+  $b = New-Object System.Collections.Generic.List[IntPtr]; $firstB = -1
+  foreach ($x in @($bi | Sort-Object { $_[0] })) {
+    $b.Add($x[1]); if ($firstB -lt 0 -and -not [W]::IsIconic($x[1])) { $firstB = $x[0] }
   }
   [pscustomobject]@{ tv = $tv; b = $b; firstTv = $firstTv; firstB = $firstB }
 }
@@ -120,6 +155,8 @@ function Ensure-LeftFullscreen($list) {
     if ($sc.Bounds.X -lt $bx) { $bx = $sc.Bounds.X; $best = $h }
   }
   if ($best -eq [IntPtr]::Zero) { return }
+  # F11 только самому 23.5: если в левом окне сейчас другая страница, полный экран ей не навязываем.
+  if ([W]::Title($best) -notmatch $cfg.b235Title) { Log "23.5 слева на другой странице: F11 не нажат"; return }
   $sc = [System.Windows.Forms.Screen]::FromHandle($best); $r = New-Object W+RECT
   [void][W]::GetWindowRect($best, [ref]$r)
   # полный экран = ровно границы монитора; развёрнутое окно Windows выходит на 8 px за край, поэтому сравниваем точно
@@ -130,7 +167,48 @@ function Ensure-LeftFullscreen($list) {
   else { Log "23.5 слева: не в фокусе, F11 не нажат" }
 }
 
+# Окно 23.5 показывает другую вкладку или страницу -> вернуть в нём сам 23.5 (оператор 17.12: кнопка «23.5»
+# всегда ведёт на страницу DR Lab, а не на ту вкладку браузера, что открыта сейчас).
+# Сначала ищем вкладку 23.5 в этом окне и выбираем её (UI Automation, без клавиш). Если такой вкладки нет —
+# открываем 23.5 новой вкладкой этого окна (Ctrl+T, адрес b235Url, Enter), только если окно точно в фокусе.
+function Select-235Tab($h) {
+  try {
+    $w = [Windows.Automation.AutomationElement]::FromHandle($h)
+    $tc = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::TabItem)
+    foreach ($t in $w.FindAll([Windows.Automation.TreeScope]::Descendants, $tc)) {
+      $n = $t.Current.Name
+      if ($n -match $cfg.b235Title -and -not ($cfg.b235Exclude -and $n -match $cfg.b235Exclude)) {
+        $t.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        Log "вкладка 23.5 выбрана: '$n'"; return $true
+      }
+    }
+  } catch { Log ("вкладка 23.5: " + $_.Exception.Message) }
+  $false
+}
+function Open-235Tab($h) {
+  if (-not $cfg.b235Url) { return }
+  [W]::Raise($h, $true); Start-Sleep -Milliseconds 150
+  if ([W]::GetForegroundWindow() -ne $h) { Log "нет вкладки 23.5, окно не в фокусе: новая не открыта"; return }
+  [System.Windows.Forms.SendKeys]::SendWait('^t'); Start-Sleep -Milliseconds 250
+  if ([W]::GetForegroundWindow() -ne $h) { Log "нет вкладки 23.5: фокус ушёл, адрес не введён"; return }
+  # адрес вставляем в строку адреса через UI Automation: набор клавишами зависит от раскладки (русская его ломает)
+  try {
+    $f = [Windows.Automation.AutomationElement]::FocusedElement
+    $f.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($cfg.b235Url)
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    Log ("нет вкладки 23.5: открыта новая " + $cfg.b235Url)
+  } catch { Log ("нет вкладки 23.5: адрес не вставлен: " + $_.Exception.Message) }
+}
+function Ensure-235Page($list) {
+  foreach ($h in @($list)) {
+    if ([W]::Title($h) -match $cfg.b235Title) { continue }
+    if (-not (Select-235Tab $h)) { Open-235Tab $h }
+  }
+  Start-Sleep -Milliseconds 200  # заголовок окна успевает смениться до проверки F11
+}
+
 function Show-235($g) {
+  Ensure-235Page $g.b
   Show-Group $g.b $cfg.restoreMinimized235
   Ensure-LeftFullscreen $g.b
 }

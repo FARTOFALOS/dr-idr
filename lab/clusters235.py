@@ -14,7 +14,7 @@ import json
 import subprocess
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent
 NY = ZoneInfo('America/New_York')
 SYMBOLS = {'NQ': 'CME_MINI:NQ1!', 'ES': 'CME_MINI:ES1!', 'YM': 'CBOT_MINI:YM1!'}
 FRESH = 90            # s: a new band can appear only when a session's hour closes; the page asks once a minute at most
+WEEKS = 3             # 23.5 (operator 10.12): the current trading week and 1, 2, 3 weeks back, each switched on its own
 _cache: dict[str, tuple[float, dict]] = {}
 _locks = {k: threading.Lock() for k in SYMBOLS}
 
@@ -61,6 +62,65 @@ def bands_of(bars, inputs, now=None):
     return bands, cnt
 
 
+def week_back(t: float, now: float) -> int:
+    """How many trading weeks before the current one the moment t lies: 0 = this week. A trading week opens on Sunday
+    18:00 New York (the author's groups «Current Week / Week 1 / 2 / 3 Prior DR Levels», Ahi_DVIVNN8 1:06)."""
+    def monday(x):
+        d = (datetime.fromtimestamp(x, NY).replace(tzinfo=None) + timedelta(hours=6)).date()
+        return d - timedelta(days=d.weekday())
+    return (monday(now) - monday(t)).days // 7
+
+
+def wall(t: float) -> int:
+    """The New York wall clock of a moment as one number, minutes: the page subtracts its own day's midnight."""
+    d = datetime.fromtimestamp(t, NY)
+    return d.toordinal() * 1440 + d.hour * 60 + d.minute
+
+
+BODIES = 3            # «rule of thumb is three body fills» (the author, live of 21.12.2022, cCKyP7QUm9o)
+
+
+def vis_of(bars, now=None, weeks=WEEKS):
+    """«Кластеры VI» (operator 28.12.2026): the volume imbalances of this trading week and the `weeks` before it that still
+    live, on closed M5 bars [t, o, h, l, c]. The rule of the page's own VI (app.js::vibsOf): two candles exactly 5 minutes
+    apart whose bodies do not overlap while their wicks do; the zone is between the bodies, any size.
+      open      no later candle has touched the zone, not even with a wick (operator 06.10);
+      previous  touched, but fewer than three later M5 bodies went through the whole zone (the author's «Older VIBs»);
+      gone      the third such body has closed.
+    Rows [w, lo, hi, dir, fill, [bodies], week]: w = the wall minute of the second candle, fill = that of the first touching
+    candle or None, bodies = those of the candles whose body covered the zone. A zone gone since 18:00 of the current
+    trading day is still sent, so a replay of today sees it as it was."""
+    now = time.time() if now is None else now
+    nd = datetime.fromtimestamp(now, NY)
+    today = int(datetime(nd.year, nd.month, nd.day, 18, 0, tzinfo=NY).timestamp()) - (86400 if nd.hour < 18 else 0)
+    live, gone, a, E = [], [], None, 1e-9
+    for b in bars:
+        t, o, h, l, c = b[:5]
+        if t + 300 > now:
+            break
+        top, bot, dead = max(o, c), min(o, c), False
+        for z in live:                          # z = [t, lo, hi, dir, fill, bodies]
+            if l <= z[2] + E and h >= z[1] - E:
+                if z[4] is None: z[4] = t
+                if bot <= z[1] + E and top >= z[2] - E:
+                    z[5].append(t)
+                    dead = dead or len(z[5]) >= BODIES
+        if dead:
+            gone += [z for z in live if len(z[5]) >= BODIES and t >= today]
+            live = [z for z in live if len(z[5]) < BODIES]
+        if a is not None and t - a[0] == 300:
+            at, ab = max(a[1], a[4]), min(a[1], a[4])
+            if bot > at + E and l <= a[2] + E: live.append([t, at, bot, 1, None, []])
+            elif top < ab - E and h >= a[3] - E: live.append([t, top, ab, -1, None, []])
+        a = b
+    out = []
+    for t, lo, hi, dr, fill, bodies in sorted(live + gone, key=lambda z: z[0]):
+        w = week_back(t, now)
+        if w <= weeks:
+            out.append([wall(t), lo, hi, dr, None if fill is None else wall(fill), [wall(x) for x in bodies], w])
+    return out
+
+
 def _fetch(inst: str) -> dict:
     try:
         r = subprocess.run(['node', str(ROOT / 'tv_clusters.mjs'), SYMBOLS[inst]], capture_output=True, text=True,
@@ -74,15 +134,61 @@ def _fetch(inst: str) -> dict:
     if not d.get('success'):
         return dict(status='error', message=str(d.get('error'))[:200])
     bars = d.get('bars') or []
-    bands, cnt = bands_of(bars, d['inputs'])
+    # 23.5 (operator 10.12): instead of the script's N days, every finished session of this trading week and the three
+    # before it; the page switches the weeks on and off and draws each band from its session's start to the right
+    now = time.time()
+    bands, _ = bands_of(bars, dict(d['inputs'], days=60), now)
+    for b in bands:
+        b['week'] = week_back(b['t1'], now)
+    bands = [b for b in bands if b['week'] <= WEEKS]
+    cnt = {k: len({b['t1'] for b in bands if b['kind'] == n}) for k, n in ((1, 'ADR'), (2, 'ODR'), (3, 'RDR'))}
     return dict(status='ok', instrument=inst, symbol=d.get('symbol'), inputs=d.get('inputs'), from_pane=d.get('from_pane'),
                 bars=len(bars), first_bar=bars[0][0] if bars else None, last_bar=bars[-1][0] if bars else None,
-                sessions={'ADR': cnt[1], 'ODR': cnt[2], 'RDR': cnt[3]}, computed_at=time.time(), bands=bands)
+                sessions={'ADR': cnt[1], 'ODR': cnt[2], 'RDR': cnt[3]}, computed_at=time.time(), bands=bands,
+                vi=vis_of(bars, now), vi_to=wall(max((b[0] for b in bars if b[0] + 300 <= now), default=0)))
+
+
+def _due(computed: float, now: float) -> bool:
+    """Operator 17.12: «кластеры … очень долго … я нажал и ждал». A band changes only when an ADR / ODR / RDR hour has
+    closed (20:30, 04:00, 10:30 New York); the inputs on TradingView may change any time, so at most hourly as well.
+    Before, the bands were read again after 90 s, i.e. every press of the eye after a pause waited for TradingView
+    (1.3 s, up to 45 s when it was busy) and every read took 9000 M5 from TradingView, a load on its own speed."""
+    if now - computed > 3600:
+        return True
+    nd = datetime.fromtimestamp(now, NY)
+    for back in (0, 1):
+        d = nd - timedelta(days=back)
+        for m in (240, 630, 1230):
+            edge = datetime(d.year, d.month, d.day, m // 60, m % 60, tzinfo=NY).timestamp() + 20   # the closing M5 read
+            if computed < edge <= now:
+                return True
+    return False
+
+
+_refreshing: set[str] = set()
+
+
+def _refresh(inst: str) -> None:
+    try:
+        with _locks[inst]:
+            hit = _cache.get(inst)
+            value = _fetch(inst)
+            if value['status'] == 'ok' or not hit:
+                _cache[inst] = (time.time(), value)
+    finally:
+        _refreshing.discard(inst)
 
 
 def state(inst: str, force: bool = False) -> dict:
     if inst not in SYMBOLS:
         raise ValueError('instrument: NQ, ES or YM')
+    hit = _cache.get(inst)
+    if hit and not force:
+        # the last bands at once; a new read, when one is due, runs in the background for the next ask
+        if _due(hit[0], time.time()) and inst not in _refreshing:
+            _refreshing.add(inst)
+            threading.Thread(target=_refresh, args=(inst,), daemon=True).start()
+        return hit[1]
     with _locks[inst]:
         hit = _cache.get(inst)
         if hit and not force and time.time() - hit[0] < FRESH:

@@ -1,17 +1,66 @@
 #draw235-tools{display:flex;gap:2px;align-items:center;flex-shrink:0;padding-inline:4px;border-inline:1px solid #414d61}
 #draw235-tools button{min-width:26px;padding:3px 4px;font-size:16px;line-height:1.15}
 #draw235-tools button[aria-pressed=true],#draw235-list button[aria-pressed=true],#draw235-objects[aria-expanded=true]{background:#2c5066;color:#fff;border-color:#70afcb}
-:is(#draw235-menu,#draw235-object-panel,#draw235-text){position:fixed;box-sizing:border-box;color:#edf1f7;background:#171c26;border:1px solid #414d61;border-radius:6px;box-shadow:0 6px 18px #0008;font:inherit}
-#draw235-menu{z-index:29;min-width:130px;padding:4px;display:grid;gap:3px}
-#draw235-menu button,#draw235-menu label,#draw235-list button{font:inherit;color:inherit;background:#252f40;border:1px solid #45536a;border-radius:4px;padding:5px 8px;text-align:left;cursor:pointer}
-#draw235-menu label{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#draw235-menu button:hover,#draw235-menu button:focus-visible{background:#2c5066}
-#draw235-color{width:29px;height:21px;padding:0;cursor:pointer}
+:is(#draw235-menu,#draw235-object-panel,#draw235-text,#draw235-bar,#draw235-pop,#draw235-dlg){position:fixed;box-sizing:border-box;color:#edf1f7;background:#171c26;border:1px solid #414d61;border-radius:6px;box-shadow:0 6px 18px #0008;font:inherit;font-size:13px}
+/* the drawing's menu (right click, ⋯): TradingView's list with key hints on the right */
+#draw235-menu{z-index:31;min-width:210px;padding:4px 0;display:grid}
+#draw235-menu button{display:flex;justify-content:space-between;gap:18px;font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:6px 12px;text-align:left;cursor:pointer}
+#draw235-menu button:hover,#draw235-menu button:focus-visible{background:#2c3a50;outline:none}
+#draw235-menu button.danger{color:#ff8a92}
+#draw235-menu kbd{font:inherit;font-size:11.5px;color:#8e98a8}
+#draw235-menu hr{border:0;border-top:1px solid #333d4f;margin:4px 0}
 #draw235-text{z-index:30;width:min(220px,calc(100vw - 8px));padding:4px 7px}
-#draw235-object-panel{top:48px;right:12px;z-index:26;width:min(220px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;padding:8px}
-#draw235-list>div{display:flex;align-items:center;gap:4px;margin:3px 0}
-#draw235-list button:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-:is(#draw235-menu,#draw235-menu button,#draw235-text,#draw235-object-panel)[hidden]{display:none}
+/* the floating toolbar of the selected drawing */
+#draw235-bar{z-index:27;display:flex;align-items:center;gap:1px;padding:2px 3px;user-select:none}
+#draw235-bar .grip{cursor:grab;color:#6f7a8c;padding:0 4px;letter-spacing:-3px;font-size:14px}
+#draw235-bar button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:30px;height:28px;padding:0 6px;font:inherit;font-size:12.5px;color:#d6dbe4;background:none;border:1px solid transparent;border-radius:4px;cursor:pointer}
+#draw235-bar button:hover{background:#2a3446}
+#draw235-bar button[aria-pressed=true]{color:#fff;background:#2c5066}
+#draw235-bar .sw{position:absolute;left:6px;right:6px;bottom:3px;height:3px;border-radius:1px;box-shadow:0 0 0 1px #0006}
+#draw235-bar .tglyph{font-size:15px;line-height:1}
+/* a popover: palette, widths, line styles, sizes */
+#draw235-pop{z-index:40;padding:8px;display:grid;gap:6px;min-width:120px}
+.d235-pal{display:grid;grid-template-columns:repeat(10,18px);gap:3px}
+.d235-pal button{width:18px;height:18px;padding:0;border:1px solid #0005;border-radius:3px;cursor:pointer}
+.d235-pal button.on{outline:2px solid #fff;outline-offset:1px}
+.d235-row{display:flex;align-items:center;gap:8px;justify-content:space-between;font-size:12px;color:#b8c0cc}
+.d235-row input[type=color]{width:34px;height:22px;padding:0;border:1px solid #45536a;background:none;cursor:pointer}
+.d235-row input[type=range]{flex:1;min-width:90px}
+.d235-pct{min-width:34px;text-align:right;color:#edf1f7}
+.d235-opt{display:flex;align-items:center;gap:10px;font:inherit;color:inherit;background:none;border:0;border-radius:4px;padding:5px 8px;cursor:pointer;text-align:left}
+.d235-opt:hover{background:#2a3446}.d235-opt.on{background:#2c5066}
+/* the settings dialog: Style · Text · Coordinates, «Шаблон», «Отмена» / «Ок» */
+#draw235-dlg{z-index:35;width:min(440px,calc(100vw - 8px));max-height:calc(100vh - 8px);display:flex;flex-direction:column;box-shadow:0 12px 36px #000a}
+.d235-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px;cursor:move;font-size:15px}
+.d235-x{font:inherit;font-size:20px;line-height:1;color:#9aa3b2;background:none;border:0;cursor:pointer}
+.d235-tabs{display:flex;gap:16px;padding:0 14px;border-bottom:1px solid #2e3747}
+.d235-tabs button{font:inherit;color:#9aa3b2;background:none;border:0;border-bottom:2px solid transparent;padding:7px 0;cursor:pointer}
+.d235-tabs button[aria-selected=true]{color:#edf1f7;border-bottom-color:#5b9cf6}
+.d235-tabs button:focus{outline:none}.d235-tabs button:focus-visible{outline:1px solid #5b9cf6;outline-offset:3px;border-radius:2px}
+.d235-body{padding:12px 14px;display:grid;gap:10px;overflow:auto}
+.d235-frow{display:flex;align-items:center;gap:10px}
+.d235-flbl{min-width:92px;color:#b8c0cc}
+.d235-fval{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.d235-body select,.d235-body input[type=number],.d235-body input[type=datetime-local],.d235-body textarea{font:inherit;color:#edf1f7;background:#0f141c;border:1px solid #45536a;border-radius:4px;padding:4px 6px}
+.d235-body input[type=number]{width:96px}
+.d235-body textarea{width:100%;box-sizing:border-box;resize:vertical}
+.d235-sw{width:28px;height:24px;padding:0;border:1px solid #45536a;border-radius:4px;cursor:pointer;background:linear-gradient(var(--c),var(--c)),repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/8px 8px}
+.d235-tog{min-width:26px;height:24px;font:inherit;color:#d6dbe4;background:#252f40;border:1px solid #45536a;border-radius:4px;cursor:pointer}
+.d235-tog[aria-pressed=true]{background:#2c5066;color:#fff}
+.d235-chk{display:inline-flex;align-items:center;gap:4px;color:#d6dbe4;cursor:pointer;margin-right:6px}
+.d235-sub{color:#8e98a8;font-size:12px}
+.d235-note{margin:0;color:#8e98a8}
+.d235-foot{display:flex;align-items:center;gap:8px;padding:10px 14px 12px;border-top:1px solid #2e3747}
+.d235-foot .sp{flex:1}
+.d235-foot button{font:inherit;color:#edf1f7;background:#252f40;border:1px solid #45536a;border-radius:4px;padding:6px 14px;cursor:pointer}
+.d235-foot button.ok{background:#2962ff;border-color:#2962ff}
+/* the object list */
+#draw235-object-panel{top:48px;right:12px;z-index:26;width:min(300px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;padding:8px}
+#draw235-list>div{display:flex;align-items:center;gap:3px;margin:3px 0}
+#draw235-list>div.off button:first-child{opacity:.5}
+#draw235-list button{font:inherit;color:inherit;background:#252f40;border:1px solid #45536a;border-radius:4px;padding:4px 6px;text-align:left;cursor:pointer;display:inline-flex;align-items:center}
+#draw235-list button:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+:is(#draw235-menu,#draw235-text,#draw235-object-panel,#draw235-bar,#draw235-pop,#draw235-dlg)[hidden]{display:none}
 
 /* «+» at the price scale (operator 03.12): a menu as in TradingView, same look as the drawing menu */
 #alplus-menu{position:fixed;z-index:30;min-width:190px;padding:4px;display:grid;gap:3px;box-sizing:border-box;color:#edf1f7;background:#171c26;border:1px solid #414d61;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.45)}

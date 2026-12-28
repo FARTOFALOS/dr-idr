@@ -91,7 +91,7 @@ def day_view(inst):
     bars = [[int(round(t)), float(o), float(h), float(l), float(c)] for t, (o, h, l, c) in zip(m[keep], b[keep, 1:5])]
     prev = None                                               # the previous trading day's RDR, from the same fetch
     for back in range(1, 6):
-        P = D - pd.Timedelta(days=back)
+        P = D - pd.DateOffset(days=back)                      # calendar days: 00:00 ET also after a DST change
         if P.weekday() > 4: continue
         mp = ((d["et"] - P) / pd.Timedelta(minutes=1)).to_numpy()
         rows = [[int(round(t)), float(o), float(h), float(l), float(c)] for t, (o, h, l, c) in zip(mp, b[:, 1:5]) if 570 <= t < 630]
@@ -119,6 +119,15 @@ def _sess90(d):
         return []
 
 
+def _cme_closed(day):
+    """CME index futures do not trade at all on this weekday: New Year, Christmas (on a Sunday the Monday after it, Christmas
+    on a Saturday the Friday before it) and Good Friday. The other holidays only close early, so they have candles."""
+    from dateutil.easter import easter
+    md, wd = (day.month, day.day), day.weekday()
+    return (md in ((1, 1), (12, 25)) or (wd == 0 and md in ((1, 2), (12, 26))) or (wd == 4 and md == (12, 24))
+            or (day.date() - easter(day.year)).days == -2)
+
+
 def _refs(d, raw):
     """Operator 02.12: the reference levels of TradingView's script «90». PDH / PDL from our own M5: the previous trading
     day of the futures (18:00 ET the evening before to 17:00 ET, as TradingView's daily bar); PWH / PWL / PMH / PML as
@@ -134,11 +143,13 @@ def _refs(d, raw):
         except (OSError, ValueError, KeyError, TypeError):
             pass
     for back in range(1, 6):
-        P = D - pd.Timedelta(days=back)
+        P = D - pd.DateOffset(days=back)                      # calendar days, as in day_view
         if P.weekday() > 4: continue
         m = ((et - P) / pd.Timedelta(minutes=1)).to_numpy()
         w = (m >= -360) & (m < 1020)
-        if w.any() and m[w].min() < -300:                       # the day must be there from its start
+        if not w.any() and _cme_closed(P): continue             # audit 13.12: a holiday; yesterday is the day before it
+        if not w.any(): break                                   # a hole in the file: no levels rather than an older day's
+        if m[w].min() < -300:                                   # the day must be there from its start
             out["PDH"], out["PDL"] = float(b[w, 2].max()), float(b[w, 3].min())
         break
     return out

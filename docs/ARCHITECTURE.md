@@ -16,6 +16,10 @@ the current frontend remains the product baseline.
 
 ## Processes and ports
 
+The picture below is the server of screen 24 and the classic screen on 8767. The working 23.5 on 8735, its launcher,
+autostart, watchdog, helper processes and ports are in [`STACK-23-5.md`](STACK-23-5.md) §3; what runs now —
+[`STATE.md`](STATE.md) (audit 13.12).
+
 ```
 TradingView Desktop  --(Chrome DevTools, 127.0.0.1:9222)-->  lab/tv_fetch.mjs  (node, one shot per refresh)
                                                                    |
@@ -67,6 +71,10 @@ Tick sizes: NQ, ES 0.25; YM 1. History bars carry the **close** minute of each M
 
 ## HTTP API (`lab/server.py`)
 
+Not in this table: `/api/profile`, `/api/voice/events`, `/api/voice/levels`, `/api/hh1`, `/api/clusters`, `/api/circles90`,
+`/api/volatility`, `/api/family-v1`; what each is — `contract/registry/60-surfaces.yaml`, most of them also
+[`STACK-23-5.md`](STACK-23-5.md) §3.2. `tests/routes_declared.py` compares the server's routes with the contract.
+
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/health` | `{status, data_kind: MARKET|SYNTHETIC, version}` — the launcher polls it |
@@ -83,6 +91,7 @@ Tick sizes: NQ, ES 0.25; YM 1. History bars carry the **close** minute of each M
 | `GET /api/d24/family?instrument=NQ&session=RDR[&date=…][&at=<day minute>][&view=auto\|conf][:all]` | design 24: today's state at the slice `at` and the snapshot of its family per DR-LAB-SEM-1.0 (`lab/scene24.py`) with its zone maps (`lab/zonemap24.py`); `:all` = the all-weekdays family, an explicit choice |
 | `GET /api/d24/dates?instrument=NQ` | design 24: every trading date of the base with the sessions whose first confirmation is established that day (`[[date, "AOR"], …]`) |
 | `GET /api/d24/now?instrument=NQ&session=RDR[&date=…][&at=…][&view=…]` | design 24: the layer «Сейчас» of the family at the slice (DR-LAB-NOW-1.0, `lab/now24.py`) |
+| `GET /api/riz?instrument=NQ[&day=YYYY-MM-DD][&prev=YYYY-MM-DD]` | 23.5: the yellow (×4 and more) and white (×3) RIZ drawn on the operator's TradingView now (`lab/riz235.py`, read-only, memory only): `{ok, read_at, error, studies, zones: [{hi, lo, t1, m1, line, lw, ls, fill, dpr, tf, ink, caps: [{t, px, bold, col, k}]}]}`; `ink` = `yellow` / `white`; `m1` = the first candle in minutes from 00:00 New York of `day` (a start on an earlier day is counted from `prev`, the trading day the page puts right before it). Not a contract number |
 | `GET /api/contract` | the compiled machine contract DR-LAB-SC-1.1 (`contract/build/registry.json` with its stamps) and its runtime status (`CONFORMANT` / `CONTRACT_STALE` with reasons) |
 | `POST /api/usage/23-5/events` | body `{schema_version: 1, events: [...]}` from the page of 23.5 (`usage235.js`): the usage journal, written in one transaction to `lab/.runtime/usage-23-5.sqlite3` (`lab/usage235.py`); an `event_id` already stored is ignored, an invalid event is refused alone → `{status, accepted, written, duplicates, rejected}`; same origin only; the only route that writes, and only there |
 | `GET /api/usage/23-5/export?from&to&instrument&session` | the journal of a period (UTC bounds) with its summary, live and review apart, builds, gaps; the report page `/23-5/usage/` reads it; same origin only |

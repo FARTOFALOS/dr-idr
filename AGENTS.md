@@ -1,23 +1,29 @@
 # DR IDR — entry for agents
 
-**Where things are right now (live checkout, branches, open PRs, known gaps): [`docs/STATE.md`](docs/STATE.md), 02.12.2026.**
+**Where things are right now (live checkout, branches, open PRs, known gaps): [`docs/STATE.md`](docs/STATE.md), 02.12.2026;
+the audit of 13.12 with its state on 25.12 (Russian: what was broken and is fixed, what is noise, what waits for the operator,
+dead ends not to repeat): [`docs/audit/2026-12-13/AUDIT.md`](docs/audit/2026-12-13/AUDIT.md).**
 
 **State of this file: 11.11.2026, after the repository cleanup; 22.11 adds the candidate layer «Слой от Anthropic» to the
-23.5 table; 02.12 the operator's working copy became `main` (see STATE).** Everything here is current. What used to be layered
+23.5 table; 02.12 the operator's working copy became `main` (see STATE); 25.12 the facts the audit of 13.12 found wrong are
+corrected (handoff, checks, ports, environment).** Everything here is current. What used to be layered
 history in this file (TP-1.4, the table time × SD, the 15–21.10 integration updates, the 07.10 baseline) is in the
 decision chain [`meaning/07-cepochka-reshenij.md`](meaning/07-cepochka-reshenij.md), in `docs/DECISIONS.md` and in the
 commit `3847a70` (the last `main` before the cleanup: old designs 1–21, the 29.09–15.10 lenses and studies, the
 superseded docs). Links to removed files point there. Do not bring removed material back as a current base.
 
-**Handoff 24.11.2026 (read before touching the working copy):** what the cloud threads changed on 24.11 (PRs #32–#34,
-minute voice, mode menu), where it lives, backups and how to roll each piece back —
-[`handoff/2026-11-24/README.md`](handoff/2026-11-24/README.md).
+**Handoff 24.11.2026 (a record; its state lines no longer hold since 02.12):** what the cloud threads changed on 24.11
+(PRs #32–#34, minute voice, mode menu), the backups and how each piece could be rolled back —
+[`handoff/2026-11-24/README.md`](handoff/2026-11-24/README.md). The PRs named there are merged (02.12), and its step «if the
+uncommitted work is missing, restore it from `snapshot/working-copy-2026-11-24`» **must not be followed**: it would roll the
+live checkout back to 24.11 (audit 13.12).
 
 ## Screen 23.5 · 2026-11-10: TP-2.0 (operator accepted; supersedes TP-1.4 where they differ)
 
 **Start here.** The meaning and the engineer's map: [meaning/25-tp-2-0-specifikaciya.md](meaning/25-tp-2-0-specifikaciya.md)
 (§2 ontology, §3 parameters, §4 every number with its set and denominator, §5 facets, §6 the exact screen words, §13 how
-it is implemented, §14 where each piece lives and the rules not to break). Changes against the 1.4 section below:
+it is implemented, §14 where each piece lives and the rules not to break). Changes against TP-1.4 (its section left
+this file on 11.11; the core is [meaning/23](meaning/23-tp-smyslovoe-yadro.md)):
 - an amber number (bunch, window, place of R, «вне мест», «без отката до вершины») is a share of the WHOLE family N —
   `EST:TP-MASS-R` on the family of the screen; the share inside a window is shown only in the inspector;
 - a bunch or place exists only with at least max(4, ceil(0.05 N)) sessions, N of the whole family (`tp-bands-4`, clock
@@ -44,17 +50,22 @@ it is implemented, §14 where each piece lives and the rules not to break). Chan
 | time × SD route (`/api/integration/time-sd`) | superseded 26.10, route kept | [docs/DR-LAB-23-5-TIME-SD](docs/DR-LAB-23-5-TIME-SD.md) | `time_sd235.js`, `lab/time_sd235.py` | `tests/time_sd235.py` |
 | «От этой свечи» (button between «Слой от Anthropic» and «▭ Область»: since 07.12 the quiet cells over the main map, state in `localStorage drlab.anq`; the former full mode only by `#anc=1`) | MVP candidate (operator 25.11; quiet layer on the button 07.12), not a contract estimand | [spec/ekran-24/19](spec/ekran-24/19-ot-etoj-svechi-23-5.md) | `anc235.js`, `lab/anchor235_build.py` (library in `lab/dist/23-5/anchor/`, market data, never committed) | live view only |
 | 1HH (table in «Сводка» YM·ES·NQ × 1H 2H 4H 7H D; pulsing line on 23.5; bold line on TradingView; voice at the first A) | operator's own setup (07–08.12), not a DR estimand | [docs/1HH.md](docs/1HH.md) | `lab/hh1.py`, `lab/hh1_tv.py`, `hh1235.js`, `tv-palette/tools/push-hh1.mjs` | live only |
+| Strong RIZ (⚙ → Слои «RIZ жёлтые и белые, как на TradingView», on): the RIZ boxes and digits his TradingView shows in yellow (×4 and stronger) and in white (×3), copied read-only and drawn by TradingView's own rules, to the right edge, live day only | current: operator's own setup (18.12; the white ones and the merge into `dev` 23.12), not a DR estimand | [meaning/13](meaning/13-zhurnal-vizualizacii.md) 23.12 (two entries) | `lab/tv_riz.mjs`, `lab/riz235.py`, `riz235.js`; preview `tools/preview-riz.cmd`, list `tools/list-riz.cmd`; handoff [handoff/2026-12-19/riz-235.md](handoff/2026-12-19/riz-235.md) | `tests/riz235.py`, `tests/riz235_js.mjs` |
 | Colours by background (dark 23.5 / light TradingView BASE): facets, palette, where it is written; §6 = binding rules for line names (centred on the line) and taken lines (dashed over the whole length) — read before touching any label or line | operator 08.12 | [docs/COLORS-FON.md](docs/COLORS-FON.md) | `app.js` `DR_W`…, «90» `BG_LIGHT`, `INK`… | both screens |
 | The STD grid | current (operator 11.11) | below | `app.js::gridSide` | — |
 | «Слой от Anthropic» (the button left of «▭ Область · R»; `#ant=1`) | candidate DR-LAB-ANT-0.1 (Claude 22.11, asked for by the operator, not accepted), off at every opening | [meaning/28](meaning/28-sloj-ot-anthropic.md) | `ant235.js`, `lab/contract.py::ref_ant_*`, `integration/candidates/registry/97-ant-layer.yaml` | `tests/ant235.py`, `tests/ant235_page.mjs` |
 | Usage journal (always on; ⚙ → «Запись использования»; report `/23-5/usage/`) | current (operator 23.11) | [spec/DR-LAB-23-5-USAGE-TRACKER](spec/DR-LAB-23-5-USAGE-TRACKER.md), [meaning/07](meaning/07-cepochka-reshenij.md) 23.11 | `usage235.js`, `usage_report.html`, `lab/usage235.py` → `lab/.runtime/usage-23-5.sqlite3` | `tests/usage235.py` |
+| Volatility (button and ▭ on the toolbar; the circle «V» over the screen) | current (operator 23.12; the rule rewritten the same evening and on 24.12: the biggest move of 45 minutes; only NQ; calls on every move until switched off by hand), an attention call, not a contract estimand | [docs/VOLATILITY.md](docs/VOLATILITY.md) | `lab/volatility.py`, `volatility235.js`, `tools/volatility-dot/` | `tests/volatility235.py`, `tests/volatility235_page.mjs` |
+| «Кластеры DR» and «VI» (two eyes on the toolbar, each with its weeks 0–3; «прежние» at VI) | current (operator 09.12, 10.12; VI 28.12), today's levels, not estimands; TradingView is only read | [klastery-dr](meaning/klastery-dr-kak-u-avtora-2026-12-10.md), [klastery-vi](meaning/klastery-vi-kak-u-avtora-2026-12-28.md) | `clusters235.js`, `lab/clusters235.py`, `lab/tv_clusters.mjs` | `tests/clusters_bands.py`, `tests/clusters_vi.py` |
+| «Запись» of the voice journal (the button after «TV ⌖», the pause next to it while it runs) | current (operator 23.12), not an estimand; the journal is a separate program (private repository `voice`, `127.0.0.1:8751`), the page only shows its state and passes the press on | [docs/DECISIONS.md](docs/DECISIONS.md) 24.12, [meaning/13](meaning/13-zhurnal-vizualizacii.md) 24.12 | `voice235.js` | `tests/voice235_page.mjs` |
 
 - **R on 23.5** is the pullback before the session's extreme (operator 29.10): every family request carries `:rpre`
   (`OUT:R-BEFORE-X-1`, reference `lab/contract.py::ref_before_extreme_R`). NOW-1.0 stays on the final R.
 - **The STD grid** (operator 11.11): from the end of the box hour the STD levels stand on the side of the box colour
   (green up, red down; a flat box keeps both sides); the confirmation only settles the side, a break moves it to the
   break's side. The DR / IDR lines keep their own colour until the confirmation. The TradingView script «90» draws the
-  same grid (his Fibonacci template −10 … 10) by the same rule.
+  same steps (his Fibonacci template −10 … 10) but keeps both sides until the confirmation. Whether 23.5 should too is open:
+  the node of 02.12 in `meaning/07` says both sides, the code does not (note [23-5-ekran](docs/areas/23-5-ekran.md)).
 - Do not use: the whole-family cohort as the base, a table cell as a place, tops of the last 15 minutes as places,
   bunch × band places of X, the capsule «вершина», the stop test C13 (excluded by the operator on 03.11).
 
@@ -78,9 +89,11 @@ today («История»). **Legacy surfaces** still served but outside the con
   first what is on the prices, then why, then what he decides. No jargon, no English terms without need.
 - **He only double-clicks the desktop shortcuts** «DR Lab 23.5» (`start-dr-lab-23-5.cmd`, his daily screen) and «DR Lab» (`start-dr-lab.cmd`). Never ask him to run
   commands, edit files or open terminals. Any change you make must keep that shortcut working from a cold start (PC
-  reboot). Verify it yourself.
+  reboot). Verify it yourself. The same launcher also runs at logon (`autostart-dr-lab-23-5.ps1`, task «DR Lab 23.5 -
+  autostart», 04.12) and from the task «DR Lab 23.5 - watchdog» (`watchdog-dr-lab-23-5.ps1`, 09.12): every 2 min it checks
+  8735 and restarts the server when it hangs or runs older `lab/*.py` than on disk.
 - He judges the product by the screen. His interface requirements are binding: `docs/UI_RULES.md` and, for screen 24,
-  the journal of every visual rule with its reason, **`meaning/13-zhurnal-vizualizacii.md`** (written for screen 24; 23.5 keeps that drawing) (read it before any visual
+  the journal of every visual rule with its reason, **`meaning/13-zhurnal-vizualizacii.md`** (begun for screen 24; from entry 55, 22.10, the journal of 23.5, since 03.12 also of TradingView) (read it before any visual
   change; add an entry for every visual change). No new labels or numbers over the chart unless he asks; never replace
   an agreed hover behaviour.
 - **A semantic agent works with us through this repository** (his decision, 2026-09-29): it reads `meaning/` (no code)
@@ -110,17 +123,21 @@ today («История»). **Legacy surfaces** still served but outside the con
    (`meaning/lens/2026-10-06-now-1.0/`, `meaning/15-sloj-seichas.md`). Summaries: `meaning/10-dizajn-24.md`,
    `spec/ekran-24/` (every element of screen 24).
 
-## Read in this order
+## What to read, by task (28.12.2026; replaces «Read in this order»)
 
-0. `meaning/README.md` — the semantic layer (Russian, no code).
-1. This file, then `docs/STACK-23-5.md` — the whole working stack of 23.5 taken apart (launch, server, page, voice,
-   TradingView, rules, what was decided 02–04.12, what not to lose).
-2. `meaning/25-tp-2-0-specifikaciya.md` — the current base of 23.5, with the engineer's map (§13–§14).
-3. `contract/README.md` — the machine contract: what it enforces, how to change it without breaking the pages.
-4. `docs/ARCHITECTURE.md` — the stack, processes, data flow, API, the contract gate.
-5. `docs/UI_RULES.md` and `meaning/13-zhurnal-vizualizacii.md` — the operator's interface requirements.
-6. `docs/STRATEGY.md` — the DR/IDR method itself (Russian); `docs/DR_RULES_WEB.md`, `docs/DR_RULES_CROSSCHECK.md` — its
-   cross-checks; `docs/RESEARCH.md` — what is measured and what is not.
+Start at the map of areas: [`docs/areas/README.md`](docs/areas/README.md) — find the area of the task, read its one-page note, then only the
+code and the sections it names. The same page says when a task is finished. Do not read the list below as a list: together it is about
+780 KB, more than a working conversation should hold.
+
+| When | What |
+|---|---|
+| any task | the map and the area's note; the file `docs/STATE.md` only for branches and checkouts |
+| the meaning of a number, the family, TP-2.0 | `meaning/25-tp-2-0-specifikaciya.md` (§13–§14: the engineer's map), `contract/README.md` |
+| a visual change | `docs/UI_RULES.md`, `docs/COLORS-FON.md` §6, the last entries of `meaning/13-zhurnal-vizualizacii.md` and a search in it |
+| the server, launch, voice, TradingView in depth | the section of `docs/STACK-23-5.md` the note names; `docs/ARCHITECTURE.md` for the API and the contract gate |
+| the DR / IDR method itself | `docs/STRATEGY.md`; cross-checks `docs/DR_RULES_WEB.md`, `docs/DR_RULES_CROSSCHECK.md`; `docs/RESEARCH.md` |
+| why something was decided | a search by word in `docs/DECISIONS.md` and `meaning/07-cepochka-reshenij.md`, never the whole file |
+| the semantic layer as a whole | `meaning/README.md` |
 
 ## Map
 
@@ -214,8 +231,17 @@ python -B tests/smoke.py                 # offline: history, the screens' data, 
 python -B tests/contract_sc11.py         # the contract: expect ALL GOOD
 ```
 
+- **No data needed** (any machine, the cloud too; none of them writes into `lab/.runtime`): `python -B tests/<name>` for
+  `prev_day235.py` (yesterday after a clock change or a holiday), `holiday_window235.py` (the candle file across a holiday), `profile_edges235.py`, `hh1_tv_push.py`, `hh1_rule.py`,
+  `runtime_hermetic.py` (the tests leave `lab/.runtime` alone), `routes_declared.py` (every route is in the contract),
+  `clusters_bands.py`, `clusters_vi.py`, `health_watchdog.py`, `knots_parity.py`, `live_refresh_log.py`, `passive_live.py`, `ps1_bom.py`,
+  `page235_build.py` (`lab/dist/23-5` = its sources), `sess90_rule.py`, `tp11_parity.py`, `voice_journal.py`, `dr_voice.py`,
+  `circles90_timing.py`, `riz235.py`, `volatility235.py`, `sweeps235.py`, `usage235.py`, `trades.py`, `ant235.py`, `now24.py`,
+  `semantic_links.py`, `profile235_bindings.py`, `swpc11.py`; `node tests/<name>` for `sess90_page.mjs`, `riz235_js.mjs`,
+  `tv_passive.mjs`. `ant235.py` and `now24.py` also need scipy.
+
 - **23.5:** `python design/sozvezdiya-23-5/src/build.py`; then with a server on the history
-  (`start-dr-lab-23-5.cmd -NoBrowser -HistoryOnly`) `node tests/tp235_page.mjs http://127.0.0.1:8735/23-5/` and the
+  (`start-dr-lab-23-5.cmd -NoBrowser -HistoryOnly`) `node tests/tp235_page.mjs http://127.0.0.1:8735` (it adds `/23-5/` itself) and the
   layer checks of the table above. Open a history day (`#date=2025-12-17&inst=NQ&session=RDR`) and a live day in a
   browser tool; read the console. Never press «⟳ Обновить».
 - **Screen 24:** `python design/sozvezdiya-24/src/build.py`, `python -B tests/sem24.py`, `python -B tests/now24.py`,
@@ -225,7 +251,8 @@ python -B tests/contract_sc11.py         # the contract: expect ALL GOOD
 - **Server or `lab/*.py` touched:** restart the server (it caches modules): `stop-dr-lab-23-5.cmd`, then
   `start-dr-lab-23-5.cmd -NoBrowser`; the same for `:8767` with `stop-dr-lab.cmd` / `start-dr-lab.cmd`. Run them from
   PowerShell directly, never through a pipe.
-- Links between documents: `python -B tests/semantic_links.py`.
+- Area notes (`docs/areas/`): `python -B tests/areas_notes.py` (add `../tv-palette` to check its notes too); `ALL GOOD`, or the note that fell behind the code.
+- Registry words = executable definitions: `python -B tests/semantic_links.py` (it does not check links between documents).
 
 ## Repository rules
 
@@ -250,6 +277,7 @@ python -B tests/contract_sc11.py         # the contract: expect ALL GOOD
 - В основную ветку (`main`) не отправлять, общую историю не переписывать, `force-push` не делать. Раз в неделю или по просьбе владельца — один PR `dev → main`; сливает владелец.
 - Отклонённую владельцем правку отменять через `git revert` с причиной в сообщении, а не удалять: следующий агент должен видеть, что это пробовали.
 - Решение, его автора и причину записывать в `docs/DECISIONS.md` и узел в `meaning/07-cepochka-reshenij.md`.
+- **Готово** — по разделу «Готово» в [`docs/areas/README.md`](docs/areas/README.md): каждая просьба владельца названа, проверено там, где он пользуется, конспект области обновлён тем же коммитом.
 - **После изменения** в отчёте различай: только локально / отправлено в `dev` / предложено в PR / вошло в `main` / применено там, где владелец этим пользуется.
 
 Codex читает `AGENTS.md`, Claude Code — `CLAUDE.md`. Правило одно и записано один раз, здесь; второй входной файл ссылается сюда.
@@ -266,8 +294,10 @@ Codex читает `AGENTS.md`, Claude Code — `CLAUDE.md`. Правило од
   inherits the pipe and the command never returns. Run it directly from PowerShell (`& .\start-dr-lab.cmd -NoBrowser`).
 - **CONTRACT_STALE is the contract working.** After an edit of `contract/schema` or `contract/registry` the server
   publishes no statistic until `contract/tools/build.py` runs; after a contract build, a page not rebuilt refuses every
-  family («страница собрана с другим реестром контракта»). Build the contract, then screen 24; `lab/contract.py` edits
-  also need a server restart (the registry itself is reloaded).
+  family («страница собрана с другим реестром контракта»). Build the contract, then both pages (23.5 and 24); `lab/contract.py`
+  edits also need a server restart (the registry itself is reloaded). A page already open keeps the old build: reload the
+  operator's tab and the hidden voice page (headless Edge, CDP 9334) — its keeper does not notice, and the voice and
+  TradingView would be left without the 70 % / 50 % levels.
 - **A history day's address names no instrument by default.** `#date=…` opens NQ unless `&inst=` is given; a text or
   screenshot of a day must name the instrument (on 2026-10-07 two compared states turned out to be ES and YM).
 - **Drawing errors used to look like server errors.** Read the browser console before blaming the server.
@@ -302,5 +332,8 @@ baseline, epochs) belong to G3; this repository keeps the tool and its own studi
 | `DR_IDR_MARKET` | `../g3-market-research/data/market` | root of the minute tape (`<inst>/close_ts_utc_ns.npy`, `open.npy`, …) |
 | `TV_MCP_DIR` | `%USERPROFILE%\Claude\tradingview-mcp` | local checkout of tradingview-mcp (CLI + CDP connection) |
 | `PYTHONUTF8` | unset | set to `1` for `contract/tools/build.py` in a cp1251 console |
+| `DR_TV_BRIDGE` | unset | `1` turns the bridge to TradingView (70 % / 50 % and the 1HH line) on without `lab/.runtime/tv_bridge.json` (`lab/tv_bridge.py`) |
+| `DRLAB_WATCHDOG` | unset | set by `watchdog-dr-lab-23-5.ps1` for the launcher it runs; only tags its lines in `logs/launch.log` |
 
-Ports: 8767 (DR Lab), 9222 (TradingView debugging).
+Ports: 8735 (23.5), 8767 (DR Lab: screen 24 classic, integration), 9222 (TradingView debugging); the helper processes'
+ports — `docs/STACK-23-5.md` §3.7.

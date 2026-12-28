@@ -297,7 +297,8 @@
     ['proj', 'Гистограммы цены справа', '#EBA06C'], ['strip', 'Лента времени снизу', '#72A9EC'], ['std', 'STD', C.stdOn],
     ['prev', 'DR и IDR прошлых сессий', C.dr], ['pstd', 'STD прошлых сессий: ADR, ODR, вчерашней RDR', '#8E86C0'], ['vib', 'VI (volume imbalance)', C.vib], ['det', 'Шесть окон семьи (снизу)', C.text2],
     ['sweep', 'Съёмы лоу · локальный слой (кандидат)', '#B89CFF'],   // 23.5 only, off by default (operator 2026-10-26; sweeps235.js)
-    ['s90', 'Сессии 90: хаи и лои LONDON · NY AM · NY PM · ASIA', '#2962FF']   // operator 09.12, sess90235.js
+    ['s90', 'Сессии 90: хаи и лои LONDON · NY AM · NY PM · ASIA', '#2962FF'],   // operator 09.12, sess90235.js
+    ['riz', 'RIZ жёлтые и белые, как на TradingView', '#FFFF00']   // operator 18.12, riz235.js
   ];
 
   // ---------- small helpers ----------
@@ -1142,7 +1143,7 @@
   const st = {
     session: 'RDR', rp: null, v0: 545, v1: 975, p0: null, p1: null, auto: true,
     // operator 02.12: the lower window «Окна семьи» (opens on hover, scrolls) is not used: off by default, ⚙ → Слои brings it back
-    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, pstd: true, vib: true, det: false, sweep: false, cells: false, s90: true },
+    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, pstd: true, vib: true, det: false, sweep: false, cells: false, s90: true, riz: true },
     ev: 'R', mode: 'bounds', view: 'auto', scope: 'weekday', area: null, tool: false, col: null,
     hover: null, pin: null, mx: -1, my: -1, drag: null, stripH: 46, stripPin: false, menu: false,
     detH: 22, detPin: false, detOver: false, navHover: false
@@ -1190,9 +1191,14 @@
     const S = SESS[st.session];
     let end = S.end;
     if (A.src === 'live' && NOW > S.start && NOW <= S.end + 60) end = Math.max(end, Math.ceil(NOW / 5) * 5);
-    const span = st.v1 > st.v0 ? st.v1 - st.v0 : S.end - S.start + 25, w = V && V.plot && V.plot.w > 50 ? V.plot.w : 600;
+    const span = st.v1 > st.v0 ? st.v1 - st.v0 : S.end - S.start + 25, w = plotW(50, 600);
     return end + Math.max(cfg.rightPad, LBL_PX() * span / w);
   };
+  // operator 17.12: after the button 23.5 ⇄ TV (a window restored, F11) the chart stood shifted left for a few seconds.
+  // The view was set with the PREVIOUS frame's plot width (V.plot.w), i.e. the narrow one of the window still being
+  // restored, until the next data tick. geom() now gives this frame's width (PW_NOW) to every edge of the view.
+  let PW_NOW = 0;
+  const plotW = (min, dflt) => PW_NOW > min ? PW_NOW : V && V.plot && V.plot.w > min ? V.plot.w : dflt;
   // operator 2026-10-06: the left edge goes back no further than the previous trading day's RDR (its box at 09:30
   // yesterday, minute −870, plus a quarter of an hour): further left there is nothing to read, only black
   const LEFT_MOST_1 = -885;
@@ -1200,7 +1206,7 @@
   // (~30 px) left of yesterday's RDR box — «буквально пару процентов», the chart keeps its area
   // operator 03.12 (later): in 2–3 windows half of that — the step numbers («0,5», «1,5» …) touch the window's left edge
   const leftMostW = w => { const lim = rightEdge(), m = CMP() ? 19 : 30; return -870 - Math.max(5, m * (lim + 870) / (w - m)); };
-  const leftMost = () => leftMostW(V && V.plot && V.plot.w > 80 ? V.plot.w : 400);
+  const leftMost = () => leftMostW(plotW(80, 400));
   function anchorRight(v0) {
     st.sessionFrame = false;
     const lim = rightEdge(), maxSpan = lim - leftMost(), minSpan = Math.min(lim - (SESS[st.session].start - 25), maxSpan);
@@ -1273,12 +1279,15 @@
   function geom(ctx) {
     // the plot width of THIS frame (V.plot.w is the previous frame's, which in a window just opened is the page's)
     const pw = cv.clientWidth - (CMP() ? 38 : 66) - (!continuationMode() && st.L.proj && ctx.F && ctx.F.N ? (st.mode === 'bounds' ? 116 : 96) : 0);
-    if (st.wide) {
-      if (!CMP() || st.free || Math.abs(st.v0 - st.wideV0) > 0.5 || pw < 80) st.wide = false;     // the operator moved the view
+    PW_NOW = pw;
+    // a window minimized or hidden for a moment (pw < 80) leaves the view as the operator left it (17.12): before, it
+    // dropped the automatic wide view of 2–3 windows as if the operator had moved it
+    if (st.wide && pw >= 80) {
+      if (!CMP() || st.free || Math.abs(st.v0 - st.wideV0) > 0.5) st.wide = false;     // the operator moved the view
       else for (let i = 0; i < 3; i++) { st.v1 = rightEdge(); st.v0 = st.wideV0 = leftMostW(pw); }
     }
     // the anchored view keeps its right edge where it belongs now: the field after the live candle moves with time
-    if (!st.free && st.v1 > st.v0) { const r = rightEdge(); if (Math.abs(r - st.v1) > 0.5) { const sp = st.v1 - st.v0; st.v1 = r; st.v0 = Math.max(pw > 80 ? leftMostW(pw) : leftMost(), r - sp); if (st.wide) st.wideV0 = st.v0; } }
+    if (pw >= 80 && !st.free && st.v1 > st.v0) { const r = rightEdge(); if (Math.abs(r - st.v1) > 0.5) { const sp = st.v1 - st.v0; st.v1 = r; st.v0 = Math.max(pw > 80 ? leftMostW(pw) : leftMost(), r - sp); if (st.wide) st.wideV0 = st.v0; } }
     const W = cv.clientWidth, H = cv.clientHeight, handleH = st.L.det ? 22 : 0, axisW = CMP() ? 38 : 58, timeH = 28;   // operator 03.12: 66 → 58, the tags as wide as a price   // a window of the split screen: the scale ~half as wide (operator 02.12)
     const bounds = !!(ctx.F && ctx.F.N) && st.mode === 'bounds';
     // the price column holds R and X in one column in «Границы хода» (each its own 100 %; operator 2026-10-06: one
@@ -1420,6 +1429,7 @@
     drawPastStd(c, ctx);              // STD grids of ADR, ODR, yesterday's RDR, both sides (operator 02.12, fourth round)
     if (st.L.prev) drawPrev(c, ctx);
     drawRefs(c, ctx);                 // script 90's PDH … PML, 8:30, 9:30 (operator 02.12)
+    if (!solo) drawRiz(c, ctx);       // the strong RIZ of TradingView, under the candles as RIZ (operator 18.12; riz235.js); its digits: drawRizDigits
     if (!solo) drawSess90(c, ctx);    // (hidden by «Кластеры DR», as 90's slHighLines on TradingView) script 90's session highs / lows, blue / taken dashed crimson (operator 09.12; sess90235.js)
     if (st.L.vib && !solo) drawVib(c, ctx);
     // the corridor of a hovered band first (its prices on the scale), then the link (its time on the axis), then the film
@@ -1447,6 +1457,7 @@
     // operator 03.12 (evening): the stars are a background, the candles in front of them («свечи были перед ними»)
     if (F && st.mode === 'bounds' && st.L.pts && !ancOn()) drawPoints(c, cloudCtx);
     if (F && F._tp && !continuationMode() && !ancOn()) tpGhosts(c, cloudCtx, 'over');
+    if (!solo) drawRizDigits(c, ctx);   // the strong RIZ's digits, over the haze and under the candles (operator 19.12: as TradingView draws them)
     drawCandles(c, ctx);
     if (!solo) drawCircles90(c, ctx);   // script 90's 3-6-9 circles from TradingView (operator 27.11.2026)
     tpFocusCount(c);
@@ -3356,10 +3367,12 @@
     // a round badge is about as wide as it is tall; a plate keeps room on both sides of its word
     const tagW = (q, tw0, th) => q.shape === 'pill' ? Math.max(th + 2, tw0 + 9) : q.shape === 'flag' ? tw0 + 8 + th / 2 : tw0 + (q.shape === 'rect' ? 8 : 10);
     // first every gap cut out of the lines, then the tags and names: a neighbour's gap never eats a tag (sixth round)
-    for (const { q } of placed) {
+    RIZ.names = [];                  // the names' places, for the digits of the strong RIZ in the next frame (riz235.js)
+    for (const { y, q } of placed) {
       c.font = fontOf(q); if (q.tight) c.letterSpacing = '-0.3px';
       const tw0 = c.measureText(q.text).width; c.letterSpacing = '0px';
       c.fillStyle = C.bg;
+      RIZ.names.push({ y, h: hOf(q), x: xr - 2 - (q.shape ? tagW(q, tw0, Math.round((q.fs || 10) + 5)) : tw0 + (q.ring ? 10 : 2)) });
       if (q.shape) { const tw = tagW(q, tw0, Math.round((q.fs || 10) + 5)); c.fillRect(xr - tw - 2, Math.round(q.y) - 2, V.plot.w - (xr - tw - 2), 4); }
       else c.fillRect(xr - tw0 - 4, Math.round(q.y) - 1.5, V.plot.w - (xr - tw0 - 4), 3);
     }
@@ -3964,6 +3977,7 @@
     return null;
   }
   function vibHit(ctx, x, y) {
+    if (ctx.solo || clOn()) return vcHit(ctx, x, y);        // under an eye of the clusters only what it draws answers the mouse (clusters235.js)
     if (!st.L.vib) return null;
     for (const v of vibsKnown(ctx)) { const x0 = V.X(v.t), x1 = v.fill != null ? V.X(v.fill + 5) : V.plot.w; if (x >= x0 && x <= x1 && y >= V.Y(v.hi) - 3 && y <= V.Y(v.lo) + 3) return { k: 'vib', t: v.t, v }; }
     return null;
@@ -4076,6 +4090,7 @@
       }
       return out;
     }
+    if (h.k === 'vib' && h.v.week != null) return vcTip(h.v);
     if (h.k === 'vib') { const v = h.v; return '<b>VI ' + (v.dir === 1 ? '↑' : '↓') + '</b> · ' + px(v.lo) + '–' + px(v.hi) + ' · ' + clk(v.t) + '<br><span class="k">' + (v.fill != null ? 'ребалансирован в ' + clk(v.fill) : 'открыт: цена ещё не заходила') + '</span>'; }
     if (h.k === 'prev') {
       const P = h.P, q = P.s;
@@ -4429,7 +4444,7 @@
     // A freehand area belongs to the event currently in focus. Make that semantic choice explicit before the drag.
     const an = dom('antb');                                         // «Слой от Anthropic» (ant235.js): with TP and the candidate registry
     if (an) { an.hidden = !antAvail(); an.classList.toggle('on', antOn()); an.setAttribute('aria-pressed', antOn() ? 'true' : 'false'); }
-    clToolbar();                                                    // «Кластеры DR» (clusters235.js, operator 09.12)
+    clToolbar(ctx);                                                  // «Кластеры DR» (clusters235.js, operator 09.12)
     const ancb = dom('ancb');                                       // «От этой свечи» (anc235.js, operator 25.11)
     if (ancb) { const on = anqOn() || ancOn(); ancb.classList.toggle('on', on); ancb.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     const ab = dom('areab');
@@ -4462,7 +4477,7 @@
     // DR-LAB-SWPC-1.1 §8.4 (W01, A1): the cut is never hidden — when the clock's pill would leave the window (a break
     // day's longer event names at 1600 px) the event names of the toolbar fold, as they already do below 1500 px
     // measured only when what decides it changes (the window, the clock, the event names), so a full render forces no layout
-    const tbar = dom('tb'), pillEl = dom('clock').querySelector('.pill'), fit = [window.innerWidth, dom('clock').textContent, dom('ev').textContent, dom('dayb').textContent,TRIAL.continuations,st.mode].join('|');
+    const tbar = dom('tb'), pillEl = dom('clock').querySelector('.pill'), fit = [window.innerWidth, dom('clock').textContent, dom('ev').textContent, dom('dayb').textContent,TRIAL.continuations,st.mode,clBarKey()].join('|');
     if (fit !== P24.fit) {
       P24.fit = fit; tbar.classList.remove('tight');
       if (pillEl && pillEl.getBoundingClientRect().right > window.innerWidth) tbar.classList.add('tight');
@@ -4750,7 +4765,7 @@
   });
   cv.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
-    if (annotationDown235(...local(e))) { e.preventDefault(); return; }
+    if (annotationDown235(...local(e), e)) { e.preventDefault(); return; }   // e: Ctrl + drag clones (TradingView)
     const [x, y] = local(e), F = V.ctx.F;
     let zone = x > V.plot.w && x < V.plot.w + V.axisW && y < V.plot.h ? 'paxis' : V.projW && x >= V.proj.x && y < V.plot.h ? 'proj' : y > V.taxisY ? 'taxis' : y > V.plot.h - (V.stripOn ? V.bandOv || 0 : 0) ? (V.stripOn && x <= V.plot.w ? 'strip' : 'none') : 'plot';
     // operator 07.12 (evening): the selected area («Выбранная область», its 0 %) is gone — «оно мне не нужно»; a vertical drag
@@ -4881,6 +4896,9 @@
     else if (t.id === 'areab') { st.tool = !st.tool; render(true); }
     else if (t.closest('#antb')) { ANT.on = !ANT.on; st.hover = null; tip.hidden = true; render(true); }
     else if (t.closest('#clb')) clToggle();                          // «Кластеры DR» (clusters235.js, operator 09.12)
+    else if (t.closest('#vcb')) vcToggle();                          // «Кластеры VI» (clusters235.js, operator 28.12)
+    else if (t.closest('#vcw [data-w]')) vcWeek(+t.closest('[data-w]').dataset.w);
+    else if (t.closest('#clw [data-w]')) clWeek(+t.closest('[data-w]').dataset.w);   // its weeks (operator 10.12)
     else if (t.closest('#ancb')) { if (ANC.on) ANC.on = false; else anqToggle(); st.hover = null; tip.hidden = true; render(true); }   // the quiet layer (operator 07.12 night)
     else if (t.id === 'refresh21') loadDay(true);
     else if (t.id === 'back') backLive();
@@ -5120,7 +5138,7 @@
     const b = e.target.closest('button'); if (!b) return;
     const p = +PM.dataset.p; PM.hidden = true;
     if (b.dataset.a === 'alert') alAdd(p);
-    else if (b.dataset.a === 'ray' && annotation235.scope) annotationCommit235({ id: crypto.randomUUID(), type: 'ray', a: { t: V.T(0), p }, b: { t: V.T(0), p }, color: '#f4c267' });
+    else if (b.dataset.a === 'ray') annotationAddRay235(p);
   });
   addEventListener('pointerdown', e => { if (!PM.hidden && !PM.contains(e.target)) PM.hidden = true; }, true);
   addEventListener('keydown', e => { if (e.key === 'Escape' && !PM.hidden) { PM.hidden = true; e.stopPropagation(); } }, true);

@@ -62,7 +62,9 @@ def _work():
             tv_bridge._log(f"hh1 {inst} {[(x['text'], x['level']) for x in payload['lines']]} -> rc {r.returncode} {line[:300]}"
                            + (f' stderr: {r.stderr.strip()[-300:]}' if r.returncode else ''))
             if status not in ('ok', 'no-target'):
-                with _lock: _sent.pop(inst, None)
+                # audit 13.12: «not known what TradingView shows» (None), not «nothing sent» (no key): the next set is
+                # pushed whatever it is, an empty one too, so the lines of the last good push do not stay on the chart
+                with _lock: _sent[inst] = None
         except Exception as e:
             tv_bridge._log(f'hh1 {inst} push error: {e!r}')
-            with _lock: _sent.pop(inst, None)
+            with _lock: _sent[inst] = None

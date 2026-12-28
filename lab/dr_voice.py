@@ -302,7 +302,7 @@ def more_events(inst, raw, levels=None):
     A = day_profile._box(closed_rows, None, -270)
     if A and A['complete']: lv['adr_mid'] = (A['mid'], -210)
     for k in range(1, 5):
-        Pb = day_profile._box(closed_rows, None, 570 - 1440 * k)
+        Pb = day_profile._box(closed_rows, None, 570 + day_profile._day_back(day, k))
         if Pb and Pb['complete']:
             lv.update(rdr_dh=(Pb['dh'], -360), rdr_dl=(Pb['dl'], -360), rdr_ih=(Pb['ih'], -360), rdr_il=(Pb['il'], -360))
             break

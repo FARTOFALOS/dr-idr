@@ -13,8 +13,10 @@
   try { NT_SEEN = JSON.parse(localStorage.getItem(NT_KEY) || '{}') || {}; } catch (e) { NT_SEEN = {}; }
   addEventListener('storage', e => { if (e.key === NT_KEY) { try { NT_SEEN = JSON.parse(e.newValue || '{}') || {}; } catch (x) { NT_SEEN = {}; } redraw(true); } });
   function ntSave() {
-    // only the current day's marks are kept (an id carries its day)
-    if (NT.day) for (const k of Object.keys(NT_SEEN)) if (!k.includes(NT.day)) delete NT_SEEN[k];
+    // only the marks of the day on screen are kept. An id does not always carry its day: a 1HH event (lab/hh1.py) has the
+    // unix time of its minute instead, so its mark was dropped the moment it was made. The day's own list decides; the date
+    // in an id still covers an event another window already has and this one has not polled yet
+    if (NT.day) { const ids = new Set(NT.list.map(q => q.id)); for (const k of Object.keys(NT_SEEN)) if (!ids.has(k) && !k.includes(NT.day)) delete NT_SEEN[k]; }
     try { localStorage.setItem(NT_KEY, JSON.stringify(NT_SEEN)); } catch (e) { /* not kept */ }
   }
   async function ntPoll() {

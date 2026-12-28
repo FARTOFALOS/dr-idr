@@ -16,7 +16,7 @@ import os
 import subprocess
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 
 import numpy as np
@@ -41,6 +41,11 @@ def start_minute_refresh():
     if _minute_thread and _minute_thread.is_alive(): return
     import dr_voice
     dr_voice.start()
+    try:   # operator 23.12: the button Volatility (lab/volatility.py) waits for the minutes read here
+        import volatility
+        volatility.start()
+    except Exception as exc:
+        _log_line(f'volatility did not start: {exc}')
     _minute_stop.clear()
     # operator 03.12: «голосовые приходят с опозданием … при закрытии минуты сразу»: the candles and the voice are read
     # every 5 s (1 s after each 5-second mark, so the first read after a minute's close is at :01), not once a minute at
@@ -53,6 +58,10 @@ def start_minute_refresh():
             data = fetch(inst)
             status = dict(ok=True, fetched_at=data['fetched_at'], switched=False,
                           voice_source=('M1 (канал данных)' if data.get('minute_source') else 'M1') if data.get('minute_bars') else 'M5 snapshot')
+            try:   # before the rest: the call of Volatility goes out with the minute that has just closed
+                volatility.observe(inst, data)
+            except Exception as exc:
+                status['volatility_error'] = str(exc)
             try:
                 dr_voice.observe(inst, data)
             except Exception as exc:
@@ -84,8 +93,14 @@ def start_minute_refresh():
                     status['hh1_tv_error'] = str(exc)
     def run():
         with ThreadPoolExecutor(max_workers=len(SYMBOLS), thread_name_prefix='tv-passive') as pool:
+            jobs, status = {}, {}
             while not _minute_stop.is_set():
-                status = dict(zip(SYMBOLS, pool.map(poll, SYMBOLS)))
+                # operator 23.12 (Volatility): one instrument whose read hangs no longer holds the others — it keeps its
+                # own read, they are read again at the next mark
+                for k in SYMBOLS:
+                    if k not in jobs or jobs[k].done(): jobs[k] = pool.submit(poll, k)
+                wait(jobs.values(), timeout=4)
+                status.update({k: dict(f.result()) for k, f in jobs.items() if f.done()})
                 _log_changes(status)
                 for k, v in list(mstat.items()):
                     if k in status and v: status[k].update(v)
@@ -193,6 +208,15 @@ def _stale_during_session(latest_bar, now):
     return day.weekday() < 5 and any(start <= minute < end for start, _, end in SESS.values()) and now-latest_bar >= 360
 
 
+def _yesterday_start(last):
+    """18:00 New York on the evening the previous trading day began: the last weekday CME did not close for whole. After a
+    holiday next to a weekend it is more than four days back (Monday 28.12.2026: Wednesday 23.12, 18:00)."""
+    from scene21 import _cme_closed
+    P = (pd.Timestamp(last, unit='s', tz='UTC').tz_convert('America/New_York') + pd.Timedelta(hours=6)).normalize() - pd.DateOffset(days=1)
+    while P.weekday() > 4 or _cme_closed(P): P -= pd.DateOffset(days=1)
+    return int((P - pd.Timedelta(hours=6)).timestamp())
+
+
 def _fetch(inst):
     """Pull bars of the instrument from TradingView Desktop in one node process (tv_fetch.mjs). A pane of the user's
     layout that already shows the future on 5 or 1 minute is read across all windows without switching anything.
@@ -218,7 +242,8 @@ def _fetch(inst):
     if _stale_during_session(bars[-1][0], now):
         raise RuntimeError('TradingView Desktop не обновил свечи. Показываю последний полученный срез.')
     # operator 2026-10-06: the screen shows the previous trading day back to its RDR, so older M5 are never dropped: the
-    # previous file's bars before the new window are kept whatever the interval of this fetch (four days at most)
+    # previous file's bars before the new window are kept whatever the interval of this fetch (four days, or the
+    # whole previous trading day when a holiday puts it further back)
     old = _load(inst)
     seam = None
     if old and old.get("bars") and bars:
@@ -230,7 +255,7 @@ def _fetch(inst):
         if before and bars[0][0] - before[-1] > 300:
             seam = (before[-1], bars[0][0])
     if old and bars:
-        keep_from = bars[-1][0] - 4 * 86400
+        keep_from = min(bars[-1][0] - 4 * 86400, _yesterday_start(bars[-1][0]))
         merged = {b[0]: b for b in old["bars"] if keep_from <= b[0] < bars[-1][0]}
         merged.update({b[0]: b for b in bars})
         bars = [merged[t] for t in sorted(merged)]
@@ -250,6 +275,8 @@ def _fetch(inst):
     # the same for any older hole of the kept days (an hour of Friday missing on ES/YM, 14.12): every 10 min at most, one M5
     # read fills whatever M5 it has inside the holes; a weekend or a minute without trades simply gets nothing
     holes = [(a[0], b[0]) for a, b in zip(bars, bars[1:]) if b[0] - a[0] > 300]
+    if bars[0][0] > _yesterday_start(bars[-1][0]):             # the beginning of yesterday is missing: read back too
+        holes.insert(0, (_yesterday_start(bars[-1][0]) - 1, bars[0][0]))
     now_t = time.time()
     if holes and (seam and now_t - _seam_tried.get((inst, seam), 0) > 600 or now_t - _seam_tried.get(inst, 0) > 600):
         _seam_tried[inst] = now_t
