@@ -3977,6 +3977,7 @@
     return null;
   }
   function vibHit(ctx, x, y) {
+    if (ctx.solo || clOn()) return vcHit(ctx, x, y);        // under an eye of the clusters only what it draws answers the mouse (clusters235.js)
     if (!st.L.vib) return null;
     for (const v of vibsKnown(ctx)) { const x0 = V.X(v.t), x1 = v.fill != null ? V.X(v.fill + 5) : V.plot.w; if (x >= x0 && x <= x1 && y >= V.Y(v.hi) - 3 && y <= V.Y(v.lo) + 3) return { k: 'vib', t: v.t, v }; }
     return null;
@@ -4089,6 +4090,7 @@
       }
       return out;
     }
+    if (h.k === 'vib' && h.v.week != null) return vcTip(h.v);
     if (h.k === 'vib') { const v = h.v; return '<b>VI ' + (v.dir === 1 ? '↑' : '↓') + '</b> · ' + px(v.lo) + '–' + px(v.hi) + ' · ' + clk(v.t) + '<br><span class="k">' + (v.fill != null ? 'ребалансирован в ' + clk(v.fill) : 'открыт: цена ещё не заходила') + '</span>'; }
     if (h.k === 'prev') {
       const P = h.P, q = P.s;
@@ -4442,7 +4444,7 @@
     // A freehand area belongs to the event currently in focus. Make that semantic choice explicit before the drag.
     const an = dom('antb');                                         // «Слой от Anthropic» (ant235.js): with TP and the candidate registry
     if (an) { an.hidden = !antAvail(); an.classList.toggle('on', antOn()); an.setAttribute('aria-pressed', antOn() ? 'true' : 'false'); }
-    clToolbar();                                                    // «Кластеры DR» (clusters235.js, operator 09.12)
+    clToolbar(ctx);                                                  // «Кластеры DR» (clusters235.js, operator 09.12)
     const ancb = dom('ancb');                                       // «От этой свечи» (anc235.js, operator 25.11)
     if (ancb) { const on = anqOn() || ancOn(); ancb.classList.toggle('on', on); ancb.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     const ab = dom('areab');
@@ -4475,7 +4477,7 @@
     // DR-LAB-SWPC-1.1 §8.4 (W01, A1): the cut is never hidden — when the clock's pill would leave the window (a break
     // day's longer event names at 1600 px) the event names of the toolbar fold, as they already do below 1500 px
     // measured only when what decides it changes (the window, the clock, the event names), so a full render forces no layout
-    const tbar = dom('tb'), pillEl = dom('clock').querySelector('.pill'), fit = [window.innerWidth, dom('clock').textContent, dom('ev').textContent, dom('dayb').textContent,TRIAL.continuations,st.mode].join('|');
+    const tbar = dom('tb'), pillEl = dom('clock').querySelector('.pill'), fit = [window.innerWidth, dom('clock').textContent, dom('ev').textContent, dom('dayb').textContent,TRIAL.continuations,st.mode,clBarKey()].join('|');
     if (fit !== P24.fit) {
       P24.fit = fit; tbar.classList.remove('tight');
       if (pillEl && pillEl.getBoundingClientRect().right > window.innerWidth) tbar.classList.add('tight');
@@ -4894,6 +4896,8 @@
     else if (t.id === 'areab') { st.tool = !st.tool; render(true); }
     else if (t.closest('#antb')) { ANT.on = !ANT.on; st.hover = null; tip.hidden = true; render(true); }
     else if (t.closest('#clb')) clToggle();                          // «Кластеры DR» (clusters235.js, operator 09.12)
+    else if (t.closest('#vcb')) vcToggle();                          // «Кластеры VI» (clusters235.js, operator 28.12)
+    else if (t.closest('#vcw [data-w]')) vcWeek(+t.closest('[data-w]').dataset.w);
     else if (t.closest('#clw [data-w]')) clWeek(+t.closest('[data-w]').dataset.w);   // its weeks (operator 10.12)
     else if (t.closest('#ancb')) { if (ANC.on) ANC.on = false; else anqToggle(); st.hover = null; tip.hidden = true; render(true); }   // the quiet layer (operator 07.12 night)
     else if (t.id === 'refresh21') loadDay(true);

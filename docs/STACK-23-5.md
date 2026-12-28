@@ -586,6 +586,8 @@ days, 5 min ≈ 7 weeks, 1 h ≈ 2 years, 4 h ≈ 6–7 years, the day since 200
 last 10 thousand: that is how to see old small-timeframe candles. The ChartApi fallback of `tv_passive.mjs` (3.3) asks for
 unadjusted candles: equal to his panes since the last roll, different before it, so in the first days after a roll
 yesterday's levels read through the fallback may be off by the roll gap (read from the code, not seen on the screen, not fixed).
+The clusters' reader `tv_clusters.mjs` asks for adjusted candles since 28.12.2026; before that its bands older than 14.12 stood
+off his charts by 271.5 (NQ), 62.5 (ES) and 396 (YM) points, measured.
 
 ### 6.2 Layouts
 

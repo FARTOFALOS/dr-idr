@@ -71,6 +71,56 @@ def week_back(t: float, now: float) -> int:
     return (monday(now) - monday(t)).days // 7
 
 
+def wall(t: float) -> int:
+    """The New York wall clock of a moment as one number, minutes: the page subtracts its own day's midnight."""
+    d = datetime.fromtimestamp(t, NY)
+    return d.toordinal() * 1440 + d.hour * 60 + d.minute
+
+
+BODIES = 3            # «rule of thumb is three body fills» (the author, live of 21.12.2022, cCKyP7QUm9o)
+
+
+def vis_of(bars, now=None, weeks=WEEKS):
+    """«Кластеры VI» (operator 28.12.2026): the volume imbalances of this trading week and the `weeks` before it that still
+    live, on closed M5 bars [t, o, h, l, c]. The rule of the page's own VI (app.js::vibsOf): two candles exactly 5 minutes
+    apart whose bodies do not overlap while their wicks do; the zone is between the bodies, any size.
+      open      no later candle has touched the zone, not even with a wick (operator 06.10);
+      previous  touched, but fewer than three later M5 bodies went through the whole zone (the author's «Older VIBs»);
+      gone      the third such body has closed.
+    Rows [w, lo, hi, dir, fill, [bodies], week]: w = the wall minute of the second candle, fill = that of the first touching
+    candle or None, bodies = those of the candles whose body covered the zone. A zone gone since 18:00 of the current
+    trading day is still sent, so a replay of today sees it as it was."""
+    now = time.time() if now is None else now
+    nd = datetime.fromtimestamp(now, NY)
+    today = int(datetime(nd.year, nd.month, nd.day, 18, 0, tzinfo=NY).timestamp()) - (86400 if nd.hour < 18 else 0)
+    live, gone, a, E = [], [], None, 1e-9
+    for b in bars:
+        t, o, h, l, c = b[:5]
+        if t + 300 > now:
+            break
+        top, bot, dead = max(o, c), min(o, c), False
+        for z in live:                          # z = [t, lo, hi, dir, fill, bodies]
+            if l <= z[2] + E and h >= z[1] - E:
+                if z[4] is None: z[4] = t
+                if bot <= z[1] + E and top >= z[2] - E:
+                    z[5].append(t)
+                    dead = dead or len(z[5]) >= BODIES
+        if dead:
+            gone += [z for z in live if len(z[5]) >= BODIES and t >= today]
+            live = [z for z in live if len(z[5]) < BODIES]
+        if a is not None and t - a[0] == 300:
+            at, ab = max(a[1], a[4]), min(a[1], a[4])
+            if bot > at + E and l <= a[2] + E: live.append([t, at, bot, 1, None, []])
+            elif top < ab - E and h >= a[3] - E: live.append([t, top, ab, -1, None, []])
+        a = b
+    out = []
+    for t, lo, hi, dr, fill, bodies in sorted(live + gone, key=lambda z: z[0]):
+        w = week_back(t, now)
+        if w <= weeks:
+            out.append([wall(t), lo, hi, dr, None if fill is None else wall(fill), [wall(x) for x in bodies], w])
+    return out
+
+
 def _fetch(inst: str) -> dict:
     try:
         r = subprocess.run(['node', str(ROOT / 'tv_clusters.mjs'), SYMBOLS[inst]], capture_output=True, text=True,
@@ -94,7 +144,8 @@ def _fetch(inst: str) -> dict:
     cnt = {k: len({b['t1'] for b in bands if b['kind'] == n}) for k, n in ((1, 'ADR'), (2, 'ODR'), (3, 'RDR'))}
     return dict(status='ok', instrument=inst, symbol=d.get('symbol'), inputs=d.get('inputs'), from_pane=d.get('from_pane'),
                 bars=len(bars), first_bar=bars[0][0] if bars else None, last_bar=bars[-1][0] if bars else None,
-                sessions={'ADR': cnt[1], 'ODR': cnt[2], 'RDR': cnt[3]}, computed_at=time.time(), bands=bands)
+                sessions={'ADR': cnt[1], 'ODR': cnt[2], 'RDR': cnt[3]}, computed_at=time.time(), bands=bands,
+                vi=vis_of(bars, now), vi_to=wall(max((b[0] for b in bars if b[0] + 300 <= now), default=0)))
 
 
 def _due(computed: float, now: float) -> bool:
