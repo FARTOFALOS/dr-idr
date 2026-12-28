@@ -3279,6 +3279,30 @@
     c.fillStyle = C.grid; c.fillRect(V.plot.w, B0.y, V.W - V.plot.w, 1); c.fillRect(V.plot.w, B0.y, 1, B0.h);
     // its explanation («▲ X · зоны и когда …») removed by the operator 2026-10-06: the names stand at the band's left
   }
+  // where the names stand in the right column: the more important first, each as near its line as its neighbours let it.
+  // Six pushes can run in a circle between two neighbours; a name still in the way is then left out. Operator 28.12
+  // («Поправить подпись PDL»: on ES the PDL, one point under today's DR low and the NY AM low, was a line without a name):
+  // a level of the higher timeframes (PDH … PML, 'flag') is never left out. It stands on its own line, left of the names
+  // that took its place (dx), also when the line runs at the very edge of the chart (inside = false). It comes after all
+  // the others, so no other name moves or disappears because of it. Check: tests/line_names235.mjs
+  function tagPlaces(vis, hOf, wOf, inside, height) {
+    const placed = [], left = [], gap = (a, b) => (hOf(a) + hOf(b)) / 2;
+    for (const q of vis.slice().sort((a, b) => b.pr - a.pr)) {
+      if (!inside(q)) { left.push(q); continue; }
+      let y = q.y;
+      for (let tries = 0; tries < 6 && placed.some(p => Math.abs(p.y - y) < gap(p.q, q)); tries++) {
+        const hit_ = placed.find(p => Math.abs(p.y - y) < gap(p.q, q));
+        y = q.y >= hit_.y ? hit_.y + gap(hit_.q, q) : hit_.y - gap(hit_.q, q);
+      }
+      if (placed.some(p => Math.abs(p.y - y) < gap(p.q, q) - 1)) { if (q.shape === 'flag') left.push(q); continue; }
+      placed.push({ y, q, dx: 0 });
+    }
+    for (const q of left) {
+      const h = hOf(q), y = clamp(q.y, h / 2, height - h / 2), near = placed.filter(p => Math.abs(p.y - y) < gap(p.q, q) - 1);
+      placed.push({ y, q, dx: Math.max(0, ...near.map(p => p.dx + wOf(p.q) + 5)) });
+    }
+    return placed;
+  }
   // names of the lines at their right end, just before the price scale, so nothing has to be scrolled to be read
   function drawTags(c, ctx) {
     drawKnotNames(c, ctx);                                 // sixth round: the knots are named over their lines, quietly
@@ -3338,54 +3362,52 @@
       q.font = (q.font || ((q.big ? '600 ' + cfg.lineLbl + 'px ' : cfg.prevLbl + 'px ') + FONT)).replace(/([\d.]+)px/, (m, n) => (Math.round(n * 0.8 * 2) / 2) + 'px');
     }
     const vis = [];
-    for (const q of items.filter(q => q.y > 8 && q.y < V.plot.h - 6).sort((a, b) => a.y - b.y)) {
+    // a name needs room above and below its line; a line of PDH … PML is named up to the very edge (tagPlaces)
+    const inside = q => q.y > 8 && q.y < V.plot.h - 6;
+    for (const q of items.filter(q => inside(q) || (q.shape === 'flag' && q.y >= 0 && q.y <= V.plot.h)).sort((a, b) => a.y - b.y)) {
       const m = vis[vis.length - 1];
       // one tag for one place, but only within one family (same shape, same state): a hexagon never swallows a pill
       if (m && Math.abs(m.y - q.y) < 3 && !m.big && !q.big && (m.shape || '') === (q.shape || '') && !!m.reached === !!q.reached) { m.text += ' · ' + q.text; m.pr = Math.max(m.pr, q.pr); m.fs = Math.max(m.fs || 0, q.fs || 0) || undefined; continue; }
       vis.push(Object.assign({}, q));
     }
     // the room a label needs is its own height: a tag is fs + 5 px tall (9:30 is 17), a plain name 12
-    const hOf = q => q.shape ? Math.round((q.fs || 10) + 5) + 1 : (CMP() ? 10 : 12), gap = (a, b) => (hOf(a) + hOf(b)) / 2;
+    const hOf = q => q.shape ? Math.round((q.fs || 10) + 5) + 1 : (CMP() ? 10 : 12);
     // 'flag' (PDH … PML, operator 03.12): a plate whose left end points at its line
     const tagPath = (shape, x, y, w, h) => {
       if (shape !== 'flag') return roundRect(c, x, y, w, h, shape === 'pill' ? h / 2 : shape === 'rect' ? 2 : 3);
       const k = h / 2; c.beginPath(); c.moveTo(x, y + k); c.lineTo(x + k, y); c.lineTo(x + w - 2, y); c.quadraticCurveTo(x + w, y, x + w, y + 2);
       c.lineTo(x + w, y + h - 2); c.quadraticCurveTo(x + w, y + h, x + w - 2, y + h); c.lineTo(x + k, y + h); c.closePath();
     };
-    const placed = [];
-    for (const q of vis.slice().sort((a, b) => b.pr - a.pr)) {
-      let y = q.y;
-      for (let tries = 0; tries < 6 && placed.some(p => Math.abs(p.y - y) < gap(p.q, q)); tries++) {
-        const hit_ = placed.find(p => Math.abs(p.y - y) < gap(p.q, q));
-        y = q.y >= hit_.y ? hit_.y + gap(hit_.q, q) : hit_.y - gap(hit_.q, q);
-      }
-      if (placed.some(p => Math.abs(p.y - y) < gap(p.q, q) - 1)) continue;
-      placed.push({ y, q });
-    }
     c.textBaseline = 'middle'; c.textAlign = 'right';
     const fontOf = q => q.font || ((q.big ? '600 ' + cfg.lineLbl + 'px ' : cfg.prevLbl + 'px ') + FONT);
     // a round badge is about as wide as it is tall; a plate keeps room on both sides of its word
     const tagW = (q, tw0, th) => q.shape === 'pill' ? Math.max(th + 2, tw0 + 9) : q.shape === 'flag' ? tw0 + 8 + th / 2 : tw0 + (q.shape === 'rect' ? 8 : 10);
-    // first every gap cut out of the lines, then the tags and names: a neighbour's gap never eats a tag (sixth round)
-    RIZ.names = [];                  // the names' places, for the digits of the strong RIZ in the next frame (riz235.js)
-    for (const { y, q } of placed) {
+    // the room a name takes in the column, from the price scale to its left end
+    const wOf = q => {
       c.font = fontOf(q); if (q.tight) c.letterSpacing = '-0.3px';
       const tw0 = c.measureText(q.text).width; c.letterSpacing = '0px';
+      return q.shape ? tagW(q, tw0, Math.round((q.fs || 10) + 5)) : tw0 + (q.ring ? 10 : 2);
+    };
+    const placed = tagPlaces(vis, hOf, wOf, inside, V.plot.h);
+    // first every gap cut out of the lines, then the tags and names: a neighbour's gap never eats a tag (sixth round)
+    RIZ.names = [];                  // the names' places, for the digits of the strong RIZ in the next frame (riz235.js)
+    for (const { y, q, dx } of placed) {
+      const w = wOf(q), x = xr - dx - w - 2, tw0 = w - (q.ring ? 10 : 2);
       c.fillStyle = C.bg;
-      RIZ.names.push({ y, h: hOf(q), x: xr - 2 - (q.shape ? tagW(q, tw0, Math.round((q.fs || 10) + 5)) : tw0 + (q.ring ? 10 : 2)) });
-      if (q.shape) { const tw = tagW(q, tw0, Math.round((q.fs || 10) + 5)); c.fillRect(xr - tw - 2, Math.round(q.y) - 2, V.plot.w - (xr - tw - 2), 4); }
+      RIZ.names.push({ y, h: hOf(q), x });
+      if (q.shape) c.fillRect(x, Math.round(q.y) - 2, V.plot.w - x, 4);
       else c.fillRect(xr - tw0 - 4, Math.round(q.y) - 1.5, V.plot.w - (xr - tw0 - 4), 3);
     }
-    for (const { y, q } of placed) {
+    for (const { y, q, dx } of placed) {
       c.font = fontOf(q);
       const w = c.measureText(q.text).width + 6;
       if (q.shape) {                   // a filled tag on its line; greyed once the price has been at the level (sixth round)
         if (q.tight) c.letterSpacing = '-0.3px';
-        const th = Math.round((q.fs || 10) + 5), tw = tagW(q, c.measureText(q.text).width, th);
-        tagPath(q.shape, xr - tw + 0.5, y - th / 2 + 0.5, tw - 1, th - 1);
+        const th = Math.round((q.fs || 10) + 5), tw = tagW(q, c.measureText(q.text).width, th), xt = xr - dx;
+        tagPath(q.shape, xt - tw + 0.5, y - th / 2 + 0.5, tw - 1, th - 1);
         c.fillStyle = q.reached ? (q.shape === 'flag' ? rgba(q.col, 0.6) : rgba(mixHex(q.col, '#5F6672', 0.55), 0.8)) : rgba(q.col, q.shape === 'flag' ? 1 : 0.85); c.fill();
         c.fillStyle = q.reached ? 'rgba(11,12,16,.85)' : '#0B0C10';
-        c.textAlign = 'center'; c.fillText(q.text, xr - (q.shape === 'flag' ? (tw - th / 2) / 2 : tw / 2), y + 0.5); c.textAlign = 'right';
+        c.textAlign = 'center'; c.fillText(q.text, xt - (q.shape === 'flag' ? (tw - th / 2) / 2 : tw / 2), y + 0.5); c.textAlign = 'right';
         if (q.tight) c.letterSpacing = '0px';
         continue;
       }

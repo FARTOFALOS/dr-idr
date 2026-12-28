@@ -237,7 +237,7 @@ python -B tests/contract_sc11.py         # the contract: expect ALL GOOD
   `clusters_bands.py`, `clusters_vi.py`, `health_watchdog.py`, `knots_parity.py`, `live_refresh_log.py`, `passive_live.py`, `ps1_bom.py`,
   `page235_build.py` (`lab/dist/23-5` = its sources), `sess90_rule.py`, `tp11_parity.py`, `voice_journal.py`, `dr_voice.py`,
   `circles90_timing.py`, `riz235.py`, `volatility235.py`, `sweeps235.py`, `usage235.py`, `trades.py`, `ant235.py`, `now24.py`,
-  `semantic_links.py`, `profile235_bindings.py`, `swpc11.py`; `node tests/<name>` for `sess90_page.mjs`, `riz235_js.mjs`,
+  `semantic_links.py`, `profile235_bindings.py`, `swpc11.py`; `node tests/<name>` for `sess90_page.mjs`, `line_names235.mjs`, `riz235_js.mjs`,
   `tv_passive.mjs`. `ant235.py` and `now24.py` also need scipy.
 
 - **23.5:** `python design/sozvezdiya-23-5/src/build.py`; then with a server on the history
