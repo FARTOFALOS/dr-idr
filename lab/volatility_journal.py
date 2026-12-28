@@ -140,7 +140,7 @@ def count(t0, t1, usage=None):
     cut = {k: sorted(v)[len(v) * 3 // 4] for k, v in pool.items()} if len(loud) >= SESSIONS else {}
 
     h = hands(spans[0][0] - HAND, spans[-1][1] + HAND, usage)
-    rate = lambda t: round(sum(x in seen for x in t) * WORKDAY * 60 / len(seen), 1) if seen else None
+    rate = lambda t: round(sum(x in seen for x in t) * WORKDAY * 60 / len(seen), 1) if len(seen) >= WORKDAY * 60 else None        # a rate of less than a day would be a guess
 
     def group(t):
         x = [seen[q][0] for q in t if q in seen and seen[q][0] is not None]; y = [seen[q][1] > cut[_hour(q // 3600)] for q in t if q in seen and seen[q][1] is not None] if cut else []
@@ -152,7 +152,7 @@ def count(t0, t1, usage=None):
     for r in reversed(added):
         up, down = far(m, r['t'])                                                                                   # k: a full height would have called, 1.0 is 0.9996 rounded
         show.append(dict(at=_ny(r['t']), k=.999 if r['k'] == 1 else r['k'], **{k: r.get(k) for k in ('n', 'size', 'dir', 'gaps', 'record')}, own=near(C, r['t'], 1), up=up, down=down, place=place(h, r['t'] + 60) if h is not None else None))
-    out.update(hours=round(len(seen) / 60, 1), sessions=len({V._session(t // 3600) for t in seen}), now=A, lower=dict(n=len(low), day=rate(L)), same=len(C & L), earlier=len(lead),
+    out.update(hours=round(len(seen) / 60, 1 if len(seen) >= 60 else 2), sessions=len({V._session(t // 3600) for t in seen}), now=A, lower=dict(n=len(low), day=rate(L)), same=len(C & L), earlier=len(lead),
                lead=lead[len(lead) // 2] if lead else None, added=B, soon=sum(r['own'] is not None for r in show), any=any_, noise=round(200 * (p * (1 - p) * (1 / A['judged'] + 1 / B['judged'])) ** .5) if p else None,
                unknown=sum(t not in m for t in C | L), late=sum(1 for r in rows if r['kind'] in ('call', LOWER) and r.get('late') and any(a < r['at'] <= b for a, b in spans)), list=show)
     return dict(out, words=words(out))
@@ -169,9 +169,9 @@ def words(s):
     if s['hours'] is None: return ['За этот период кнопка не ждала.']
     if not s['hours']: return ['Минуток за это ожидание в архиве пока нет: он дополняется при запуске 23.5.']
     now, add, out = s['now'], s['added'], []
-    out.append(f"Кнопка ждала {_n(s['hours'])} ч. Звонков {now['n']}, при пороге {p} было бы {s['lower']['n']}. На 13 часов ожидания это {_n(now['day'])} и {_n(s['lower']['day'])}.")
-    out.append(f"Из нынешних звонков порог {p} дал бы в ту же минуту {s['same']}, раньше {s['earlier']}" + (f" (обычно на {s['lead']} мин)" if s['lead'] else '')
-               + f". Добавочных звонков {add['n']}: в {s['soon']} случаях нынешняя позвала сама в следующие пять минут, в {add['n'] - s['soon']} промолчала.")
+    out.append(f"Кнопка ждала {_n(s['hours'])} ч. Звонков {now['n']}, при пороге {p} было бы {s['lower']['n']}." + (f" На {WORKDAY} часов ожидания это {_n(now['day'])} и {_n(s['lower']['day'])}." if now['day'] is not None else ''))
+    if now['n']: out.append(f"Из нынешних звонков порог {p} дал бы в ту же минуту {s['same']}, раньше {s['earlier']}" + (f" (обычно на {s['lead']} мин)." if s['lead'] else '.'))
+    if add['n']: out.append(f"Добавочных звонков {add['n']}; нынешняя позвала сама в следующие пять минут: {s['soon']}, промолчала: {add['n'] - s['soon']}.")
     if now['after'] is not None and add['after'] is not None:
         out.append(f"С третьей по двенадцатую минуту рынок обычно проходил {_n(now['after'])} п. после нынешних звонков, {_n(add['after'])} п. после добавочных и {_n(s['any']['after'])} п. после любой минуты ожидания.")
     if s['noise'] is not None:
