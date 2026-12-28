@@ -33,8 +33,8 @@ The full working stack of 23.5 (processes, ports, voice, TradingView, rules) is 
 | Hidden voice page (04.12) | `lab/voice_page.mjs` → headless Edge with 23.5 in 3 windows, started by the 23.5 launcher | guard 8748, Edge CDP 9334 |
 
 The main checkout is a live tool. Never switch its branch, reset or clean it while 23.5 runs: the server reads
-its files. Build and test in a separate worktree (`git worktree add .worktrees/<name> main`) and bring the
-result back as a commit on `main`.
+its files. Build and test in a separate worktree (`git worktree add .worktrees/<name> dev`) and bring the
+result back as a commit on `dev` (since 14.12; `main` only takes the owner's merges).
 
 ## Branches and pull requests
 

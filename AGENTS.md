@@ -64,7 +64,8 @@ this file on 11.11; the core is [meaning/23](meaning/23-tp-smyslovoe-yadro.md)):
 - **The STD grid** (operator 11.11): from the end of the box hour the STD levels stand on the side of the box colour
   (green up, red down; a flat box keeps both sides); the confirmation only settles the side, a break moves it to the
   break's side. The DR / IDR lines keep their own colour until the confirmation. The TradingView script «90» draws the
-  same grid (his Fibonacci template −10 … 10) by the same rule.
+  same steps (his Fibonacci template −10 … 10) but keeps both sides until the confirmation. Whether 23.5 should too is open:
+  the node of 02.12 in `meaning/07` says both sides, the code does not (note [23-5-ekran](docs/areas/23-5-ekran.md)).
 - Do not use: the whole-family cohort as the base, a table cell as a place, tops of the last 15 minutes as places,
   bunch × band places of X, the capsule «вершина», the stop test C13 (excluded by the operator on 03.11).
 
@@ -122,18 +123,21 @@ today («История»). **Legacy surfaces** still served but outside the con
    (`meaning/lens/2026-10-06-now-1.0/`, `meaning/15-sloj-seichas.md`). Summaries: `meaning/10-dizajn-24.md`,
    `spec/ekran-24/` (every element of screen 24).
 
-## Read in this order
+## What to read, by task (28.12.2026; replaces «Read in this order»)
 
-0. `meaning/README.md` — the semantic layer (Russian, no code).
-1. This file, then `docs/STACK-23-5.md` — the whole working stack of 23.5 taken apart (launch, server, page, voice,
-   TradingView, rules, what was decided 02–04.12, what not to lose).
-   Which area a task belongs to, its short note and who knows it: [`docs/areas/README.md`](docs/areas/README.md) (28.12).
-2. `meaning/25-tp-2-0-specifikaciya.md` — the current base of 23.5, with the engineer's map (§13–§14).
-3. `contract/README.md` — the machine contract: what it enforces, how to change it without breaking the pages.
-4. `docs/ARCHITECTURE.md` — the stack, processes, data flow, API, the contract gate.
-5. `docs/UI_RULES.md` and `meaning/13-zhurnal-vizualizacii.md` — the operator's interface requirements.
-6. `docs/STRATEGY.md` — the DR/IDR method itself (Russian); `docs/DR_RULES_WEB.md`, `docs/DR_RULES_CROSSCHECK.md` — its
-   cross-checks; `docs/RESEARCH.md` — what is measured and what is not.
+Start at the map of areas: [`docs/areas/README.md`](docs/areas/README.md) — find the area of the task, read its one-page note, then only the
+code and the sections it names. The same page says when a task is finished. Do not read the list below as a list: together it is about
+780 KB, more than a working conversation should hold.
+
+| When | What |
+|---|---|
+| any task | the map and the area's note; the file `docs/STATE.md` only for branches and checkouts |
+| the meaning of a number, the family, TP-2.0 | `meaning/25-tp-2-0-specifikaciya.md` (§13–§14: the engineer's map), `contract/README.md` |
+| a visual change | `docs/UI_RULES.md`, `docs/COLORS-FON.md` §6, the last entries of `meaning/13-zhurnal-vizualizacii.md` and a search in it |
+| the server, launch, voice, TradingView in depth | the section of `docs/STACK-23-5.md` the note names; `docs/ARCHITECTURE.md` for the API and the contract gate |
+| the DR / IDR method itself | `docs/STRATEGY.md`; cross-checks `docs/DR_RULES_WEB.md`, `docs/DR_RULES_CROSSCHECK.md`; `docs/RESEARCH.md` |
+| why something was decided | a search by word in `docs/DECISIONS.md` and `meaning/07-cepochka-reshenij.md`, never the whole file |
+| the semantic layer as a whole | `meaning/README.md` |
 
 ## Map
 
@@ -247,6 +251,7 @@ python -B tests/contract_sc11.py         # the contract: expect ALL GOOD
 - **Server or `lab/*.py` touched:** restart the server (it caches modules): `stop-dr-lab-23-5.cmd`, then
   `start-dr-lab-23-5.cmd -NoBrowser`; the same for `:8767` with `stop-dr-lab.cmd` / `start-dr-lab.cmd`. Run them from
   PowerShell directly, never through a pipe.
+- Area notes (`docs/areas/`): `python -B tests/areas_notes.py` (add `../tv-palette` to check its notes too); `ALL GOOD`, or the note that fell behind the code.
 - Registry words = executable definitions: `python -B tests/semantic_links.py` (it does not check links between documents).
 
 ## Repository rules
@@ -272,6 +277,7 @@ python -B tests/contract_sc11.py         # the contract: expect ALL GOOD
 - В основную ветку (`main`) не отправлять, общую историю не переписывать, `force-push` не делать. Раз в неделю или по просьбе владельца — один PR `dev → main`; сливает владелец.
 - Отклонённую владельцем правку отменять через `git revert` с причиной в сообщении, а не удалять: следующий агент должен видеть, что это пробовали.
 - Решение, его автора и причину записывать в `docs/DECISIONS.md` и узел в `meaning/07-cepochka-reshenij.md`.
+- **Готово** — по разделу «Готово» в [`docs/areas/README.md`](docs/areas/README.md): каждая просьба владельца названа, проверено там, где он пользуется, конспект области обновлён тем же коммитом.
 - **После изменения** в отчёте различай: только локально / отправлено в `dev` / предложено в PR / вошло в `main` / применено там, где владелец этим пользуется.
 
 Codex читает `AGENTS.md`, Claude Code — `CLAUDE.md`. Правило одно и записано один раз, здесь; второй входной файл ссылается сюда.
