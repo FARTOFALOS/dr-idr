@@ -82,7 +82,7 @@ def more(sample, levels=None):
 # «boxsoon» is one phrase for YM, ES and NQ since 15.12 (490749a): its id names no instrument, so it is day:session:boxsoon
 soon = more(raw(626))
 assert list(soon) == ['boxsoon'] and soon['boxsoon']['closed_at'] == ts(625) and soon['boxsoon']['session'] == 'RDR'
-assert soon['boxsoon']['raw'] and soon['boxsoon']['say'] == 'Five minutes to D R box.'     # said as it is, no instrument before it
+assert soon['boxsoon']['raw'] and soon['boxsoon']['say'] == 'Five minutes to Regular D R box.'     # said as it is, no instrument before it
 assert soon['boxsoon']['id'] == voice.more_events('ES', raw(626))[0]['id']      # the same id for ES: said once
 box = more(raw(631))
 assert box['RDR:box']['box'] == 'green' and box['RDR:box']['closed_at'] == ts(630) and 'boxsoon' not in box
@@ -113,7 +113,7 @@ inv = lambda now, extra, mins=None: {k: e for k, e in more(dict(raw(now, extra=b
 assert inv(661.5, [[660,109,110,108,109]]) == {}                                     # W2 began, no new low: nothing
 assert inv(661.5, [[660,109,110,107,108]]) == {}                                     # the same low is not beyond it
 got = inv(662.1, [[660,109,110,106,108]], [[ts(660),109,110,108,109],[ts(661),109,109,106,108]])
-assert list(got) == ['RDR:inv:W1'] and got['RDR:inv:W1']['closed_at'] == ts(662) and got['RDR:inv:W1']['say'] == 'R D R, window W 1 invalidated, W 2 active.'
+assert list(got) == ['RDR:inv:W1'] and got['RDR:inv:W1']['closed_at'] == ts(662) and got['RDR:inv:W1']['say'] == 'Regular D R, window W 1 invalidated, W 2 active.'
 assert got['RDR:inv:W1']['price'] == 107 and got['RDR:inv:W1']['period'] == 60
 assert inv(660.5, [[660,109,110,106,108]])['RDR:inv:W1']['live'] is True              # seen inside the minute itself
 assert list(inv(666, [[660,109,110,106,108],[665,108,109,105,107]])) == ['RDR:inv:W1']   # deeper inside W2: the hold moves, no phrase
@@ -126,6 +126,11 @@ with tempfile.TemporaryDirectory() as folder, patch.object(voice,'RUNTIME',Path(
             voice.observe('NQ', raw(now, extra=base_+[[660,109,110,low,close]]))
     said = [q.get_nowait() for _ in range(q.qsize())]
 assert [e['id'] for e in said if e['kind'] == 'invalid'] == ['NQ:2026-11-06:RDR:inv:W1'] and [e for e in said if e['kind'] == 'invalid'][0]['live']
+# 29.12: the session is spoken by its name everywhere, ids and notifications keep the abbreviation
+import re
+assert box['RDR:box']['say'] == 'Regular D R box green.' and back['RDR:back:dr']['say'] == 'pullback into Regular D R.'
+assert back['RDR:back:idr']['say'] == 'pullback into Regular I D R.' and back['RDR:retire']['say'].startswith('Regular D R, retirement')
+assert not re.search(r'\b[RAO] D R\b', ' '.join([*voice.SAY_SESSION.values(), *(s for s, _ in voice.LEVEL_NAME.values()), (Path(voice.ROOT)/'dr_speak.ps1').read_text('utf-8').split("$ErrorActionPreference",1)[1].replace('(R D R / O D R / A D R)','')]))
 print('PASS: window overtaken inside the forming M5, once, never by the clock alone')
 print('PASS: voice additions 04.12: box soon / colour, early indication, pullback DR / IDR, retirement -0.7, W1, levels')
 print('PASS: closed-M5 activation and SD reaches, long/short, all instruments, gaps, break, startup, dedup')

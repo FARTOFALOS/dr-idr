@@ -21,7 +21,7 @@ Operator 04.12 (voice additions, all agreed but the cluster break: «класт�
   window    the pullback window W1 of the family begins / ends (the page's clock, handed over with the 70 / 50 levels).
 Operator 15.12: «boxsoon» is one phrase for all three instruments (no instrument named), and
   invalid   the active pullback window is overtaken: price goes beyond the deepest pullback it held in another window —
-            «O D R, window W 2 invalidated, late active.» Operator 29.12: said at once, inside the forming M5 (until then on
+            «London D R, window W 2 invalidated, late active.» Operator 29.12: said at once, inside the forming M5 (until then on
             its close).
 """
 import json
@@ -184,13 +184,16 @@ def session_events(inst, raw, levels=None):
     return events
 
 
-SAY_SESSION = {'ADR': 'A D R', 'ODR': 'O D R', 'RDR': 'R D R'}
+# operator 29.12: «вместо сокращения R, O и A DR было regular, Asia и Лондон … я немного не различаю, когда она говорит» —
+# only the spoken words; ids, notifications and labels keep ADR / ODR / RDR (the same names in dr_speak.ps1)
+SAY_NAME = {'ADR': 'Asia', 'ODR': 'London', 'RDR': 'Regular'}
+SAY_SESSION = {k: f'{v} D R' for k, v in SAY_NAME.items()}
 SAY_WIN = {'BEFORE': 'before', 'W1': 'W 1', 'W2': 'W 2', 'LATE': 'late'}    # the pullback windows (tp235.js TP_NAME)
 TEXT_WIN = {'BEFORE': 'до окна', 'W1': 'W1', 'W2': 'W2', 'LATE': 'late'}
-LEVEL_NAME = {'adr_mid': ('A D R mid', 'ADR mid'), 'rdr_dh': ('yesterday R D R high', 'вчерашняя RDR · DR high'),
-              'rdr_dl': ('yesterday R D R low', 'вчерашняя RDR · DR low'),
-              'rdr_ih': ('yesterday R D R, I D R high', 'вчерашняя RDR · IDR high'),
-              'rdr_il': ('yesterday R D R, I D R low', 'вчерашняя RDR · IDR low')}
+LEVEL_NAME = {'adr_mid': ('Asia D R mid', 'ADR mid'), 'rdr_dh': ('yesterday Regular D R high', 'вчерашняя RDR · DR high'),
+              'rdr_dl': ('yesterday Regular D R low', 'вчерашняя RDR · DR low'),
+              'rdr_ih': ('yesterday Regular I D R high', 'вчерашняя RDR · IDR high'),
+              'rdr_il': ('yesterday Regular I D R low', 'вчерашняя RDR · IDR low')}
 DAY_PARTS = ((-360, 180), (180, 570), (570, 1020))     # to 03:00, 03:00-09:30, from 09:30 (day minutes)
 
 
@@ -236,7 +239,7 @@ def more_events(inst, raw, levels=None):
         # for YM, ES and NQ, so it is one phrase per session and day, no instrument (the id has none: said once)
         if formed - 5 <= now < formed:
             events.append(dict(base, id=f'{day.date()}:{session}:boxsoon', kind='boxsoon', closed_at=at(formed - 5), live=False,
-                               raw=True, say='Five minutes to D R box.', text='5 минут до закрытия коробки'))
+                               raw=True, say=f'Five minutes to {S} box.', text='5 минут до закрытия коробки'))
         if now < formed: continue
         state = scene21._state(bars, session, int(now), now, True)
         if not state.get('complete'): continue
@@ -262,15 +265,15 @@ def more_events(inst, raw, levels=None):
             dr = state['drH'] if side == 1 else state['drL']
             # the bars after the confirming M5, up to the break (the confirming M5 itself is not a pullback)
             rows = [r for r in rows_from(close, end) if failed is None or r[0][0] + 5 < failed]
-            for tag, price, say, text in (('back:dr', dr, 'pullback into D R.', 'откат в DR'),
-                                          ('back:idr', edge, 'pullback into I D R.', 'откат в IDR'),
+            for tag, price, say, text in (('back:dr', dr, f'pullback into {S}.', 'откат в DR'),
+                                          ('back:idr', edge, f'pullback into {SAY_NAME[session]} I D R.', 'откат в IDR'),
                                           ('retire', edge - side * 0.7 * w, 'retirement zone, minus zero point seven.',
                                            'зона retirement · −0,7')):
                 hit = first_touch(rows, -side, price)
                 if hit is not None:
                     when, live, period = hit
                     events.append(dict(base, id=f'{key}:{tag}', kind=tag.split(':')[0], closed_at=when, live=live, period=period,
-                                       side=side, price=price, say=f'{S}, {say}', text=text))
+                                       side=side, price=price, say=say if tag != 'retire' else f'{S}, {say}', text=text))
             reg = (levels or {}).get((inst, session))
             if failed is None and reg and reg.get('w1') and (reg['side'], reg['edge'], reg['width']) == (side, edge, w):
                 for tag, m, say, text in (('w1:start', reg['w1'][0], 'pullback window W 1 begins.', 'окно отката W1 началось'),
@@ -475,6 +478,7 @@ def _speak():
                 args.extend(['-Percent', str(event['q'])])
             elif event['kind'] != 'activation':
                 args.extend(['-Kind', event['kind']])
+            if event.get('session') and not event.get('say'): args.extend(['-Session', event['session']])
             try:
                 _host.say(args[7:])                       # the arguments after «-File dr_speak.ps1»
                 status = dict(ok=True, event=event, via='host', said_at=time.time())

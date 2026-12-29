@@ -492,23 +492,26 @@ after it was handed over saw it unreached. So a restart never makes the voice re
 
 ### 5.2 Events and phrases
 
+Since 29.12 the session is spoken by its name: ADR = Asia, ODR = London, RDR = Regular (`SAY_NAME`, `dr_speak.ps1 -Session`); ids and
+notifications keep the abbreviations.
+
 Day minutes are New York time from 00:00 of the trading day (ADR box −270…−210 = 19:30–20:30 of the evening before, ODR
 180–240, RDR 570–630; `lab/scene21.py:36`). «Box» = the formation hour. All M5 rules follow `docs/STRATEGY.md` §1.3–1.6.
 
 | kind | When it is said | Phrase (after the instrument) | Source |
 |---|---|---|---|
-| `boxsoon` | 5 min before the box closes (20:25 / 03:55 / 10:25) | «R D R, five minutes to the box close.» | `more_events` |
-| `box` | the box has closed (all 12 M5): green close > open, red <, grey = | «R D R box green.» | `more_events` |
+| `boxsoon` | 5 min before the box closes (20:25 / 03:55 / 10:25) | «Five minutes to London D R box.» (once for the three instruments) | `more_events` |
+| `box` | the box has closed (all 12 M5): green close > open, red <, grey = | «Regular D R box green.» | `more_events` |
 | `early` | first M5 close beyond the IDR but inside the DR, before the confirmation (early indication) | «…, early indication long.» | `more_events` |
-| `pre` | the forming M5 trades beyond the DR, not closed yet | «beyond D R. Not confirmed, wait for the close.» | `session_events` |
-| `activation` | the first M5 CLOSE beyond the DR (confirmation) | «Activation D R, Y M» | `session_events` |
+| `pre` | the forming M5 trades beyond the DR, not closed yet | «beyond London D R. Not confirmed, wait for the close.» | `session_events` |
+| `activation` | the first M5 CLOSE beyond the DR (confirmation) | «Activation London D R, Y M» | `session_events` |
 | `sd` | 0.5 and 1 SD from the IDR edge reached by the extreme (minute data when available); 0.7 SD removed 04.12 | «zero point five standard deviation. Tuk.» | `session_events`, `SD_LEVELS` `lab/dr_voice.py:43` |
 | `tp` | the blue 70 % / 50 % levels of the page reached | «seventy percent level reached.» | page levels, see 5.3 |
-| `back` | after the confirmation: first touch back of the DR edge, then of the IDR edge (0); not on the confirming M5 itself; before a break | «…, pullback into D R.» / «… into I D R.» | `more_events` |
+| `back` | after the confirmation: first touch back of the DR edge, then of the IDR edge (0); not on the confirming M5 itself; before a break | «pullback into London D R.» / «… into London I D R.» | `more_events` |
 | `retire` | after the confirmation, first touch of −0.7 (retirement setup zone), before a break | «…, retirement zone, minus zero point seven.» | `more_events` |
-| `prebreak` | the forming M5 is beyond the opposite DR edge | «beyond the opposite D R. Break not confirmed, wait for the close.» | `session_events` |
-| `broken` | an M5 close beyond the opposite DR edge (DR false) | «D R broken.» | `session_events` |
-| `level` | price COMES to ADR mid (IDR mid of today's ADR) or to yesterday's RDR DR high / low, IDR high / low: an M5 trades at it while the M5 before did not; once per part of the day (to 03:00, 03:00–09:30, from 09:30, `DAY_PARTS` `lab/dr_voice.py:174`) | «A D R mid.» / «yesterday R D R high.» | `more_events` |
+| `prebreak` | the forming M5 is beyond the opposite DR edge | «beyond the opposite London D R. Break not confirmed, wait for the close.» | `session_events` |
+| `broken` | an M5 close beyond the opposite DR edge (DR false) | «London D R broken.» | `session_events` |
+| `level` | price COMES to ADR mid (IDR mid of today's ADR) or to yesterday's RDR DR high / low, IDR high / low: an M5 trades at it while the M5 before did not; once per part of the day (to 03:00, 03:00–09:30, from 09:30, `DAY_PARTS` `lab/dr_voice.py:174`) | «Asia D R mid.» / «yesterday Regular D R high.» | `more_events` |
 | `window` | the family's pullback window W1 begins / ends (only while the DR is whole and the page's levels match the server's side, edge and width) | «…, pullback window W 1 begins.» / «window W 1 is over.» | `more_events` + page |
 | `invalid` | the window holding today's deepest pullback is overtaken: price strictly beyond it in a later window, at once inside the forming M5 (29.12; from 15.12 on its close); once per window and session | «…, window W 1 invalidated, W 2 active.» | `more_events` on the server's candles + the page's `wins` |
 | `profile` | the author's day profile changes (contraction, upside / downside, strong, expansion, range expansion, trumpet, model broken) | e.g. «upside model. Expect longs, the previous high, then one standard deviation.» | `lab/day_profile.py` |
