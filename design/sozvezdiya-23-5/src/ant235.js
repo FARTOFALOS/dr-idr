@@ -37,7 +37,7 @@
   }
   // the state of the layer at today's cut on the family of the screen (P.A), or why there is none
   function antNow(F) {
-    const P = F._tp, Fb = P && P.A, today = P && P.today && P.today.closed;   // its cut is a closed M5 (29.12)
+    const P = F._tp, Fb = P && P.A, today = P && P.today;
     if (!Fb || !Fb.grid || !Fb.r.today) return { why: 'none' };
     const key = Fb.r.snapshot_id + '|' + P.T.r.snapshot_id + '|' + (today ? today.sl + ':' + today.lo + ':' + today.rows.length : '-');
     if (P._ant && P._ant.key === key) return P._ant;

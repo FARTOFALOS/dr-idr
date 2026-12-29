@@ -377,7 +377,7 @@ not built.
 - **Windows**: W1 = first bunch → median; W2 = median → 70 %; «late» after (until 15.12 «позже»); «до окна» before W1.
   Capsules carry the family share; a click pins a window (`#tpw=W2` too); a second click releases.
   Colour by the scenario in force (07.12 night, `tpWindowState`): ACTIVE green = today's deepest point is in it; OVER red
-  = it held that point once (`tpHeldWindows`, running minimum over the day's M5; live since 29.12 with the forming one), then price went deeper in a
+  = it held that point once (`tpHeldWindows`, running minimum over the day's closed M5), then price went deeper in a
   later window; MISSED red = its time passed without holding it; NOW / AHEAD grey. The ✓ (visited) is separate.
 - Column numbers on dark plates `rgba(10,11,15,.86)` beyond the column's end; hovered one 11.5 px.
 - **Blue 70 % / 50 %** (`tpLevels`, `tp235.js:266`): the highest 0.1-SD cell that at least q % of the window's
@@ -513,7 +513,6 @@ Day minutes are New York time from 00:00 of the trading day (ADR box −270…�
 | `broken` | an M5 close beyond the opposite DR edge (DR false) | «London D R broken.» | `session_events` |
 | `level` | price COMES to ADR mid (IDR mid of today's ADR) or to yesterday's RDR DR high / low, IDR high / low: an M5 trades at it while the M5 before did not; once per part of the day (to 03:00, 03:00–09:30, from 09:30, `DAY_PARTS` `lab/dr_voice.py:174`) | «Asia D R mid.» / «yesterday Regular D R high.» | `more_events` |
 | `window` | the family's pullback window W1 begins / ends (only while the DR is whole and the page's levels match the server's side, edge and width) | «…, pullback window W 1 begins.» / «window W 1 is over.» | `more_events` + page |
-| `invalid` | the window holding today's deepest pullback is overtaken: price strictly beyond it in a later window, at once inside the forming M5 (29.12; from 15.12 on its close); once per window and session | «…, window W 1 invalidated, W 2 active.» | `more_events` on the server's candles + the page's `wins` |
 | `profile` | the author's day profile changes (contraction, upside / downside, strong, expansion, range expansion, trumpet, model broken) | e.g. «upside model. Expect longs, the previous high, then one standard deviation.» | `lab/day_profile.py` |
 
 Events of `more_events` carry `say` (passed as `-Say`) and `text` (the Russian line in the notifications, used by

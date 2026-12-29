@@ -20,9 +20,8 @@ Operator 04.12 (voice additions, all agreed but the cluster break: «класт�
             the day (to 03:00, 03:00–09:30, from 09:30), and only when it comes to it (the M5 before did not trade there);
   window    the pullback window W1 of the family begins / ends (the page's clock, handed over with the 70 / 50 levels).
 Operator 15.12: «boxsoon» is one phrase for all three instruments (no instrument named), and
-  invalid   the active pullback window is overtaken: price goes beyond the deepest pullback it held in another window —
-            «London D R, window W 2 invalidated, late active.» Operator 29.12: said at once, inside the forming M5 (until then on
-            its close).
+  invalid   the active pullback window is overtaken: a closed M5 beyond its hold (the page's window mark) in another
+            window — «London D R, window W 2 invalidated, late active.»
 """
 import json
 import queue
@@ -81,11 +80,12 @@ def set_levels(req):
             if q not in (70, 50): raise ValueError('level q')
             levels.append((q, p, keep.get((q, p), now)))
             hits[(q, p)] = x.get('hit')     # None: a page built before 07.12 does not say
-        # operator 15.12: the windows' clock (day minutes) for the «window invalidated» phrase
-        wins = {}
+        # operator 15.12: the active window's hold and the windows' clock (day minutes) for the «window invalidated» phrase
+        hold, wins = req.get('hold'), {}
+        hold = (hold['w'], float(hold['t']), float(hold['price'])) if isinstance(hold, dict) and hold.get('w') in SAY_WIN else None
         for k, v in (req.get('wins') or {}).items():
             if k in SAY_WIN and isinstance(v, (list, tuple)) and len(v) == 2: wins[k] = (float(v[0]), float(v[1]))
-        _levels[(inst, session)] = dict(side=side, edge=edge, width=width, levels=levels, w1=w1, wins=wins)
+        _levels[(inst, session)] = dict(side=side, edge=edge, width=width, levels=levels, w1=w1, hold=hold, wins=wins)
         # operator 07.12 (night): the 70 % / 50 % of an EARLIER pullback window that price already reached (tp235.js::tpPrior)
         # — only for TradingView (dim, named by the window); the voice never says them: they are reached already
         # a page built before that (no field) says nothing about them: None keeps what TradingView has
@@ -281,29 +281,25 @@ def more_events(inst, raw, levels=None):
                     if m <= now:
                         events.append(dict(base, id=f'{key}:{tag}:{int(m)}', kind='window', closed_at=at(m), live=False,
                                            say=f'{S}, {say}', text=text))
-            # operator 15.12: «если мы инвалидируем V2 … голосом … на всех инструментах»; 29.12: «нужно сразу в моменте это
-            # фиксировать» — the window holding the session's deepest pullback is overtaken when price goes beyond that
-            # pullback in another window, on the forming M5 too. The page's rule (tp235.js::tpToday) on the server's own
-            # candles; the page only gives the windows' clock, so a page a few seconds behind can neither delay the phrase
-            # nor cause a false one. A deeper M5 in the same window only moves the hold; a new window without a new extreme
-            # is nothing. The windows follow one another in time, so each is overtaken once: the id carries no price.
-            wins = reg.get('wins') if reg else None
-            if wins and (reg['side'], reg['edge'], reg['width']) == (side, edge, w):
-                win_of = lambda m: next((k for k, (a, b) in wins.items() if a <= m < b), None)
-                hold = None                                      # (window, price of its deepest pullback)
-                for bar, when, live in rows:
-                    deep = bar[3] if side == 1 else bar[2]
-                    if hold is not None and side * (deep - hold[1]) >= 0: continue
-                    nw = win_of(bar[0])
-                    if hold is not None and hold[0] is not None and nw != hold[0]:
-                        hw, hp = hold
-                        # the first minute strictly beyond the hold (a touch of the same price is not beyond)
-                        hit = touch_time(bar, when, live, minutes, -side, hp - side*1e-6, seen_at) or (when, live, 300)
-                        events.append(dict(base, id=f'{key}:inv:{hw}', kind='invalid', closed_at=hit[0], live=hit[1], period=hit[2],
-                                           side=side, price=hp,
-                                           say=f'{S}, window {SAY_WIN[hw]} invalidated' + (f', {SAY_WIN[nw]} active.' if nw else '.'),
-                                           text=f'окно {TEXT_WIN[hw]} перебито' + (f' · действует {TEXT_WIN[nw]}' if nw else '')))
-                    hold = (nw, deep)
+            # operator 15.12: «если мы инвалидируем V2 … голосом … на всех инструментах» — the active pullback window's hold
+            # (the page's mark: the high (short) / low (long) of the M5 holding today's deepest pullback) is overtaken when a
+            # closed M5 after it goes beyond that price inside another window; said once per window and price. A deeper M5
+            # in the same window only moves the hold (the page hands over the new one).
+            hold = reg.get('hold') if reg else None
+            if failed is None and hold and (reg['side'], reg['edge'], reg['width']) == (side, edge, w):
+                hw, ht, hp = hold
+                win_of = lambda m: next((k for k, (a, b) in (reg.get('wins') or {}).items() if a <= m < b), None)
+                for minute in range(int(ht) + 5, end, 5):
+                    x = closed.get(minute)
+                    if x is None: break
+                    if (x[3] < hp) if side == 1 else (x[2] > hp):
+                        nw = win_of(minute)
+                        if nw != hw:
+                            events.append(dict(base, id=f'{key}:inv:{hw}:{hp}', kind='invalid', closed_at=at(minute + 5), live=False,
+                                               side=side, price=hp,
+                                               say=f'{S}, window {SAY_WIN[hw]} invalidated' + (f', {SAY_WIN[nw]} active.' if nw else '.'),
+                                               text=f'окно {TEXT_WIN[hw]} перебито' + (f' · действует {TEXT_WIN[nw]}' if nw else '')))
+                        break
     # the cycle's levels: ADR mid, yesterday's RDR
     lv = {}
     A = day_profile._box(closed_rows, None, -270)

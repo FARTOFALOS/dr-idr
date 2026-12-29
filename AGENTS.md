@@ -186,8 +186,7 @@ tests/                     checks (below)
 5. **Live candles are displayed, never written into the history base or its statistics.**
 6. **Prefix honesty** (rewritten 2026-10-07 for the main line; SC-1.1 E0–E1, P0.1, NOW-1.0).
    - **Today** is read from closed M5 only: the box, the confirmation and the DR break are established at the close of
-     an M5; the slice is the last closed M5; the live price is only drawn between closes. One exception (operator 29.12): live, the pullback windows W1 / W2 / late
-     of 23.5 with their voice and 70 / 50 follow the forming M5 at once (`tp235.js::tpToday`). Replay obeys the closed-M5 rule:
+     an M5; the slice is the last closed M5; the live price is only drawn between closes. Replay obeys the same rule:
      bars after the slice are shown, never used.
    - **The family** is fixed once at today's activation (the confirmation; after today's DR break the break family, with
      the original kept behind an explicit switch) and is never re-matched by price, state or path during the day.

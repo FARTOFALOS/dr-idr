@@ -3681,8 +3681,7 @@
     // operator 16.12: «цена уже там, а блок ещё зелёный … поминутно». A row still valid on the closed M5 that the forming
     // M5 (its minutes so far) has already made spent turns at once to the spent colour with a fine green hatch: «по минуте,
     // ждём закрытия M5». On the close it stays spent, or turns back green if the candle closed back. Only this look: the
-    // confirmation and the break stay on the closed M5; the windows W1 / W2 with their voice and 70 / 50 follow the forming
-    // M5 too since 29.12 (tp235.js::tpToday).
+    // confirmation, the windows, the voice and 70 / 50 for TradingView stay on the closed M5.
     const fm = ctx.live && ctx.D.bars.some(b => b.t === sl && b.t + 5 > F.act0) && sl < F.end ? reachOf(F, ctx, true) : null;
     const okRowLive = (ev, k) => !fm || (F._mx && PV[ev].get(k) ? fm.okCell0(ev, k, PV[ev].get(k).b) : fm.okK0(ev, k));
     const preRow = (ev, k) => ev === 'R' && F.rbx && Rch.preQ && Rch.preQ.k === k && !okRow(ev, k);
