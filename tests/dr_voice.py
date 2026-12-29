@@ -106,5 +106,26 @@ yday = [[m - 1440, 115, 125, 113, 118] for m in range(570, 630, 5)]
 lv = {k.split(':')[1]: e for k, e in more(raw(650, extra=yday)).items() if k.startswith('lvl')}
 assert {k: e['closed_at'] for k, e in lv.items()} == {'rdr_dl': ts(635), 'rdr_il': ts(635), 'rdr_ih': ts(635), 'rdr_dh': ts(640)}
 assert all(e['side'] == 1 for e in lv.values())
+# 29.12: a pullback window is overtaken inside the forming M5, once. Long, windows W1 10:45-11:00, W2 11:00-11:15, late after.
+W = {('NQ', 'RDR'): dict(side=1, edge=108, width=16, levels=[], w1=None, wins={'W1': (645.0, 660.0), 'W2': (660.0, 675.0), 'LATE': (675.0, 960.0)})}
+base_ = [[645,111,112,109,110],[650,110,111,107,109],[655,109,110,108,109]]           # W1 holds 107 (10:50)
+inv = lambda now, extra, mins=None: {k: e for k, e in more(dict(raw(now, extra=base_+extra), **({'minute_bars': mins} if mins else {})), W).items() if ':inv:' in k}
+assert inv(661.5, [[660,109,110,108,109]]) == {}                                     # W2 began, no new low: nothing
+assert inv(661.5, [[660,109,110,107,108]]) == {}                                     # the same low is not beyond it
+got = inv(662.1, [[660,109,110,106,108]], [[ts(660),109,110,108,109],[ts(661),109,109,106,108]])
+assert list(got) == ['RDR:inv:W1'] and got['RDR:inv:W1']['closed_at'] == ts(662) and got['RDR:inv:W1']['say'] == 'R D R, window W 1 invalidated, W 2 active.'
+assert got['RDR:inv:W1']['price'] == 107 and got['RDR:inv:W1']['period'] == 60
+assert inv(660.5, [[660,109,110,106,108]])['RDR:inv:W1']['live'] is True              # seen inside the minute itself
+assert list(inv(666, [[660,109,110,106,108],[665,108,109,105,107]])) == ['RDR:inv:W1']   # deeper inside W2: the hold moves, no phrase
+assert list(inv(676, [[660,109,110,106,108],[665,108,109,105,107],[670,107,108,106,107],[675,107,108,104,106]])) == ['RDR:inv:W1', 'RDR:inv:W2']
+q = queue.Queue()                                                                    # polled every few seconds and after the close: said once
+with tempfile.TemporaryDirectory() as folder, patch.object(voice,'RUNTIME',Path(folder)), patch.object(voice,'_queue',q), \
+     patch.object(voice,'_started',ts(600)), patch.object(voice,'_levels',W), patch.object(voice,'_primed',{'NQ'}):
+    for now, low, close in ((660.2,108,109),(661.3,106,108),(661.4,105.5,107),(663,105,109),(664.9,105,108),(665.05,105,108),(666,105,108)):
+        with patch.object(voice.time,'time',return_value=ts(now)+1):
+            voice.observe('NQ', raw(now, extra=base_+[[660,109,110,low,close]]))
+    said = [q.get_nowait() for _ in range(q.qsize())]
+assert [e['id'] for e in said if e['kind'] == 'invalid'] == ['NQ:2026-11-06:RDR:inv:W1'] and [e for e in said if e['kind'] == 'invalid'][0]['live']
+print('PASS: window overtaken inside the forming M5, once, never by the clock alone')
 print('PASS: voice additions 04.12: box soon / colour, early indication, pullback DR / IDR, retirement -0.7, W1, levels')
 print('PASS: closed-M5 activation and SD reaches, long/short, all instruments, gaps, break, startup, dedup')

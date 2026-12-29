@@ -6724,7 +6724,8 @@
     // operator 16.12: «цена уже там, а блок ещё зелёный … поминутно». A row still valid on the closed M5 that the forming
     // M5 (its minutes so far) has already made spent turns at once to the spent colour with a fine green hatch: «по минуте,
     // ждём закрытия M5». On the close it stays spent, or turns back green if the candle closed back. Only this look: the
-    // confirmation, the windows, the voice and 70 / 50 for TradingView stay on the closed M5.
+    // confirmation and the break stay on the closed M5; the windows W1 / W2 with their voice and 70 / 50 follow the forming
+    // M5 too since 29.12 (tp235.js::tpToday).
     const fm = ctx.live && ctx.D.bars.some(b => b.t === sl && b.t + 5 > F.act0) && sl < F.end ? reachOf(F, ctx, true) : null;
     const okRowLive = (ev, k) => !fm || (F._mx && PV[ev].get(k) ? fm.okCell0(ev, k, PV[ev].get(k).b) : fm.okK0(ev, k));
     const preRow = (ev, k) => ev === 'R' && F.rbx && Rch.preQ && Rch.preQ.k === k && !okRow(ev, k);
@@ -9355,22 +9356,33 @@
     if (TP.last !== w) { TP.last = w; if (st.pin && ['pt', 'zone', 'mcell'].includes(st.pin.k)) st.pin = null; }
     const why = has(TP.pin) && w === TP.pin ? 'pin' : today && w === today.w ? 'today' : 'none';
     const hover = w !== rest;          // a window under the mouse: shown, never handed to the voice (operator 04.12)
-    const key = G.r.snapshot_id + '|' + T.r.snapshot_id + '|' + F0.r.snapshot_id + '|' + why + '|' + hover + '|' + rest + '|' + (today ? today.T + ':' + today.lo : '') + '|' + TP_WINDOWS.map(k => byW[k] ? 1 : 0).join('');
+    const key = G.r.snapshot_id + '|' + T.r.snapshot_id + '|' + F0.r.snapshot_id + '|' + why + '|' + hover + '|' + rest + '|' + (today ? today.T + ':' + today.lo + ':' + today.sl : '') + '|' + TP_WINDOWS.map(k => byW[k] ? 1 : 0).join('');
     if (G._tpv && G._tpv._tpKey === key) return G._tpv;
     return (G._tpv = Object.assign({}, G, { _tp: { T, A: F0, clock: tp, w, x: w ? G.tpx : null, xc: w ? G.tpxc : null, today, why, hover, rest, auto, byW }, _tpKey: key }));
   }
-  // today's deepest point against the activation so far, from today's closed M5 after it (TP-2.0 §2.6, point D): its
-  // level u, the open of the first M5 that reached it and the window of T's clock it falls in; none while the prefix is
-  // incomplete or before the first M5 after the activation
+  // today's deepest point against the activation so far (TP-2.0 §2.6, point D): its level u, the open of the first M5 that
+  // reached it and the window of T's clock it falls in; none while the prefix of closed M5 is incomplete.
+  // Operator 29.12: «сейчас V1 перебилось, стартануло, активировалось V2, но оно заапрувилось только после закрытия 5
+  // минут … нужно сразу в моменте это фиксировать» — live, the forming M5 counts too: a low (high for a short) only
+  // deepens inside a candle, so the switch is final the moment price goes beyond the hold and the close gives the same
+  // answer. Replay, history and the lines kept after a DR break (tpKeep) read closed M5 only, as before.
+  // `closed` = the same answer on the closed M5 alone, for the numbers whose cut is a closed M5 and which the server
+  // re-derives (tpDepth, ant235.js)
   function tpToday(F0, ctx, tp) {
     if (!ctx.D || ctx.obs == null) return null;
     // only the M5 of the block: after its end nothing belongs to the session (the cut stops at the block end)
     const sl = Math.min(sliceOf(ctx), F0.end), rows = todayRows(F0, ctx).filter(r => r.T <= sl);
-    if (!rows.length || rows.length !== Math.max(0, (sl - F0.act0) / 5)) return null;
-    let j = 0;
-    for (let i = 1; i < rows.length; i++) if (rows[i].lo < rows[j].lo) j = i;
-    const t = rows[j].T - 5, b = Math.floor((t - F0.f) / 15), w = tp ? TP_WINDOWS.find(k => tp.windows[k] && b >= tp.windows[k][0] && b < tp.windows[k][1]) || null : null;
-    return { lo: rows[j].lo, T: rows[j].T, t, u: rows[j].lo / F0.w0t, w, sl, rows };
+    if (rows.length !== Math.max(0, (sl - F0.act0) / 5)) return null;
+    const deepest = rows => {
+      if (!rows.length) return null;
+      let j = 0;
+      for (let i = 1; i < rows.length; i++) if (rows[i].lo < rows[j].lo) j = i;
+      const t = rows[j].T - 5, b = Math.floor((t - F0.f) / 15), w = tp ? TP_WINDOWS.find(k => tp.windows[k] && b >= tp.windows[k][0] && b < tp.windows[k][1]) || null : null;
+      return { lo: rows[j].lo, T: rows[j].T, t, u: rows[j].lo / F0.w0t, w, sl, rows };
+    };
+    const closed = deepest(rows), forming = ctx.live ? todayRows(F0, ctx, 5).filter(r => r.T > sl && r.T <= F0.end) : [];
+    const now = forming.length ? deepest(rows.concat(forming)) : closed;
+    return now && Object.assign({}, now, { closed });
   }
   // what the panel says while a TP family is missing or refused
   function tpStatus(ctx) {
@@ -9523,14 +9535,12 @@
     // operator 07.12 (night): the earlier windows' levels price already reached (tpPrior) go to TradingView too, dim and
     // named by their window; never said by the voice (they are reached already)
     const pr = tpPrior(F, ctx, true), prior = pr ? pr.map(L => ({ w: L.w, q: L.q, price: L.G.u2p(L.k / 10) })) : undefined;   // undefined: not sent
-    // operator 15.12: «если мы инвалидируем V2 … голосом … на всех инструментах» — the active window's hold (its name and the
-    // high / low of the M5 holding today's deepest pullback, as the window's mark on the chart, tpHoldMarks) and the
-    // windows' clock in day minutes; the server says once when a closed M5 goes beyond it in another window
-    const tdy = F._tp.today, hb = tdy && tdy.w && tpHoldPts(F, tdy)[tdy.w], hbar = hb != null ? ctx.D.bars.find(q => q.t + 5 === hb) : null;
-    const hold = hbar ? { w: tdy.w, t: hbar.t, price: F.d0 < 0 ? hbar.h : hbar.l } : null;
+    // operator 15.12: «если мы инвалидируем V2 … голосом … на всех инструментах» — the windows' clock in day minutes: by it
+    // the server follows today's deepest pullback on its own candles (the rule of tpToday) and says once, inside the forming
+    // M5 (29.12), when price goes beyond it in another window (lab/dr_voice.py)
     const wins = {};
     for (const w of TP_WINDOWS) { const W = F._tp.clock && F._tp.clock.windows[w]; if (W) wins[w] = [F.f + 15 * W[0], F.f + 15 * W[1]]; }
-    const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels, w1, prior, hold, wins }), t = Date.now();
+    const body = JSON.stringify({ instrument: A.inst, session: ctx.s.k, side: F.side, edge: F.e0, width: F.w0, levels, w1, prior, wins }), t = Date.now();
     if (body === TP_VOICE.sig && t - TP_VOICE.t < 60000) return;
     TP_VOICE = { sig: body, t };
     fetch('/api/voice/levels', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DRLab-Voice': '1' }, body }).catch(() => { /* no voice, the chart stays */ });
@@ -9705,7 +9715,7 @@
   // whole) and their deepest point against the activation up to the cut at today's or deeper (exact, integers);
   // EST:TP-DR-AT-DEPTH, one passport per category, re-derived by the server (lab/contract.py::ref_tp_depth_set)
   function tpDepth(F, ctx) {
-    const Fb = F._tp.A, today = F._tp.today;
+    const Fb = F._tp.A, today = F._tp.today && F._tp.today.closed;   // the cut is a closed M5
     if (!Fb || !today || !Fb.grid) return null;
     const sl = today.sl, rt = today.lo, wt = Fb.w0t, set = [];
     for (const m of Fb.M) {
@@ -10098,7 +10108,7 @@
   //   NOW     its time runs: it takes over if price goes deeper than the active pullback (neutral);
   //   AHEAD   its time has not come (neutral).
   // The ✓ of a visited place stays a separate fact (tpWindowVisit); the colour is only this state.
-  // the windows that held today's deepest point at some moment of the day (its running minimum on the closed M5), so an
+  // the windows that held today's deepest point at some moment of the day (its running minimum, tpToday's candles), so an
   // earlier window that never held it is «не случилось», not «перебито» (audit 07.12 night: a jump W1 → «позже» left W2
   // red with «откат теперь в позже», as if W2 had once been in force)
   function tpHeldWindows(F, tdy) {
@@ -10465,7 +10475,7 @@
   }
   // the state of the layer at today's cut on the family of the screen (P.A), or why there is none
   function antNow(F) {
-    const P = F._tp, Fb = P && P.A, today = P && P.today;
+    const P = F._tp, Fb = P && P.A, today = P && P.today && P.today.closed;   // its cut is a closed M5 (29.12)
     if (!Fb || !Fb.grid || !Fb.r.today) return { why: 'none' };
     const key = Fb.r.snapshot_id + '|' + P.T.r.snapshot_id + '|' + (today ? today.sl + ':' + today.lo + ':' + today.rows.length : '-');
     if (P._ant && P._ant.key === key) return P._ant;
@@ -11190,7 +11200,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = 'e63bf7358506';
+  const BUILD235 = '28cf6ab8341b';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
