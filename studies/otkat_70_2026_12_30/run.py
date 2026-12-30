@@ -22,9 +22,9 @@ TEST_FROM = "2016-01-01"
 LINE_COLS = ("disp", "line", "shift", "ahead", "touch", "touch_dr", "touch_live", "o25", "o50", "o100", "top", "to_b50", "to_b70",
              "mirror", "coin_touch", "coin_back", "coin_done", "dist")
 DISP_COLS = ("sid", "date", "win", "N", "n", "places", "place_a70", "green", "green_span", "sd_a70", "sd_b70", "A70", "A50", "B70", "B50",
-             "low", "low_dr", "broken", "left", "seg", "kR", "close")
+             "low", "low_dr", "broken", "left", "held", "kR", "close", "active_end")
 HIND_COLS = ("date", "win", "n", "a70", "a50", "b70", "b50")
-PLACE_COLS = ("disp", "shift", "ahead", "enter", "held", "size")
+PLACE_COLS = ("disp", "kind", "shift", "ahead", "enter", "held", "coin_back", "coin_done", "size")   # kind 0: самое населённое место, 1: блок ½…70-й R
 SEEN_COLS = ("date", "line", "kind", "hit")   # kind 1: видна к концу сессии, 0: стояла впереди в момент показа
 
 
@@ -78,6 +78,26 @@ def coins(O, H, L, C, j0, w, Ks, side, ok, reps, seed):
                 if t >= 0:
                     r[i, x] += 1
                     if o == o: num[i, x] += o; den[i, x] += 1
+    return r / reps, num / reps, den / reps
+
+
+@njit(cache=False)
+def blocks(O, H, L, C, j0, w, Ks, ok, dn, reps, seed):
+    """Монетка для блока: вход в ближний край Ks, назад на 0,5 SD раньше, чем за дальний край (dn двадцатых)."""
+    np.random.seed(seed)
+    n, z = len(O), len(Ks)
+    r, num, den = np.zeros(z), np.zeros(z), np.zeros(z)
+    lo, hi, cl = np.zeros(n, np.int64), np.zeros(n, np.int64), np.zeros(n, np.int64)
+    sg = np.ones(n, np.int64)
+    for _ in range(reps):
+        for j in range(j0, n): sg[j] = 1 if np.random.random() < 0.5 else -1
+        coin(O, H, L, C, j0, sg, lo, hi, cl)
+        for x in range(z):
+            if not ok[x]: continue
+            t, o = after(lo, hi, cl, j0, w, Ks[x], 10, dn)
+            if t >= 0:
+                r[x] += 1
+                if o == o: num[x] += o; den[x] += 1
     return r / reps, num / reps, den / reps
 
 
@@ -142,7 +162,7 @@ def main():
                                   next((i + 1 for i, z in enumerate(zs) if z[0] <= lv["A70"] < z[1]), 0), len(green),
                                   max(green) - min(green) + 1 if green else 0, sdA, sdB, lv["A70"], lv["A50"], lv.get("B70", np.nan), lv.get("B50", np.nan),
                                   10 * int(lo[j1:].min()) / w, 10 * int(lo[j1:stop].min()) / w, bj is not None, end - int(s["T"][j]),
-                                  {"held": 1, "broken": 0}[s["outcome"]], np.nan if s["kR"] is None else s["kR"], 10 * c / w))
+                                  {"held": 1, "broken": 0}[s["outcome"]], np.nan if s["kR"] is None else s["kR"], 10 * c / w, sh[-1][1] == name))
 
                 names = [k for k in LINES if k in lv]
                 Ks = np.array([[2 * (lv[k] + d) for d in SHIFTS] for k in names])
@@ -171,14 +191,15 @@ def main():
                         line_rows.append((did, LINES.index(k), dlt, 1, t >= 0, 0 <= t < stop, at.get(t) == name if not placebo else np.nan, *(q[1] for q in o),
                                           top, b50, b70, mir, cr[i, x], cn[i, x], cd[i, x], abs(K * w - 20 * c) / 20 / w))
 
-                # место (кластер) как блок: вошла в ближний край — ушла на 0,5 SD назад раньше, чем за дальний край
-                if zs:
-                    z0, z1, zn = zs[0]
-                    for dlt in SHIFTS:
-                        K = 2 * (z1 + dlt)
-                        if 20 * min(c, c if loA is None else loA) <= K * w: place_rows.append((did, dlt, 0, np.nan, np.nan, z1 - z0)); continue
-                        t, o = after(lo, hi, cl, j1, w, K, 10, 2 * (z1 - z0))
-                        place_rows.append((did, dlt, 1, t >= 0, o, z1 - z0))
+                # блок: вошла в ближний край — ушла на 0,5 SD назад раньше, чем за дальний край (самое населённое место; ½…70-й R)
+                for kind, z in ((0, zs[0] if zs else None), (1, (lv["A70"], lv["A50"] + 1))):
+                    if z is None: continue
+                    Kz = np.array([[2 * (z[1] + d) for d in SHIFTS]]); okz = Kz * w < bot0
+                    zr, zn, zd = blocks(O, H, L, C, j1, w, Kz[0], okz[0], 2 * (z[1] - z[0]), reps, seed("block", inst, S, s["date"], name, kind, placebo))
+                    for x, dlt in enumerate(SHIFTS):
+                        if not okz[0, x]: place_rows.append((did, kind, dlt, 0) + (np.nan,) * 4 + (z[1] - z[0],)); continue
+                        t, o = after(lo, hi, cl, j1, w, int(Kz[0, x]), 10, 2 * (z[1] - z[0]))
+                        place_rows.append((did, kind, dlt, 1, t >= 0, o, zn[x], zd[x], z[1] - z[0]))
 
             # что видно к концу сессии: линии действующего окна и взятые линии прежних окон (tpPrior; после слома — tpKeep)
             if not placebo and sh:
