@@ -299,7 +299,8 @@
     ['prev', 'DR и IDR прошлых сессий', C.dr], ['pstd', 'STD прошлых сессий: ADR, ODR, вчерашней RDR', '#8E86C0'], ['vib', 'VI (volume imbalance)', C.vib], ['det', 'Шесть окон семьи (снизу)', C.text2],
     ['sweep', 'Съёмы лоу · локальный слой (кандидат)', '#B89CFF'],   // 23.5 only, off by default (operator 2026-10-26; sweeps235.js)
     ['s90', 'Сессии 90: хаи и лои LONDON · NY AM · NY PM · ASIA', '#2962FF'],   // operator 09.12, sess90235.js
-    ['riz', 'RIZ жёлтые и белые, как на TradingView', '#FFFF00']   // operator 18.12, riz235.js
+    ['riz', 'RIZ жёлтые и белые, как на TradingView', '#FFFF00'],   // operator 18.12, riz235.js
+    ['rb', 'Откат: полоса ½…70 % вместо россыпи зелёных строк (макет 30.12)', '#F6C9A6']   // off by default, rblock235.js
   ];
 
   // ---------- small helpers ----------
@@ -4193,7 +4194,7 @@
   const st = {
     session: 'RDR', rp: null, v0: 545, v1: 975, p0: null, p1: null, auto: true,
     // operator 02.12: the lower window «Окна семьи» (opens on hover, scrolls) is not used: off by default, ⚙ → Слои brings it back
-    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, pstd: true, vib: true, det: false, sweep: false, cells: false, s90: true, riz: true },
+    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, pstd: true, vib: true, det: false, sweep: false, cells: false, s90: true, riz: true, rb: false },
     ev: 'R', mode: 'bounds', view: 'auto', scope: 'weekday', area: null, tool: false, col: null,
     hover: null, pin: null, mx: -1, my: -1, drag: null, stripH: 46, stripPin: false, menu: false,
     detH: 22, detPin: false, detOver: false, navHover: false
@@ -4422,7 +4423,7 @@
     // operator 04.12: the blue 70 % and 50 % of the window's tops are always in the frame, however far they are
     // («обязательно, чтобы в экране всегда … 70 % … синяя линия … в масштабе учитывалась»)
     if (isFinite(lo) && ctx.F && ctx.F._tp && st.mode === 'bounds' && !continuationMode() && !ancOn())
-      for (const L of tpLevels(ctx.F)) { const p = ctx.F.u2p(L.k / 10); if (isFinite(p)) { lo = Math.min(lo, p); hi = Math.max(hi, p); } }
+      for (const k of [...tpLevels(ctx.F).map(L => L.k), ...rbFit(ctx)]) { const p = ctx.F.u2p(k / 10); if (isFinite(p)) { lo = Math.min(lo, p); hi = Math.max(hi, p); } }
     if (isFinite(lo) && typeof PROF !== 'undefined' && PROF.sel && PROF.sel.inst === A.inst && A.src === 'live' && ctx.live)
     { const L = profKeys(ctx, PROF.sel.key).L;
       for (const l of L) { lo = Math.min(lo, l.p); hi = Math.max(hi, l.p); }
@@ -4466,6 +4467,8 @@
     V.win = null;
     V.tpScenario = tpScenario(ctx);
     V.tpFocus = tpFocusOf(ctx);
+    V.rb = rbOf(ctx);                 // the mock-up of 30.12 (rblock235.js), null while its layer is off
+    if (rbOn()) V.tpFocus = null;
     const c = g2;
     c.setTransform(PX.x, 0, 0, PX.y, 0, 0);
     Object.assign(C, { dr: cfg.dr, idr: cfg.idr, mid: cfg.mid, std: cfg.std, stdOn: cfg.std, vib: cfg.viC, up: cfg.upC, dn: cfg.dnC, bg: cfg.bg });
@@ -4501,6 +4504,7 @@
     if (F && V.lk && V.lk.row && V.lk.k0 != null) drawBandProfile(c, ctx, V.lk, 'body');
     if (F && ancOn()) ancChart(c, ctx);   // «От этой свечи» (anc235.js, operator 25.11): instead of the places and windows
     if (F && anqOn() && !ancOn() && !continuationMode()) anqChart(c, ctx);   // the quiet layer over the main map (PROTOTYPE 07.12)
+    rbPlot(c);
     tpFocusPlot(c);
     if (!solo) ntDraw(c);                                            // a notification clicked in «Сводка» (notify235.js), under the candles
     hhDraw(c);                                                       // 1HH clicked in «Сводка» (hh1235.js), under the candles
@@ -4512,7 +4516,7 @@
     if (!solo) drawCircles90(c, ctx);   // script 90's 3-6-9 circles from TradingView (operator 27.11.2026)
     tpFocusCount(c);
     if (F && !continuationMode()) drawNowRange(c, ctx);
-    if (F && !continuationMode()) drawNowMarks(c, ctx);
+    if (F && !continuationMode() && !rbOn()) drawNowMarks(c, ctx);
     drawPills(c, ctx);
     if (!continuationMode()) drawNow(c, ctx);
     if (F && F._tp && st.mode === 'bounds' && !continuationMode() && antOn() && !ancOn()) antChart(c, ctx);   // «Слой от Anthropic» (ant235.js)
@@ -6740,6 +6744,7 @@
     // further) is faded whole and its label grey: this is what «the level has traded today» means
     const labels = [], focus = V.tpFocus?.shown && F === V.ctx.F ? V.tpFocus : null;
     const focusRow = (ev, k) => ev === 'R' && focus?.k === k;
+    const RB = F === V.ctx.F ? V.rb : null;                                  // the mock-up of 30.12 (rblock235.js)
     for (const k of keys) {
       const [top, bot] = cellY(F, k, k + 1);
       if (bot < top0 || top > bot0) {
@@ -6756,6 +6761,7 @@
         let a = z != null ? 0.22 + 0.78 * r : 0.1 + 0.32 * r;     // a zone row from faint to full, a residual row stays quiet
         if (I.hzi != null) a = z === I.hzi ? Math.max(a, 0.6) : a * 0.4;
         if (mv && !mv.ans) a *= 0.3;
+        if (RB && ev === 'R') a = RB.live && rbIn(RB, k) ? Math.max(a, RB.few ? 0.5 : 0.8) : a * 0.35;
         if (on || inA) a = 1;
         const liveSpent = okRow(ev, k) && !okRowLive(ev, k), spent = !okRow(ev, k) || liveSpent;
         const len = Math.max(2, blen * n / mx), g = F._tp || F._ts || !spent ? Math.min(n, gone[ev].get(k) || 0) : n, la = len * (n - g) / n, hh = Math.max(1, bot - top - 1);
@@ -6790,6 +6796,7 @@
         }
         V.projBars.push({ ev, k, b: mv ? mv.b : null, ans: mv ? mv.ans : true, top, bot, x0: x, x1: x + len, n, earlier:g, later:n-g });
         const pk = I.peak.has(k);
+        if (RB && ev === 'R' && !on) { x += len; continue; }
         if ((!mv || mv.ans) && (focusRow(ev, k) || on || pk || z != null || 100 * n / F.N >= 3 || (mv && sec))) labels.push({ ev, k, y: (top + bot) / 2, xe: x + len, n, ahead: n - g, pk, on, z, rowH: bot - top, ok: okRow(ev, k), mv });
         x += len;
       }
@@ -6801,6 +6808,7 @@
     const free = (y, fs, xa, xb) => !used.some(u => Math.abs(u[0] - y) < (u[1] + fs) / 2 + 1 && u[2] < xb + 2 && u[3] > xa - 2);
     // operator 24.11: the rows of the level words (70 % / 50 %) stay free of the column's own percentages
     if (F._tp && !(typeof antOn === 'function' && antOn())) for (const y of tpReachRows(F, top0, bot0, ctx)) used.push([y, 14, A_.x, A_.x + A_.w]);
+    if (RB) rbColumn(c, A_, top0, bot0, free, used);
     for (const L of labels.sort((a, b) => (+!!focusRow(b.ev, b.k) - +!!focusRow(a.ev, a.k)) || (b.on - a.on) || (b.pk - a.pk) || (b.n - a.n))) {
       if (focusRow(L.ev, L.k)) {
         const fs = (focus.active ? 13 : 9) * cfg.colSize / 100 * (NAR ? 0.82 : 1), wt = focus.active ? '700 ' : '';
@@ -6847,7 +6855,7 @@
       } else { c.fillStyle = rgba(cfg[o.ev], o.hot ? 1 : 0.7); c.fillRect(x, y0, 2, y1 - y0); }
     });
     if (F._tp) { if (antOn()) antMarks(c, F, A_, top0, bot0); else tpReachMarks(c, F, A_, top0, bot0, ctx); }   // TP-2.0 Ч12 (ant235.js: «Слой от Anthropic»)
-    if (rDepth) tpDrawRDepth(c, ctx, A_, top0, bot0);
+    if (rDepth && !rbOn()) tpDrawRDepth(c, ctx, A_, top0, bot0);
     // the heads (R on the left, X on the right, as their percentages) and the shares beyond the frame
     // narrow: «R откат» on the first line at the left, «X прод.» on the second at the right
     c.textBaseline = 'top'; c.font = (NAR ? '700 9.5px ' : '700 10.5px ') + FONT;
@@ -10450,6 +10458,86 @@
     return out.join('');
   }
 
+  // ---------- «Полоса отката ½…70 %»: МАКЕТ 30.12.2026, слой выключен (⚙ → Слои; &rb=1) ----------
+  // The operator 30.12: «очень много зелёных … я не понимаю, на каком мне сфокусироваться», «как-то выделять этот блок …
+  // где 70». One thing to look at instead of every green row: the strip from the half to the 70 % mark of the pullbacks of
+  // the window on screen. These are the same two cells tpDrawRDepth marks; nothing is counted anew, no new number.
+  // Reading (studies/otkat_70_2026_12_30/OTCHET.md): 70 % of the window's pullbacks were not deeper than its far edge. The
+  // price does not turn there more often than elsewhere, so the strip is a ruler of depth, never a place of entry.
+  // While the layer is on, at rest: green stays bright only inside the strip, the other rows of R step back; the numbers
+  // of single rows are under the mouse; the frame of one cell (tpFocusOf, 27.11: in W2 and late mostly ONE session) and
+  // the second amber scale at the price axis (drawNowMarks, the trial of 08.10) are not drawn. X and the blue 70 % / 50 %
+  // are untouched.
+  const RB_COL = '#F6C9A6', RB_FEW = 10;                           // RB_FEW: under ten sessions the strip is drawn hollow and dashed
+  const rbOn = () => !!st.L.rb;
+  function rbOf(ctx) {
+    const F = ctx.F, w = F && F._tp && F._tp.w, W = w ? tpWinT(F, w) : null, pts = W ? F.ev.R.pts : [];
+    if (!rbOn() || !F || !F.rbx || pts.length < 5 || st.mode !== 'bounds' || continuationMode() || ancOn() || antOn()) return null;
+    const ks = pts.map(q => q.k).sort((a, b) => b - a), k50 = ks[Math.ceil(ks.length / 2) - 1], k70 = ks[Math.ceil(0.7 * ks.length) - 1];
+    const p50 = tpDepthPass(F, k50), p70 = tpDepthPass(F, k70);
+    if ([p50, p70].some(p => !p.checked && !p.violation)) V.tpRDepthPending = true;
+    if ([p50, p70].some(p => !p.checked || p.violation)) return null;
+    const reach = reachOf(F, ctx), sl = reach.sl, ahead = [];
+    for (let k = k70; k <= k50; k++) if (reach.okK0('R', k)) ahead.push(k);
+    // over: the window's hours are behind; passed: today's pullback is already deeper than the whole strip
+    const state = sl >= W[1] ? 'over' : ahead.length ? 'ahead' : 'passed';
+    return { F, w, W, k0: k70, k1: k50 + 1, k50, k70, p50, p70, n: ks.length, few: ks.length < RB_FEW, sl, state, live: state === 'ahead' };
+  }
+  // the strip in the frame, as the blue 70 % / 50 % (operator 04.12), while its window lasts
+  function rbFit(ctx) {
+    const F = ctx.F, W = F && F._tp && F._tp.w ? tpWinT(F, F._tp.w) : null;
+    if (!rbOn() || !W || !F.rbx || F.ev.R.pts.length < 5 || sliceOf(ctx) >= W[1]) return [];
+    const ks = F.ev.R.pts.map(q => q.k).sort((a, b) => b - a);
+    return [ks[Math.ceil(0.7 * ks.length) - 1], ks[Math.ceil(ks.length / 2) - 1] + 1];
+  }
+  const rbIn = (B, k) => k >= B.k0 && k < B.k1;
+  const rbY = B => cellY(B.F, B.k0, B.k1);                         // [top, bottom] of the strip
+  // the far edge (70 %) is the deeper one: below for a long family, above for a short one
+  const rbFar = (B, top, bot) => B.F.d0 > 0 ? bot : top;
+  // on the chart, under the candles: the strip over what is left of the window's hours
+  function rbPlot(c) {
+    const B = V.rb;
+    if (!B || !B.live) return;
+    const [top, bot] = rbY(B), x0 = Math.max(0, V.X(Math.max(B.W[0], B.sl))), x1 = Math.min(V.plot.w, V.X(B.W[1]));
+    if (x1 - x0 < 2 || bot < 0 || top > V.plot.h) return;
+    const far = Math.round(rbFar(B, top, bot)), near = Math.round(far === Math.round(bot) ? top : bot);
+    c.save();
+    if (!B.few) { c.fillStyle = rgba(cfg.R, LA(0.13)); c.fillRect(x0, top, x1 - x0, bot - top); }
+    c.setLineDash(B.few ? [5, 4] : []);
+    c.strokeStyle = rgba(RB_COL, LA(0.4)); c.lineWidth = 1; c.beginPath(); c.moveTo(x0, near + 0.5); c.lineTo(x1, near + 0.5); c.stroke();
+    c.strokeStyle = rgba(RB_COL, LA(0.95)); c.lineWidth = LW(2); c.beginPath(); c.moveTo(x0, far); c.lineTo(x1, far); c.stroke();
+    c.restore();
+  }
+  // in the price column (58 px wide in this view): the same strip as one frame and the words of its far edge
+  function rbColumn(c, A_, top0, bot0, free, used) {
+    const B = V.rb;
+    V.tpRDepth = [];
+    if (!B) return;
+    const [ta, ba] = rbY(B), top = Math.max(top0, ta), bot = Math.min(bot0, ba), far = rbFar(B, ta, ba), op = B.live ? 1 : 0.42;
+    if (bot - top < 2) return;
+    const x0 = A_.x + 1.5, x1 = A_.x + A_.w - 11.5, fy = Math.round(far), down = B.F.d0 > 0;   // x1: clear of the places' brackets
+    c.save();
+    if (B.live && !B.few) { c.fillStyle = rgba(cfg.R, 0.13); c.fillRect(x0, top, x1 - x0, bot - top); }
+    c.setLineDash(B.few || !B.live ? [4, 3] : []);
+    c.strokeStyle = rgba(RB_COL, 0.55 * op); c.lineWidth = 1; c.strokeRect(x0, Math.round(top) + 0.5, x1 - x0, Math.round(bot - top) - 1);
+    if (fy >= top0 && fy <= bot0) { c.strokeStyle = rgba(RB_COL, op); c.lineWidth = 2; c.beginPath(); c.moveTo(x0, fy); c.lineTo(x1, fy); c.stroke(); }
+    c.setLineDash([]);
+    // the near edge: the half of the pullbacks (was «½ R»)
+    if (bot - top >= 14) { c.font = '600 9px ' + FONT; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillStyle = rgba(RB_COL, 0.7 * op); c.fillText('½', x1 - 3, down ? top + 7 : bot - 7); c.textAlign = 'left'; }
+    // «70% мельче»: what the level says («мельче» as in its tooltip), so it is not read as the blue «70 % дошли»
+    const fs = 9, t = '70% мельче';
+    c.font = '700 ' + fs + 'px ' + FONT; c.textBaseline = 'middle';
+    const tw = c.measureText(t).width, x = A_.x + 3;
+    let y = fy + (down ? 1 : -1) * (fs / 2 + 3);
+    if (y > top0 + fs / 2 && y < bot0 - fs / 2 && free(y, fs, x, x + tw)) {
+      used.push([y, fs, x, x + tw]);
+      c.fillStyle = 'rgba(11,12,16,.88)'; c.fillRect(x - 2, y - fs / 2 - 1, tw + 4, fs + 2);
+      c.fillStyle = rgba(RB_COL, op); c.fillText(t, x, y + 0.5);
+      V.tpRDepth.push({ k: B.k70, median: B.k50, text: t, p: B.p70, w: B.w, opacity: op, box: [x - 2, y - fs / 2 - 2, x + tw + 2, y + fs / 2 + 2] });
+    }
+    c.restore();
+  }
+
   // ---------- «Слой от Anthropic»: the candidate DR-LAB-ANT-0.1 over 23.5 (meaning/28-sloj-ot-anthropic.md) ----------
   // Operator 22.11.2026: «сделай рядом, где у меня сверху область и R … слева еще одну … назови его слой от антропика …
   // если я буду нажимать на эту плашку … я буду видеть, что показывают именно твои предложенные изменения». Off — 23.5
@@ -11214,7 +11302,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '3e576a83feea';
+  const BUILD235 = '6c248cd736ae';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -15048,6 +15136,7 @@
     if (q.get('scope') === 'all') st.scope = 'all';                                         // &scope=all: the all-weekdays family
     if (q.get('zone')) st.pinZone = +q.get('zone');                                         // &zone=2: the second zone of the chosen event pinned
     if (q.get('geo')) st.geo = true;
+    if (q.get('rb')) st.L.rb = true;                                                         // &rb=1: the strip of the pullback, a mock-up (rblock235.js)
     if (q.get('cells')) st.L.cells = true;                                                   // &cells=1: the layer «Клетки» (matrix235.js)                                                         // &geo=1: geometry for spec/ekran-24
     // &tp=0: the previous meaning (the table of 30.10); &tpw=W2: that window fixed (tp235.js, read at its start)
     if (q.get('hov')) { const a = q.get('hov').split(':'); st.hover = a[0] === 'pcell' ? { k: 'pcell', ev: a[1], k0: +a[2], k1: +a[2] + 1, src: 'proj' } : a[0] === 'tcell' ? { k: 'tcell', b0: +a[1], b1: +a[1] + 1, src: 'strip' } : null; if (st.hover && st.hover.ev) st.ev = st.hover.ev; }   // review snapshots
