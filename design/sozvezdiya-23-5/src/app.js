@@ -1108,6 +1108,13 @@
         const body = Object.assign({}, list[0].req, { passports: list.map(p => ({ id: p.id, estimand: p.estimand, params: p.params, yes_count: p.yes_count, unknown_count: p.unknown_count, no_event_count: p.no_event_count, N: p.N })) });
         const r = await (await fetch('/api/d24/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
         VQ.last = r;
+        // 30.12: a number of a family the server no longer builds (yesterday's RDR left on a page open overnight: «before»)
+        // can never be proven and is not on screen; asked again and again it counted as a failure and slowed the check of
+        // the new window's numbers to once a minute (its depth mark and frame wait for it). It is dropped; drawn again, it is counted anew.
+        if (r.status && r.status !== 'ok' && !r.error && !(V && ctxKeys(V.ctx).has(sid))) {
+          for (const p of list) P24.byKey.delete(p.key);
+          P24.list = P24.list.filter(p => !list.includes(p)); continue;
+        }
         if (r.status !== 'ok') { VQ.fails++; VQ.err = r.error || r.status || 'no answer'; continue; }
         const byId = new Map(list.map(p => [p.id, p]));
         for (const p of list) p.checked = true;

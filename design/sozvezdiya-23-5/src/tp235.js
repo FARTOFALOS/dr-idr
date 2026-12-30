@@ -999,11 +999,18 @@
   // window family, verified like the rest). Under the mouse: the place's words and its hours; a click puts the window on
   // screen. X stays the window's on screen: its tops are the continuation of those sessions only.
   const TPG = { haze: 0.85, thread: 0.8, star: 0.85, starA: 0.85, label: 0.95, size: 0.85 };
+  // operator 30.12: «инвалидация … v1 … включается late, то у меня почему-то с задержкой еще пишутся кластеры возле цен от v1.
+  // Они должны сразу переключаться на late» — a window earlier than the one that holds today's deepest pullback (tpToday:
+  // live by the forming M5, history by closed M5) is over, so its places leave the chart in the same frame as its capsule
+  // turns red. Before, they followed only the status of R before the top (zoneStatus), which says HOLDS for the old place
+  // until price makes a new top. The windows still ahead stay (05.11); the over one comes back under the mouse or a click
+  // on its capsule. If the window in force has no place of its own, nothing is put instead.
+  const tpGone = (P, w) => !!(P.today && P.today.w && TP_WINDOWS.indexOf(w) < TP_WINDOWS.indexOf(P.today.w));
   function tpOthers(ctx) {
     const F = ctx.F, P = F && F._tp, out = [];
     if (!P) return out;
     for (const w of TP_WINDOWS) {
-      if (w === P.w || !P.clock.windows[w]) continue;
+      if (w === P.w || !P.clock.windows[w] || tpGone(P, w)) continue;
       const G = tpSnap(ctx.D, ctx.s, w, P.T);
       if (G) G._tpg = { F, w };                                        // TP-2.0: its places read the family share of the screen's F
       if (G && G.zones.R && G.zones.R.zones.length) out.push({ w, G });

@@ -103,6 +103,9 @@ try {
     const g = await evaluate(B.cdp, function () { return window.__d24.tp(); });
     const want = g.others.reduce((a, q) => a + q.places, 0);
     ck(g.ghosts.length === want && !g.ghosts.some(q => q.w === g.w), 'the places of R of the other windows are drawn (' + g.ghosts.length + ' of ' + want + '; on screen ' + g.w + ')');
+    // operator 30.12: a window earlier than the one that holds today's deepest pullback is over; its places are not on the chart
+    const now = await evaluate(B.cdp, function () { const P = window.__d24.V.ctx.F._tp; return P.today && P.today.w; }), ORD = ['BEFORE', 'W1', 'W2', 'LATE'];
+    ck(!now || !g.ghosts.some(q => ORD.indexOf(q.w) < ORD.indexOf(now)), 'no place of a window already overtaken (in force ' + now + ', drawn beside: ' + (g.ghosts.map(q => q.w).join(', ') || 'none') + ')');
     // each window's peak 15 minutes is the cell of T's clock in it holding most pullbacks
     const peakOk = g.peaks.every(({ W, pk }) => { const inW = g.clock.cells.filter(([b]) => b >= W[0] && b < W[1]); if (!inW.length) return !pk; const mx = Math.max(...inW.map(q => q[1])); return pk && pk.n === mx && pk.b === inW.find(q => q[1] === mx)[0]; });
     ck(peakOk, 'every window has its peak 15 minutes (' + g.peaks.map(q => q.w + ' ' + (q.pk ? q.pk.b : '-')).join(', ') + ')');

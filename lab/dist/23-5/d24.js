@@ -4151,6 +4151,13 @@
         const body = Object.assign({}, list[0].req, { passports: list.map(p => ({ id: p.id, estimand: p.estimand, params: p.params, yes_count: p.yes_count, unknown_count: p.unknown_count, no_event_count: p.no_event_count, N: p.N })) });
         const r = await (await fetch('/api/d24/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
         VQ.last = r;
+        // 30.12: a number of a family the server no longer builds (yesterday's RDR left on a page open overnight: «before»)
+        // can never be proven and is not on screen; asked again and again it counted as a failure and slowed the check of
+        // the new window's numbers to once a minute (its depth mark and frame wait for it). It is dropped; drawn again, it is counted anew.
+        if (r.status && r.status !== 'ok' && !r.error && !(V && ctxKeys(V.ctx).has(sid))) {
+          for (const p of list) P24.byKey.delete(p.key);
+          P24.list = P24.list.filter(p => !list.includes(p)); continue;
+        }
         if (r.status !== 'ok') { VQ.fails++; VQ.err = r.error || r.status || 'no answer'; continue; }
         const byId = new Map(list.map(p => [p.id, p]));
         for (const p of list) p.checked = true;
@@ -10180,11 +10187,18 @@
   // window family, verified like the rest). Under the mouse: the place's words and its hours; a click puts the window on
   // screen. X stays the window's on screen: its tops are the continuation of those sessions only.
   const TPG = { haze: 0.85, thread: 0.8, star: 0.85, starA: 0.85, label: 0.95, size: 0.85 };
+  // operator 30.12: «инвалидация … v1 … включается late, то у меня почему-то с задержкой еще пишутся кластеры возле цен от v1.
+  // Они должны сразу переключаться на late» — a window earlier than the one that holds today's deepest pullback (tpToday:
+  // live by the forming M5, history by closed M5) is over, so its places leave the chart in the same frame as its capsule
+  // turns red. Before, they followed only the status of R before the top (zoneStatus), which says HOLDS for the old place
+  // until price makes a new top. The windows still ahead stay (05.11); the over one comes back under the mouse or a click
+  // on its capsule. If the window in force has no place of its own, nothing is put instead.
+  const tpGone = (P, w) => !!(P.today && P.today.w && TP_WINDOWS.indexOf(w) < TP_WINDOWS.indexOf(P.today.w));
   function tpOthers(ctx) {
     const F = ctx.F, P = F && F._tp, out = [];
     if (!P) return out;
     for (const w of TP_WINDOWS) {
-      if (w === P.w || !P.clock.windows[w]) continue;
+      if (w === P.w || !P.clock.windows[w] || tpGone(P, w)) continue;
       const G = tpSnap(ctx.D, ctx.s, w, P.T);
       if (G) G._tpg = { F, w };                                        // TP-2.0: its places read the family share of the screen's F
       if (G && G.zones.R && G.zones.R.zones.length) out.push({ w, G });
@@ -11200,7 +11214,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '28cf6ab8341b';
+  const BUILD235 = '3e576a83feea';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
