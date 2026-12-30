@@ -1,36 +1,52 @@
-  // ---------- «Полоса отката ½…70 %»: МАКЕТ 30.12.2026, слой выключен (⚙ → Слои; &rb=1) ----------
+  // ---------- the strip of the pullback, ½ R … 70 R (operator 30.12.2026; ⚙ → Слои, off; #rb=1) ----------
   // The operator 30.12: «очень много зелёных … я не понимаю, на каком мне сфокусироваться», «как-то выделять этот блок …
-  // где 70». One thing to look at instead of every green row: the strip from the half to the 70 % mark of the pullbacks of
-  // the window on screen. These are the same two cells tpDrawRDepth marks; nothing is counted anew, no new number.
+  // где 70»; after the audit and its mock-up: «сделай на 23.5 … то, что ты предлагаешь». One thing to look at instead of
+  // every green row: the strip from the half to the 70 % mark of the pullbacks of the window in force. These are the same
+  // two cells tpDrawRDepth marks in the former view; nothing is counted anew, no new number.
   // Reading (studies/otkat_70_2026_12_30/OTCHET.md): 70 % of the window's pullbacks were not deeper than its far edge. The
   // price does not turn there more often than elsewhere, so the strip is a ruler of depth, never a place of entry.
   // While the layer is on, at rest: green stays bright only inside the strip, the other rows of R step back; the numbers
   // of single rows are under the mouse; the frame of one cell (tpFocusOf, 27.11: in W2 and late mostly ONE session) and
-  // the second amber scale at the price axis (drawNowMarks, the trial of 08.10) are not drawn. X and the blue 70 % / 50 %
-  // are untouched.
-  const RB_COL = '#F6C9A6', RB_FEW = 10;                           // RB_FEW: under ten sessions the strip is drawn hollow and dashed
-  const rbOn = () => !!st.L.rb;
+  // the second amber scale at the price axis (drawNowMarks, the trial of 08.10) are not drawn. X, the blue 70 % / 50 %, the
+  // voice and TradingView do not know about it.
+  // It is built anew at every drawing from the window on screen (F._tp.w, which follows the forming M5: tpToday), so nothing
+  // of the former window stays. A window of under five pullbacks has no strip, its rows are quiet all the same. After a DR
+  // break there are no windows and no strip: the rows of the break family stand as before. «Слой от Anthropic», «От этой
+  // свечи» (full), the continuations and the table view (#tp=0) keep their own look whole.
+  const RB_COL = '#F6C9A6', RB_FEW = 10;            // under ten sessions the strip is drawn hollow and dashed
+  const rbOn = () => !!st.L.rb && tpOn() && st.mode === 'bounds' && !continuationMode() && !ancOn() && !antOn();
+  // the two marks of the window's pullbacks: their half and their 70th of a hundred, from the shallow to the deep
+  function rbMarks(F) {
+    const ks = F.ev.R.pts.map(q => q.k).sort((a, b) => b - a);
+    return ks.length < 5 ? null : { n: ks.length, k50: ks[Math.ceil(ks.length / 2) - 1], k70: ks[Math.ceil(0.7 * ks.length) - 1] };
+  }
   function rbOf(ctx) {
-    const F = ctx.F, w = F && F._tp && F._tp.w, W = w ? tpWinT(F, w) : null, pts = W ? F.ev.R.pts : [];
-    if (!rbOn() || !F || !F.rbx || pts.length < 5 || st.mode !== 'bounds' || continuationMode() || ancOn() || antOn()) return null;
-    const ks = pts.map(q => q.k).sort((a, b) => b - a), k50 = ks[Math.ceil(ks.length / 2) - 1], k70 = ks[Math.ceil(0.7 * ks.length) - 1];
-    const p50 = tpDepthPass(F, k50), p70 = tpDepthPass(F, k70);
+    const F = ctx.F, w = F && F._tp && F._tp.w, W = w ? tpWinT(F, w) : null;
+    if (!rbOn() || !W || !F.rbx) return null;
+    // the two shares of every window are proven beforehand, so when the window changes its strip stands in the same drawing
+    // (the check of a number takes a second and more; the operator 30.12: «они должны сразу переключаться»)
+    for (const G of Object.values(F._tp.byW)) { const g = G && rbMarks(G); if (g) for (const k of [g.k50, g.k70]) tpDepthPass(G, k); }
+    const m = rbMarks(F), none = { F, w, W, n: F.ev.R.pts.length, state: 'none', live: false };   // no strip: too few, or its two shares not proven yet
+    if (!m) return none;
+    const p50 = tpDepthPass(F, m.k50), p70 = tpDepthPass(F, m.k70);
     if ([p50, p70].some(p => !p.checked && !p.violation)) V.tpRDepthPending = true;
-    if ([p50, p70].some(p => !p.checked || p.violation)) return null;
+    if ([p50, p70].some(p => !p.checked || p.violation)) return none;
+    // what today's pullback can still reach, by the closed M5 and, live, by the forming one too (as the column's rows, 16.12)
     const reach = reachOf(F, ctx), sl = reach.sl, ahead = [];
-    for (let k = k70; k <= k50; k++) if (reach.okK0('R', k)) ahead.push(k);
+    const fm = ctx.live && sl < F.end && ctx.D.bars.some(b => b.t === sl && b.t + 5 > F.act0) ? reachOf(F, ctx, true) : null;
+    for (let k = m.k70; k <= m.k50; k++) if (reach.okK0('R', k) && (!fm || fm.okK0('R', k))) ahead.push(k);
     // over: the window's hours are behind; passed: today's pullback is already deeper than the whole strip
     const state = sl >= W[1] ? 'over' : ahead.length ? 'ahead' : 'passed';
-    return { F, w, W, k0: k70, k1: k50 + 1, k50, k70, p50, p70, n: ks.length, few: ks.length < RB_FEW, sl, state, live: state === 'ahead' };
+    return { F, w, W, k0: m.k70, k1: m.k50 + 1, k50: m.k50, k70: m.k70, p50, p70, n: m.n, few: m.n < RB_FEW, sl, state, live: state === 'ahead' };
   }
   // the strip in the frame, as the blue 70 % / 50 % (operator 04.12), while its window lasts
   function rbFit(ctx) {
     const F = ctx.F, W = F && F._tp && F._tp.w ? tpWinT(F, F._tp.w) : null;
-    if (!rbOn() || !W || !F.rbx || F.ev.R.pts.length < 5 || sliceOf(ctx) >= W[1]) return [];
-    const ks = F.ev.R.pts.map(q => q.k).sort((a, b) => b - a);
-    return [ks[Math.ceil(0.7 * ks.length) - 1], ks[Math.ceil(ks.length / 2) - 1] + 1];
+    if (!rbOn() || !W || !F.rbx || sliceOf(ctx) >= W[1]) return [];
+    const m = rbMarks(F);
+    return m ? [m.k70, m.k50 + 1] : [];
   }
-  const rbIn = (B, k) => k >= B.k0 && k < B.k1;
+  const rbIn = (B, k) => B.k0 != null && k >= B.k0 && k < B.k1;
   const rbY = B => cellY(B.F, B.k0, B.k1);                         // [top, bottom] of the strip
   // the far edge (70 %) is the deeper one: below for a long family, above for a short one
   const rbFar = (B, top, bot) => B.F.d0 > 0 ? bot : top;
@@ -52,7 +68,7 @@
   function rbColumn(c, A_, top0, bot0, free, used) {
     const B = V.rb;
     V.tpRDepth = [];
-    if (!B) return;
+    if (!B || B.k0 == null) return;
     const [ta, ba] = rbY(B), top = Math.max(top0, ta), bot = Math.min(bot0, ba), far = rbFar(B, ta, ba), op = B.live ? 1 : 0.42;
     if (bot - top < 2) return;
     const x0 = A_.x + 1.5, x1 = A_.x + A_.w - 11.5, fy = Math.round(far), down = B.F.d0 > 0;   // x1: clear of the places' brackets
@@ -64,12 +80,13 @@
     c.setLineDash([]);
     // the near edge: the half of the pullbacks (was «½ R»)
     if (bot - top >= 14) { c.font = '600 9px ' + FONT; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillStyle = rgba(RB_COL, 0.7 * op); c.fillText('½', x1 - 3, down ? top + 7 : bot - 7); c.textAlign = 'left'; }
-    // «70% мельче»: what the level says («мельче» as in its tooltip), so it is not read as the blue «70 % дошли»
-    const fs = 9, t = '70% мельче';
+    // «70% мельче»: what the level says («мельче» as in its tooltip), so it is not read as the blue «70 % дошли»; under the
+    // far edge, or inside the strip when a blue level's words stand there
+    const fs = 9, t = '70% мельче', dir = down ? 1 : -1;
     c.font = '700 ' + fs + 'px ' + FONT; c.textBaseline = 'middle';
     const tw = c.measureText(t).width, x = A_.x + 3;
-    let y = fy + (down ? 1 : -1) * (fs / 2 + 3);
-    if (y > top0 + fs / 2 && y < bot0 - fs / 2 && free(y, fs, x, x + tw)) {
+    const y = [fy + dir * (fs / 2 + 3), bot - top >= 26 ? fy - dir * (fs / 2 + 3) : null].find(v => v != null && v > top0 + fs / 2 && v < bot0 - fs / 2 && free(v, fs, x, x + tw));
+    if (y != null) {
       used.push([y, fs, x, x + tw]);
       c.fillStyle = 'rgba(11,12,16,.88)'; c.fillRect(x - 2, y - fs / 2 - 1, tw + 4, fs + 2);
       c.fillStyle = rgba(RB_COL, op); c.fillText(t, x, y + 0.5);

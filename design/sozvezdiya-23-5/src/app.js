@@ -1424,8 +1424,8 @@
     V.win = null;
     V.tpScenario = tpScenario(ctx);
     V.tpFocus = tpFocusOf(ctx);
-    V.rb = rbOf(ctx);                 // the mock-up of 30.12 (rblock235.js), null while its layer is off
-    if (rbOn()) V.tpFocus = null;
+    V.rb = rbOf(ctx);                 // the strip of the pullback (operator 30.12, rblock235.js), null while its layer is off
+    if (rbOn()) V.tpFocus = null;     // … and it stands instead of the frame of one cell
     const c = g2;
     c.setTransform(PX.x, 0, 0, PX.y, 0, 0);
     Object.assign(C, { dr: cfg.dr, idr: cfg.idr, mid: cfg.mid, std: cfg.std, stdOn: cfg.std, vib: cfg.viC, up: cfg.upC, dn: cfg.dnC, bg: cfg.bg });
@@ -3701,7 +3701,7 @@
     // further) is faded whole and its label grey: this is what «the level has traded today» means
     const labels = [], focus = V.tpFocus?.shown && F === V.ctx.F ? V.tpFocus : null;
     const focusRow = (ev, k) => ev === 'R' && focus?.k === k;
-    const RB = F === V.ctx.F ? V.rb : null;                                  // the mock-up of 30.12 (rblock235.js)
+    const RB = F === V.ctx.F ? V.rb : null, rbRow = ev => !!RB && ev === 'R' && info.R.hzi == null;   // the strip of the pullback (rblock235.js); a place under the mouse shows its rows as before
     for (const k of keys) {
       const [top, bot] = cellY(F, k, k + 1);
       if (bot < top0 || top > bot0) {
@@ -3718,7 +3718,7 @@
         let a = z != null ? 0.22 + 0.78 * r : 0.1 + 0.32 * r;     // a zone row from faint to full, a residual row stays quiet
         if (I.hzi != null) a = z === I.hzi ? Math.max(a, 0.6) : a * 0.4;
         if (mv && !mv.ans) a *= 0.3;
-        if (RB && ev === 'R') a = RB.live && rbIn(RB, k) ? Math.max(a, RB.few ? 0.5 : 0.8) : a * 0.35;
+        if (rbRow(ev)) a = RB.live && rbIn(RB, k) ? Math.max(a, RB.few ? 0.5 : 0.8) : a * 0.35;
         if (on || inA) a = 1;
         const liveSpent = okRow(ev, k) && !okRowLive(ev, k), spent = !okRow(ev, k) || liveSpent;
         const len = Math.max(2, blen * n / mx), g = F._tp || F._ts || !spent ? Math.min(n, gone[ev].get(k) || 0) : n, la = len * (n - g) / n, hh = Math.max(1, bot - top - 1);
@@ -3753,7 +3753,7 @@
         }
         V.projBars.push({ ev, k, b: mv ? mv.b : null, ans: mv ? mv.ans : true, top, bot, x0: x, x1: x + len, n, earlier:g, later:n-g });
         const pk = I.peak.has(k);
-        if (RB && ev === 'R' && !on) { x += len; continue; }
+        if (rbRow(ev) && !on) { x += len; continue; }                       // its number is under the mouse
         if ((!mv || mv.ans) && (focusRow(ev, k) || on || pk || z != null || 100 * n / F.N >= 3 || (mv && sec))) labels.push({ ev, k, y: (top + bot) / 2, xe: x + len, n, ahead: n - g, pk, on, z, rowH: bot - top, ok: okRow(ev, k), mv });
         x += len;
       }
