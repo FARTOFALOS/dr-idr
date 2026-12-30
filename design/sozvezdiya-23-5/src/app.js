@@ -5072,12 +5072,12 @@
     const next = [...marks.map(x => m0 + x), m0 + 60000 + marks[0]].find(t => t > now + 500);
     // operator 30.12 («говорит W2 active, а кластеры ещё W1»): a read that landed just after a fixed mark waited for the next
     // one, up to 5.7 s behind the voice. While the server's reads come every 5 s the page follows them instead: the next look
-    // is 0.4 s after the next read is due; an answer that has not moved is asked again in 1.2 s, at most twice. The two
-    // looks after a minute's close stay; the other marks serve when the reads are late. The number of looks is the same.
+    // is 0.4 s after the next read is due; an answer that has not moved though a read was due (it may come from the
+    // server's 2 s memo) is asked again in 1.2 s, at most three times. The two looks after a minute's close stay; the other marks serve when the reads are late. The number of looks is the same.
     const got = A.day && A.day.fetched_at || '', due = Date.parse(got) + 5400;
-    A.again = got === A.gotAt ? (A.again || 0) + 1 : 0; A.gotAt = got;
+    A.again = got === A.gotAt && now >= due ? (A.again || 0) + 1 : 0; A.gotAt = got;
     let at = next;
-    if (!hidden && now - due < 10000 && A.again <= 2) {
+    if (!hidden && now - due < 10000 && A.again <= 3) {
       const near = [m0 + marks[0], m0 + marks[1], m0 + 60000 + marks[0]].find(t => t > now + 500);
       at = Math.min(near, Math.max(due, now + 1200));
     }
