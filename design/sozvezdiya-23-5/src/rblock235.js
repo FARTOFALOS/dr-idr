@@ -85,18 +85,20 @@
     c.setLineDash([]);
     // the near edge: the half of the pullbacks (was «½ R»)
     if (bot - top >= 14) { c.font = '600 9px ' + FONT; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillStyle = rgba(RB_COL, 0.7 * op); c.fillText('½', x1 - 3, down ? top + 7 : bot - 7); c.textAlign = 'left'; }
-    // «70% мельче»: what the level says («мельче» as in its tooltip), so it is not read as the blue «70 % дошли»; beyond the
+    // «70% / не глубже» (the operator's word, 30.12, instead of «мельче»), so it is not read as the blue «70 % дошли»; two lines,
+    // for the column is 58 px wide; beyond the
     // far edge, or inside the strip from that edge inwards when other words stand there (a blue level, «W2 мало», the heads)
-    const fs = 9, t = '70% мельче', dir = down ? 1 : -1, off = fs / 2 + 3, edge = clamp(fy, Math.round(top0), Math.round(bot0)), near = down ? top : bot;
+    const fs = 9, lh = 10, bh = fs + lh, t = ['70%', 'не глубже'], dir = down ? 1 : -1, off = bh / 2 + 3, edge = clamp(fy, Math.round(top0), Math.round(bot0)), near = down ? top : bot;
     c.font = '700 ' + fs + 'px ' + FONT; c.textBaseline = 'middle';
-    const tw = c.measureText(t).width, x = A_.x + 3, ys = [fy + dir * off];
-    for (let v = edge - dir * off; (v - near) * dir >= 18; v -= dir * (fs + 2)) ys.push(v);   // 18: clear of «½» at the near edge
-    const y = ys.find(v => v > top0 + fs / 2 && v < bot0 - fs / 2 && free(v, fs, x, x + tw));
+    const tw = Math.max(...t.map(q => c.measureText(q).width)), x = A_.x + 3, ys = [fy + dir * off];
+    for (let v = edge - dir * off; (v - near) * dir >= 13 + bh / 2; v -= dir * (fs + 2)) ys.push(v);   // clear of «½» at the near edge
+    for (let i = 1; i < 4; i++) ys.push(fy + dir * (off + i * 8));                                       // or a little farther out
+    const y = ys.find(v => v > top0 + bh / 2 && v < bot0 - bh / 2 && free(v, bh, x, x + tw));
     if (y != null) {
-      used.push([y, fs, x, x + tw]);
-      c.fillStyle = 'rgba(11,12,16,.88)'; c.fillRect(x - 2, y - fs / 2 - 1, tw + 4, fs + 2);
-      c.fillStyle = rgba(RB_COL, op); c.fillText(t, x, y + 0.5);
-      V.tpRDepth.push({ k: B.k70, median: B.k50, text: t, p: B.p70, w: B.w, opacity: op, box: [x - 2, y - fs / 2 - 2, x + tw + 2, y + fs / 2 + 2] });
+      used.push([y, bh, x, x + tw]);
+      c.fillStyle = 'rgba(11,12,16,.88)'; c.fillRect(x - 2, y - bh / 2 - 1, tw + 4, bh + 2);
+      c.fillStyle = rgba(RB_COL, op); t.forEach((q, i) => c.fillText(q, x, y + (i - 0.5) * lh + 0.5));
+      V.tpRDepth.push({ k: B.k70, median: B.k50, text: t.join(' '), p: B.p70, w: B.w, opacity: op, box: [x - 2, y - bh / 2 - 2, x + tw + 2, y + bh / 2 + 2] });
     }
     c.restore();
   }

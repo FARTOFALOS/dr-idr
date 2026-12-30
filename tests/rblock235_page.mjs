@@ -92,7 +92,7 @@ const view = () => evaluate(cdp, () => {
     frame: !!V.tpFocus, scale: D.move.some(a => a[0] === V.plot.w - 24),
     // the numbers of R's rows stand at the left of the narrow column
     rows: D.text.filter(([t, x, y]) => /^\d+(,\d)?$/.test(t) && x >= A.x && x < A.x + 12 && y > 40 && y < A.h - 16).map(q => q[0]),
-    word: D.text.some(q => q[0] === '70% мельче'), old: D.text.some(q => /^(½·)?70 R|^½ R$/.test(q[0])),
+    word: D.text.some(q => q[0] === 'не глубже'), old: D.text.some(q => /^(½·)?70 R|^½ R$/.test(q[0])),
     blue: D.line.filter(q => q[0] === 0 && q[2] === V.plot.w && /47, ?140, ?255/.test(q[3])).map(q => [Math.round(price(q[1]) * 4) / 4, q[3], q[4], q[5]]),
     px: Math.abs(price(1) - price(0)), box: document.getElementById('cv').getBoundingClientRect().toJSON(), viol: d.contract().violations, saved: localStorage.getItem('drlab.d235.rb'), ticked: d.st.L.rb,
     bars: V.projBars.filter(q => q.ev === 'R' && q.bot - q.top > 3 && q.top > 45 && q.bot < A.h - 20).map(q => ({ k: q.k, x: (q.x0 + q.x1) / 2, y: (q.top + q.bot) / 2, n: q.n })), N: F.N };

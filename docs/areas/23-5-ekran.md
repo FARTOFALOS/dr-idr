@@ -2,7 +2,7 @@
 
 Файлы области: `design/sozvezdiya-23-5/src/`, `lab/clusters235.py`, `lab/tv_clusters.mjs`, `lab/tv_solo.mjs`, `lab/sess90.py`, `lab/riz235.py`, `lab/tv_riz.mjs`, `lab/knots235.py`, `lab/usage235.py`, `lab/anchor235_build.py`, `tools/list-riz.py`, `tools/preview-riz.py`, кроме `design/sozvezdiya-23-5/src/volatility235.js`, `design/sozvezdiya-23-5/src/hh1235.js`
 
-Сверено с кодом: `557d9a3`, 30.12.2026. Обновлять после каждой правки экрана. Где конспект расходится с кодом, прав код.
+Сверено с кодом: `27d80cc`, 30.12.2026. Обновлять после каждой правки экрана. Где конспект расходится с кодом, прав код.
 
 ## Как устроено
 
