@@ -5,6 +5,8 @@ import { startChrome, evaluate } from './trace_page.mjs';
 const base = (process.argv[2] || 'http://127.0.0.1:8735').replace(/\/$/, '');
 const ym = process.argv.includes('--ym-case');
 const nq = process.argv.includes('--nq-count');
+// The frame of one cell belongs to the former view of the pullback: since 30.12.2026 the strip ½ R … 70 R stands instead of
+// it by default (rblock235.js), so the scenes open with &rb=0.
 // 17.12.2025 NQ RDR: today's pullback came at 10:40, inside window W1 (10:30–11:00). At 10:45 the window is open and
 // the focus cell must be drawn; at 11:40 (the old scene) W1 has ended, so no cell is ahead and the screen rightly
 // shows nothing. The default scene checks both.
@@ -25,7 +27,7 @@ const query = () => evaluate(cdp, () => {
     known: d.reachOf(F,view.ctx).known, failed: view.ctx.s.failed, rbx: F.rbx };
 });
 try {
-  await cdp.send('Page.navigate', { url: `${base}/23-5/#${scene}` });
+  await cdp.send('Page.navigate', { url: `${base}/23-5/#${scene}&rb=0` });
   const pause = () => new Promise(resolve => setTimeout(resolve,250));
   async function ready() {
     let r;

@@ -295,12 +295,12 @@
   const LAYERS = [
     ['pts', 'Точки: одна сессия — одно событие', '#EBA06C'], ['zones', 'Созвездия: зоны R / X (карта зон)', '#72A9EC'],
     ['cells', 'Клетки: 15 мин × 0,1 SD как есть, без зон (кандидат 30.10)', '#C9B27A'],   // matrix235.js, off by default
+    ['rb', 'Откат одной полосой ½ R … 70 R (снять — прежние зелёные строки)', '#F6C9A6'],   // operator 30.12, on, kept in this browser; rblock235.js
     ['proj', 'Гистограммы цены справа', '#EBA06C'], ['strip', 'Лента времени снизу', '#72A9EC'], ['std', 'STD', C.stdOn],
     ['prev', 'DR и IDR прошлых сессий', C.dr], ['pstd', 'STD прошлых сессий: ADR, ODR, вчерашней RDR', '#8E86C0'], ['vib', 'VI (volume imbalance)', C.vib], ['det', 'Шесть окон семьи (снизу)', C.text2],
     ['sweep', 'Съёмы лоу · локальный слой (кандидат)', '#B89CFF'],   // 23.5 only, off by default (operator 2026-10-26; sweeps235.js)
     ['s90', 'Сессии 90: хаи и лои LONDON · NY AM · NY PM · ASIA', '#2962FF'],   // operator 09.12, sess90235.js
-    ['riz', 'RIZ жёлтые и белые, как на TradingView', '#FFFF00'],   // operator 18.12, riz235.js
-    ['rb', 'Откат: полоса ½…70 % вместо россыпи зелёных строк (макет 30.12)', '#F6C9A6']   // off by default, rblock235.js
+    ['riz', 'RIZ жёлтые и белые, как на TradingView', '#FFFF00']   // operator 18.12, riz235.js
   ];
 
   // ---------- small helpers ----------
@@ -4194,7 +4194,7 @@
   const st = {
     session: 'RDR', rp: null, v0: 545, v1: 975, p0: null, p1: null, auto: true,
     // operator 02.12: the lower window «Окна семьи» (opens on hover, scrolls) is not used: off by default, ⚙ → Слои brings it back
-    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, pstd: true, vib: true, det: false, sweep: false, cells: false, s90: true, riz: true, rb: false },
+    L: { pts: true, zones: true, proj: true, strip: true, std: true, prev: true, pstd: true, vib: true, det: false, sweep: false, cells: false, s90: true, riz: true, rb: true },
     ev: 'R', mode: 'bounds', view: 'auto', scope: 'weekday', area: null, tool: false, col: null,
     hover: null, pin: null, mx: -1, my: -1, drag: null, stripH: 46, stripPin: false, menu: false,
     detH: 22, detPin: false, detOver: false, navHover: false
@@ -6745,6 +6745,7 @@
     const labels = [], focus = V.tpFocus?.shown && F === V.ctx.F ? V.tpFocus : null;
     const focusRow = (ev, k) => ev === 'R' && focus?.k === k;
     const RB = F === V.ctx.F ? V.rb : null, rbRow = ev => !!RB && ev === 'R' && info.R.hzi == null;   // the strip of the pullback (rblock235.js); a place under the mouse shows its rows as before
+    let preY = null;                                                         // where «R 10:40», the time of today's pullback, stands
     for (const k of keys) {
       const [top, bot] = cellY(F, k, k + 1);
       if (bot < top0 || top > bot0) {
@@ -6761,7 +6762,8 @@
         let a = z != null ? 0.22 + 0.78 * r : 0.1 + 0.32 * r;     // a zone row from faint to full, a residual row stays quiet
         if (I.hzi != null) a = z === I.hzi ? Math.max(a, 0.6) : a * 0.4;
         if (mv && !mv.ans) a *= 0.3;
-        if (rbRow(ev)) a = RB.live && rbIn(RB, k) ? Math.max(a, RB.few ? 0.5 : 0.8) : a * 0.35;
+        const inRb = rbRow(ev) && RB.live && rbIn(RB, k), offRb = rbRow(ev) && RB.n >= RB_MIN && !inRb;
+        if (inRb) a = Math.max(a, RB.few ? 0.5 : 0.8); else if (offRb) a *= 0.35;
         if (on || inA) a = 1;
         const liveSpent = okRow(ev, k) && !okRowLive(ev, k), spent = !okRow(ev, k) || liveSpent;
         const len = Math.max(2, blen * n / mx), g = F._tp || F._ts || !spent ? Math.min(n, gone[ev].get(k) || 0) : n, la = len * (n - g) / n, hh = Math.max(1, bot - top - 1);
@@ -6773,13 +6775,13 @@
         c.fillRect(x, top + 0.5, la, hh);
         if (liveSpent) {                                                   // the hatch: by the minute, the M5 not closed yet
           c.save(); c.beginPath(); c.rect(x, top + 0.5, len, hh); c.clip();
-          c.strokeStyle = rgba(cfg.okC, 0.55); c.lineWidth = 1; c.beginPath();
+          c.strokeStyle = rgba(cfg.okC, offRb ? 0.2 : 0.55); c.lineWidth = 1; c.beginPath();
           for (let s = -hh; s < len; s += 4) { c.moveTo(x + s, top + 0.5 + hh); c.lineTo(x + s + hh, top + 0.5); }
           c.stroke(); c.restore();
         }
         if (preRow(ev, k)) {                                               // the pullback before the top: a frame and its time
           c.strokeStyle = 'rgba(209,212,220,.7)'; c.lineWidth = 1; c.strokeRect(Math.round(x) + 0.5, Math.round(top) + 0.5, Math.max(4, Math.round(len) - 1), Math.max(2, Math.round(hh) - 1));
-          if (Rch.preQ.T != null) { c.save(); c.font = '600 9px ' + FONT; c.textBaseline = 'middle'; c.fillStyle = 'rgba(209,212,220,.8)'; c.fillText('R ' + clk(Rch.preQ.T - 5), x + len + 3, (top + bot) / 2); c.restore(); }
+          if (Rch.preQ.T != null) { c.save(); c.font = '600 9px ' + FONT; c.textBaseline = 'middle'; c.fillStyle = 'rgba(209,212,220,.8)'; c.fillText('R ' + clk(Rch.preQ.T - 5), x + len + 3, (top + bot) / 2); c.restore(); preY = (top + bot) / 2; }
         }
         c.fillStyle = rgba(cfg[ev], Math.min(1, 0.35 + a)); c.fillRect(x, top + 0.5, Math.min(2, len), hh);
         if (g) {
@@ -6808,7 +6810,10 @@
     const free = (y, fs, xa, xb) => !used.some(u => Math.abs(u[0] - y) < (u[1] + fs) / 2 + 1 && u[2] < xb + 2 && u[3] > xa - 2);
     // operator 24.11: the rows of the level words (70 % / 50 %) stay free of the column's own percentages
     if (F._tp && !(typeof antOn === 'function' && antOn())) for (const y of tpReachRows(F, top0, bot0, ctx)) used.push([y, 14, A_.x, A_.x + A_.w]);
-    if (RB) rbColumn(c, A_, top0, bot0, free, used);
+    // the two lines of a window without places of its own (drawn last, below): not beside a solid strip of the pullback, and
+    // the strip's words keep clear of them (rblock235.js)
+    const fewY = F._tp && F._tp.w && F._tp.why !== 'none' && F.zones.R && !F.zones.R.zones.length && !(RB && RB.n >= RB_FEW) ? (NAR ? 26 : 18) + (out.X[0] + out.R[0] ? 11 : 0) : null;
+    if (RB) rbColumn(c, A_, top0, bot0, (y, fs, xa, xb) => free(y, fs, xa, xb) && (fewY == null || y - fs / 2 > fewY + 21) && (preY == null || Math.abs(y - preY) >= fs + 1), used);
     for (const L of labels.sort((a, b) => (+!!focusRow(b.ev, b.k) - +!!focusRow(a.ev, a.k)) || (b.on - a.on) || (b.pk - a.pk) || (b.n - a.n))) {
       if (focusRow(L.ev, L.k)) {
         const fs = (focus.active ? 13 : 9) * cfg.colSize / 100 * (NAR ? 0.82 : 1), wt = focus.active ? '700 ' : '';
@@ -6872,8 +6877,8 @@
     if (out.X[1] + out.R[1]) shares(1, A_.h - 3, 'bottom');
     // operator 30.12: a window in force whose few sessions make no place of its own (tp-bands-4) left the chart empty, as if
     // its clusters were late; the column says so in two short lines, only then
-    if (F._tp && F._tp.w && F._tp.why !== 'none' && F.zones.R && !F.zones.R.zones.length) {
-      const y = (NAR ? 26 : 18) + (out.X[0] + out.R[0] ? 11 : 0);
+    if (fewY != null) {
+      const y = fewY;
       c.font = (NAR ? '600 9px ' : '600 10px ') + FONT; c.textBaseline = 'top'; c.fillStyle = tpWindowColor(F, ctx, F._tp.w);
       c.fillText(TP_NAME[F._tp.w] + ' мало', A_.x + (NAR ? 3 : 5), y); c.fillText('сессий: ' + F.N, A_.x + (NAR ? 3 : 5), y + 10);
     }
@@ -10467,7 +10472,7 @@
     return out.join('');
   }
 
-  // ---------- the strip of the pullback, ½ R … 70 R (operator 30.12.2026; ⚙ → Слои, off; #rb=1) ----------
+  // ---------- the strip of the pullback, ½ R … 70 R (operator 30.12.2026; ⚙ → Слои, on; unticked = the former view) ----------
   // The operator 30.12: «очень много зелёных … я не понимаю, на каком мне сфокусироваться», «как-то выделять этот блок …
   // где 70»; after the audit and its mock-up: «сделай на 23.5 … то, что ты предлагаешь». One thing to look at instead of
   // every green row: the strip from the half to the 70 % mark of the pullbacks of the window in force. These are the same
@@ -10479,15 +10484,20 @@
   // the second amber scale at the price axis (drawNowMarks, the trial of 08.10) are not drawn. X, the blue 70 % / 50 %, the
   // voice and TradingView do not know about it.
   // It is built anew at every drawing from the window on screen (F._tp.w, which follows the forming M5: tpToday), so nothing
-  // of the former window stays. A window of under five pullbacks has no strip, its rows are quiet all the same. After a DR
-  // break there are no windows and no strip: the rows of the break family stand as before. «Слой от Anthropic», «От этой
-  // свечи» (full), the continuations and the table view (#tp=0) keep their own look whole.
-  const RB_COL = '#F6C9A6', RB_FEW = 10;            // under ten sessions the strip is drawn hollow and dashed
+  // of the former window stays. After a DR break there are no windows and no strip: the rows of the break family stand as
+  // before. «Слой от Anthropic», «От этой свечи» (full), the continuations and the table view (#tp=0) keep their own look whole.
+  // Few sessions: from ten the strip is solid; five to nine, hollow and dashed; under five there is none, and the few rows of
+  // those sessions keep their green. The caption «W2 мало / сессий: N» of a window without places of its own (app.js, 30.12)
+  // stands with the last two only: a solid strip already shows the window, and «мало» beside it would contradict it.
+  const RB_COL = '#F6C9A6', RB_MIN = 5, RB_FEW = 10, RB_KEY = 'drlab.d235.rb';
+  const rbSaved = () => { try { return localStorage.getItem(RB_KEY) !== '0'; } catch (e) { return true; } };
+  const rbKeep = on => { try { localStorage.setItem(RB_KEY, on ? '1' : '0'); } catch (e) { /* this visit only */ } };
+  addEventListener('storage', e => { if (e.key === RB_KEY) { st.L.rb = e.newValue !== '0'; render(true); } });   // the other windows of the split screen
   const rbOn = () => !!st.L.rb && tpOn() && st.mode === 'bounds' && !continuationMode() && !ancOn() && !antOn();
   // the two marks of the window's pullbacks: their half and their 70th of a hundred, from the shallow to the deep
   function rbMarks(F) {
     const ks = F.ev.R.pts.map(q => q.k).sort((a, b) => b - a);
-    return ks.length < 5 ? null : { n: ks.length, k50: ks[Math.ceil(ks.length / 2) - 1], k70: ks[Math.ceil(0.7 * ks.length) - 1] };
+    return ks.length < RB_MIN ? null : { n: ks.length, k50: ks[Math.ceil(ks.length / 2) - 1], k70: ks[Math.ceil(0.7 * ks.length) - 1] };
   }
   function rbOf(ctx) {
     const F = ctx.F, w = F && F._tp && F._tp.w, W = w ? tpWinT(F, w) : null;
@@ -10549,12 +10559,13 @@
     c.setLineDash([]);
     // the near edge: the half of the pullbacks (was «½ R»)
     if (bot - top >= 14) { c.font = '600 9px ' + FONT; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillStyle = rgba(RB_COL, 0.7 * op); c.fillText('½', x1 - 3, down ? top + 7 : bot - 7); c.textAlign = 'left'; }
-    // «70% мельче»: what the level says («мельче» as in its tooltip), so it is not read as the blue «70 % дошли»; under the
-    // far edge, or inside the strip when a blue level's words stand there
-    const fs = 9, t = '70% мельче', dir = down ? 1 : -1;
+    // «70% мельче»: what the level says («мельче» as in its tooltip), so it is not read as the blue «70 % дошли»; beyond the
+    // far edge, or inside the strip from that edge inwards when other words stand there (a blue level, «W2 мало», the heads)
+    const fs = 9, t = '70% мельче', dir = down ? 1 : -1, off = fs / 2 + 3, edge = clamp(fy, Math.round(top0), Math.round(bot0)), near = down ? top : bot;
     c.font = '700 ' + fs + 'px ' + FONT; c.textBaseline = 'middle';
-    const tw = c.measureText(t).width, x = A_.x + 3;
-    const y = [fy + dir * (fs / 2 + 3), bot - top >= 26 ? fy - dir * (fs / 2 + 3) : null].find(v => v != null && v > top0 + fs / 2 && v < bot0 - fs / 2 && free(v, fs, x, x + tw));
+    const tw = c.measureText(t).width, x = A_.x + 3, ys = [fy + dir * off];
+    for (let v = edge - dir * off; (v - near) * dir >= 18; v -= dir * (fs + 2)) ys.push(v);   // 18: clear of «½» at the near edge
+    const y = ys.find(v => v > top0 + fs / 2 && v < bot0 - fs / 2 && free(v, fs, x, x + tw));
     if (y != null) {
       used.push([y, fs, x, x + tw]);
       c.fillStyle = 'rgba(11,12,16,.88)'; c.fillRect(x - 2, y - fs / 2 - 1, tw + 4, fs + 2);
@@ -11328,7 +11339,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = 'b84f1e37c324';
+  const BUILD235 = 'd5382081ab38';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -14929,7 +14940,7 @@
   dom('apibar').addEventListener('change', e => { if (e.target.id === 'auto21') { A.auto = e.target.checked; try { localStorage.setItem('drlab.auto', A.auto ? '1' : '0'); } catch (x) { /* optional */ } schedule(); } });
   dom('menu').addEventListener('change', e => {
     const k = e.target.dataset.l;
-    if (k) { st.L[k] = e.target.checked; if (k === 'det') { st.detPin = false; } render(true); }
+    if (k) { st.L[k] = e.target.checked; if (k === 'det') { st.detPin = false; } if (k === 'rb') rbKeep(st.L.rb); render(true); }
   });
   // the settings panel: built from SCHEMA; every change redraws at once and is kept in this browser
   // operator 02.12: «Слои ▾» left the top bar; it opens from here. The alert lines of this instrument are listed here too,
@@ -15237,7 +15248,7 @@
     if (q.get('scope') === 'all') st.scope = 'all';                                         // &scope=all: the all-weekdays family
     if (q.get('zone')) st.pinZone = +q.get('zone');                                         // &zone=2: the second zone of the chosen event pinned
     if (q.get('geo')) st.geo = true;
-    if (q.get('rb')) st.L.rb = true;                                                         // &rb=1: the strip of the pullback, a mock-up (rblock235.js)
+    st.L.rb = q.get('rb') != null ? q.get('rb') !== '0' : rbSaved();                          // the strip of the pullback as he left it; &rb=0 / &rb=1 for this visit only (rblock235.js)
     if (q.get('cells')) st.L.cells = true;                                                   // &cells=1: the layer «Клетки» (matrix235.js)                                                         // &geo=1: geometry for spec/ekran-24
     // &tp=0: the previous meaning (the table of 30.10); &tpw=W2: that window fixed (tp235.js, read at its start)
     if (q.get('hov')) { const a = q.get('hov').split(':'); st.hover = a[0] === 'pcell' ? { k: 'pcell', ev: a[1], k0: +a[2], k1: +a[2] + 1, src: 'proj' } : a[0] === 'tcell' ? { k: 'tcell', b0: +a[1], b1: +a[1] + 1, src: 'strip' } : null; if (st.hover && st.hover.ev) st.ev = st.hover.ev; }   // review snapshots

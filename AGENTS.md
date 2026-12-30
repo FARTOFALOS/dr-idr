@@ -43,6 +43,7 @@ this file on 11.11; the core is [meaning/23](meaning/23-tp-smyslovoe-yadro.md)):
 | Layer (how to open) | Status | Described in | Code | Check |
 |---|---|---|---|---|
 | The confirmation family, TP-2.0 (default) | **current base** | [meaning/25](meaning/25-tp-2-0-specifikaciya.md), [docs/DR-LAB-23-5-TP](docs/DR-LAB-23-5-TP.md) | `tp235.js`, `lab/tp11.py`, `lab/contract.py::ref_tp_*` | `tests/tp235_page.mjs`, `tests/contract_sc11.py` |
+| The pullback as one strip ½ R … 70 R (⚙ → Слои «Откат одной полосой ½ R … 70 R», on; unticked, or `&rb=0` for one visit = the former green rows, frame and marks) | current (operator 30.12); the two depth marks of the window in force, no new number; a ruler of depth, not a place of entry | [meaning/13](meaning/13-zhurnal-vizualizacii.md) 30.12, [the audit](studies/otkat_70_2026_12_30/OTCHET.md) | `rblock235.js`, `app.js::drawProjRX` | `tests/rblock235_page.mjs`; the former frame: `tests/tp_focus235.mjs` |
 | Stops and true sessions | current | [meaning/24](meaning/24-stopy-true-sessiy.md) | — | — |
 | The table time × SD of 27.10 (`#tp=0`, `#cells=1`) | kept view, not the base | [meaning/22](meaning/22-time-price-constellation-reset.md), [docs/DR-LAB-23-5-MATRIX](docs/DR-LAB-23-5-MATRIX.md) | `matrix235.js` | `tests/matrix235_page.mjs` |
 | «Съёмы лоу» (Слои ▾, off by default) | candidate | [docs/DR-LAB-23-5-SWEEPS](docs/DR-LAB-23-5-SWEEPS.md) | `sweeps235.js`, `lab/sweeps235_ref.py` | `tests/sweeps235.py`, `tests/sweeps235_page.mjs` |

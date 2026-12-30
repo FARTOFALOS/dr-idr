@@ -1,4 +1,4 @@
-  // ---------- the strip of the pullback, ½ R … 70 R (operator 30.12.2026; ⚙ → Слои, off; #rb=1) ----------
+  // ---------- the strip of the pullback, ½ R … 70 R (operator 30.12.2026; ⚙ → Слои, on; unticked = the former view) ----------
   // The operator 30.12: «очень много зелёных … я не понимаю, на каком мне сфокусироваться», «как-то выделять этот блок …
   // где 70»; after the audit and its mock-up: «сделай на 23.5 … то, что ты предлагаешь». One thing to look at instead of
   // every green row: the strip from the half to the 70 % mark of the pullbacks of the window in force. These are the same
@@ -10,15 +10,20 @@
   // the second amber scale at the price axis (drawNowMarks, the trial of 08.10) are not drawn. X, the blue 70 % / 50 %, the
   // voice and TradingView do not know about it.
   // It is built anew at every drawing from the window on screen (F._tp.w, which follows the forming M5: tpToday), so nothing
-  // of the former window stays. A window of under five pullbacks has no strip, its rows are quiet all the same. After a DR
-  // break there are no windows and no strip: the rows of the break family stand as before. «Слой от Anthropic», «От этой
-  // свечи» (full), the continuations and the table view (#tp=0) keep their own look whole.
-  const RB_COL = '#F6C9A6', RB_FEW = 10;            // under ten sessions the strip is drawn hollow and dashed
+  // of the former window stays. After a DR break there are no windows and no strip: the rows of the break family stand as
+  // before. «Слой от Anthropic», «От этой свечи» (full), the continuations and the table view (#tp=0) keep their own look whole.
+  // Few sessions: from ten the strip is solid; five to nine, hollow and dashed; under five there is none, and the few rows of
+  // those sessions keep their green. The caption «W2 мало / сессий: N» of a window without places of its own (app.js, 30.12)
+  // stands with the last two only: a solid strip already shows the window, and «мало» beside it would contradict it.
+  const RB_COL = '#F6C9A6', RB_MIN = 5, RB_FEW = 10, RB_KEY = 'drlab.d235.rb';
+  const rbSaved = () => { try { return localStorage.getItem(RB_KEY) !== '0'; } catch (e) { return true; } };
+  const rbKeep = on => { try { localStorage.setItem(RB_KEY, on ? '1' : '0'); } catch (e) { /* this visit only */ } };
+  addEventListener('storage', e => { if (e.key === RB_KEY) { st.L.rb = e.newValue !== '0'; render(true); } });   // the other windows of the split screen
   const rbOn = () => !!st.L.rb && tpOn() && st.mode === 'bounds' && !continuationMode() && !ancOn() && !antOn();
   // the two marks of the window's pullbacks: their half and their 70th of a hundred, from the shallow to the deep
   function rbMarks(F) {
     const ks = F.ev.R.pts.map(q => q.k).sort((a, b) => b - a);
-    return ks.length < 5 ? null : { n: ks.length, k50: ks[Math.ceil(ks.length / 2) - 1], k70: ks[Math.ceil(0.7 * ks.length) - 1] };
+    return ks.length < RB_MIN ? null : { n: ks.length, k50: ks[Math.ceil(ks.length / 2) - 1], k70: ks[Math.ceil(0.7 * ks.length) - 1] };
   }
   function rbOf(ctx) {
     const F = ctx.F, w = F && F._tp && F._tp.w, W = w ? tpWinT(F, w) : null;
@@ -80,12 +85,13 @@
     c.setLineDash([]);
     // the near edge: the half of the pullbacks (was «½ R»)
     if (bot - top >= 14) { c.font = '600 9px ' + FONT; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillStyle = rgba(RB_COL, 0.7 * op); c.fillText('½', x1 - 3, down ? top + 7 : bot - 7); c.textAlign = 'left'; }
-    // «70% мельче»: what the level says («мельче» as in its tooltip), so it is not read as the blue «70 % дошли»; under the
-    // far edge, or inside the strip when a blue level's words stand there
-    const fs = 9, t = '70% мельче', dir = down ? 1 : -1;
+    // «70% мельче»: what the level says («мельче» as in its tooltip), so it is not read as the blue «70 % дошли»; beyond the
+    // far edge, or inside the strip from that edge inwards when other words stand there (a blue level, «W2 мало», the heads)
+    const fs = 9, t = '70% мельче', dir = down ? 1 : -1, off = fs / 2 + 3, edge = clamp(fy, Math.round(top0), Math.round(bot0)), near = down ? top : bot;
     c.font = '700 ' + fs + 'px ' + FONT; c.textBaseline = 'middle';
-    const tw = c.measureText(t).width, x = A_.x + 3;
-    const y = [fy + dir * (fs / 2 + 3), bot - top >= 26 ? fy - dir * (fs / 2 + 3) : null].find(v => v != null && v > top0 + fs / 2 && v < bot0 - fs / 2 && free(v, fs, x, x + tw));
+    const tw = c.measureText(t).width, x = A_.x + 3, ys = [fy + dir * off];
+    for (let v = edge - dir * off; (v - near) * dir >= 18; v -= dir * (fs + 2)) ys.push(v);   // 18: clear of «½» at the near edge
+    const y = ys.find(v => v > top0 + fs / 2 && v < bot0 - fs / 2 && free(v, fs, x, x + tw));
     if (y != null) {
       used.push([y, fs, x, x + tw]);
       c.fillStyle = 'rgba(11,12,16,.88)'; c.fillRect(x - 2, y - fs / 2 - 1, tw + 4, fs + 2);

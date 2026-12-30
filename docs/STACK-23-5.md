@@ -282,6 +282,7 @@ not built.
 |---|---|
 | `app.js` | the chart: layout and split screen, config, geometry (`geom`, `autoRange`), `render`, levels, STD grid and knots, reference levels, script-90 circles, the band frame, the R/X price column, hit-testing, inspector, interaction, alerts, live loading, `window.__d24` |
 | `tp235.js` | TP-2.0: family F, true sessions T, window sessions T_W; band clock, bunches, windows, places; blue 70 % / 50 % (`tpLevels`, `tpReachLines`, `tpReachMarks`); voice hand-off `tpVoice` |
+| `rblock235.js` | the pullback as one strip ½ R … 70 R (30.12): `rbOf`, `rbPlot`, `rbColumn`, its checkbox in ⚙ → Слои; hooks in `app.js::drawProjRX` |
 | `notify235.js` | the day's notifications in «Сводка» (`GET /api/voice/events` every 15 s), soft highlight on the chart |
 | `prof235.js` | «Профиль дня» box; a click lights the profile's defining lines |
 | `usage235.js` | usage journal (view changes, hovers, opens, pointer trace in method coordinates; no prices) |
