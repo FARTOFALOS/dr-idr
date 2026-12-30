@@ -460,6 +460,7 @@ Run `node tests/<file> http://127.0.0.1:8735` (pass the origin; the test adds `/
 | `dblwin235_page.mjs` | double click windows ↔ one; order YM ES NQ (flaky once on 04.12, passed on rerun) |
 | `draw235_page.mjs` | drawing tools as in TradingView |
 | `net_recover235_page.mjs` | recovery from a hung / failed request without reload |
+| `fresh235_page.mjs` | an open page takes a new build by itself and stands as it stood; busy hands get the button; no loop |
 | `notify235_page.mjs` | «Сводка» = outcome + notifications; click, mute (every event of the day, 1HH too), Esc |
 
 Python: `tests/dr_voice.py`, `tests/passive_live.py`, `tests/*235*.py`. Visual check: headless Edge 1900×1000, one

@@ -1107,6 +1107,7 @@
       (G.zones.R || { zones: [] }).zones.forEach((z, i) => {
         if (!zoneHeld(G, 'R', i)) when += '<div class="ir">место <span style="color:' + cfg.R + '">' + z.label + '</span> ' + band(z.price_low, z.price_high) + ' SD · семьи<b>' + ppTxt(tpMassPlace(F, h.id, z)) + '</b></div>';
       });
+      if (G.zones.R && !G.zones.R.zones.length) when += '<div class="il">Своих кластеров нет: сессий в окне — ' + G.N + ', а место отката собирается от ' + tp.need + '. В колонке цены — откаты именно этих сессий.</div>';
     }
     return '<div class="ih">' + TP_NAME[h.id] + ' · ' + clk(F.f + 15 * W[0]) + '–' + clk(F.f + 15 * W[1]) + '</div>' + sentence(p) + when +
       (TP.pin === h.id ? '<div class="il" style="color:#F0F5FF">🔒 Закреплено щелчком. Щелчок ещё раз — снять.' + (P.auto && P.auto !== h.id ? ' TradingView и голос держат ' + TP_NAME[P.auto] + '.' : '') + '</div>' : '') +
