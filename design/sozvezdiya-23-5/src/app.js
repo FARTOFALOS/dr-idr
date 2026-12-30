@@ -3827,6 +3827,13 @@
     };
     if (out.X[0] + out.R[0]) shares(0, NAR ? 26 : 18, 'top');
     if (out.X[1] + out.R[1]) shares(1, A_.h - 3, 'bottom');
+    // operator 30.12: a window in force whose few sessions make no place of its own (tp-bands-4) left the chart empty, as if
+    // its clusters were late; the column says so in two short lines, only then
+    if (F._tp && F._tp.w && F._tp.why !== 'none' && F.zones.R && !F.zones.R.zones.length) {
+      const y = (NAR ? 26 : 18) + (out.X[0] + out.R[0] ? 11 : 0);
+      c.font = (NAR ? '600 9px ' : '600 10px ') + FONT; c.textBaseline = 'top'; c.fillStyle = tpWindowColor(F, ctx, F._tp.w);
+      c.fillText(TP_NAME[F._tp.w] + ' мало', A_.x + (NAR ? 3 : 5), y); c.fillText('сессий: ' + F.N, A_.x + (NAR ? 3 : 5), y + 10);
+    }
     c.restore();
   }
   function drawProj(c, ctx) {
@@ -4510,6 +4517,7 @@
       void et;
       dom('apibar').innerHTML = A.error ? '<span class="feed"><b class="err">' + esc(A.error) + '</b></span>' : x && x.status !== 'ok' ? '<span class="feed">' + esc(x.message || 'загружаю…') + '</span>' : '';
     } else dom('apibar').innerHTML = A.error ? '<b class="err">' + esc(A.error) + '</b>' : x && x.status !== 'ok' ? '<span class="feed">' + esc(x.message || '') + '</span>' : '';
+    if (FR.note) dom('apibar').insertAdjacentHTML('beforeend', frBar());
     const hd = A.src === 'hist' && A.date ? A.date.split('-').reverse().join('.') : '';
     dom('dayb').textContent = A.src === 'hist' ? 'История · ' + hd : 'История';
     dom('dayb').classList.toggle('hs', A.src === 'hist');
@@ -5070,7 +5078,18 @@
     const now = Date.now(), hidden = document.visibilityState !== 'visible', m0 = now - now % 60000;
     const marks = hidden ? [2200] : [2200, 4500, 7200, 12200, 17200, 22200, 27200, 32200, 37200, 42200, 47200, 52200, 57200];
     const next = [...marks.map(x => m0 + x), m0 + 60000 + marks[0]].find(t => t > now + 500);
-    const wait = next - now;
+    // operator 30.12 («говорит W2 active, а кластеры ещё W1»): a read that landed just after a fixed mark waited for the next
+    // one, up to 5.7 s behind the voice. While the server's reads come every 5 s the page follows them instead: the next look
+    // is 0.4 s after the next read is due; an answer that has not moved is asked again in 1.2 s, at most twice. The two
+    // looks after a minute's close stay; the other marks serve when the reads are late. The number of looks is the same.
+    const got = A.day && A.day.fetched_at || '', due = Date.parse(got) + 5400;
+    A.again = got === A.gotAt ? (A.again || 0) + 1 : 0; A.gotAt = got;
+    let at = next;
+    if (!hidden && now - due < 10000 && A.again <= 2) {
+      const near = [m0 + marks[0], m0 + marks[1], m0 + 60000 + marks[0]].find(t => t > now + 500);
+      at = Math.min(near, Math.max(due, now + 1200));
+    }
+    const wait = at - now;
     A.timer = setTimeout(() => loadDay(false), A.error ? Math.max(5000, wait) : wait);
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && A.auto && A.src === 'live' && !A.busy) loadDay(false); });
@@ -5138,6 +5157,7 @@
         }
       }
     } catch (e) { if (seq !== A.daySeq) return; A.error = 'Локальный сервер не ответил'; }
+    frRestore();                                                     // the view kept over a reload to a new build (fresh235.js)
     A.busy = false;
     freshScene();
     render(true);
@@ -5306,6 +5326,6 @@
     cfgPanel();
     if (/^\d{4}-\d\d-\d\d$/.test(q.get('date') || '')) { A.src = 'hist'; A.date = q.get('date'); A.jump = true; st.rpWanted = at; }
     else if (at != null) { st.rp = at; st.session = sessOf(at) || st.session; st.userSession = true; fitSession(st.session); }
-    render(true); loadDay(false);
+    frBoot(); render(true); loadDay(false); frStart();
   }
 })();

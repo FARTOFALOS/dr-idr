@@ -265,3 +265,5 @@ html.win235 .seg button{padding:0 6px}
 .hh-det.L{border-left-color:#3FB37F}.hh-det b{color:#E6EAF0;font-weight:600}
 .hh-det .x{position:absolute;right:6px;top:3px;cursor:pointer;color:#8F98A6;font-size:12px}.hh-det .x:hover{color:#fff}
 .hh-hit{color:#E0A030}
+/* the call to take a new build stays visible in the split screen too (fresh235.js, operator 30.12) */
+#apibar:has(#fresh235){display:flex!important}#fresh235{color:#FFD9A8!important}

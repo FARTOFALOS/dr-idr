@@ -296,9 +296,9 @@ Codex читает `AGENTS.md`, Claude Code — `CLAUDE.md`. Правило од
 - **CONTRACT_STALE is the contract working.** After an edit of `contract/schema` or `contract/registry` the server
   publishes no statistic until `contract/tools/build.py` runs; after a contract build, a page not rebuilt refuses every
   family («страница собрана с другим реестром контракта»). Build the contract, then both pages (23.5 and 24); `lab/contract.py`
-  edits also need a server restart (the registry itself is reloaded). A page already open keeps the old build: reload the
-  operator's tab and the hidden voice page (headless Edge, CDP 9334) — its keeper does not notice, and the voice and
-  TradingView would be left without the 70 % / 50 % levels.
+  edits also need a server restart (the registry itself is reloaded). Since 30.12 an open page, the hidden
+  voice page (headless Edge, CDP 9334) too, takes a new build by itself within a minute (`fresh235.js`, `build.txt`); check that
+  it did, or the voice and TradingView are left without the 70 % / 50 % levels.
 - **A history day's address names no instrument by default.** `#date=…` opens NQ unless `&inst=` is given; a text or
   screenshot of a day must name the instrument (on 2026-10-07 two compared states turned out to be ES and YM).
 - **Drawing errors used to look like server errors.** Read the browser console before blaming the server.

@@ -56,7 +56,7 @@ check all of them before reporting. If a nuance is unclear, ask about it.
   (What / Why with the operator's words / How with file and function / Don't lose) — read its recent entries before
   editing 23.5. Every decision gets an entry in [`meaning/07-cepochka-reshenij.md`](../meaning/07-cepochka-reshenij.md)
   («Решил оператор … Исполнитель …»). If you correct your own earlier mistake, say so there.
-- Commit and push to `main` after each finished piece, with the decision chain in the message.
+- Commit and push to `dev` after each finished piece, with the decision chain in the message (since 14.12; never to `main`).
 - The main checkout `C:\Users\Admin\Claude\dr-idr` is the live tool: never switch its branch, reset or clean it.
 
 **Build → restart → verify (23.5).**
@@ -460,6 +460,7 @@ Run `node tests/<file> http://127.0.0.1:8735` (pass the origin; the test adds `/
 | `dblwin235_page.mjs` | double click windows ↔ one; order YM ES NQ (flaky once on 04.12, passed on rerun) |
 | `draw235_page.mjs` | drawing tools as in TradingView |
 | `net_recover235_page.mjs` | recovery from a hung / failed request without reload |
+| `fresh235_page.mjs` | an open page takes a new build by itself and stands as it stood; busy hands get the button; no loop |
 | `notify235_page.mjs` | «Сводка» = outcome + notifications; click, mute (every event of the day, 1HH too), Esc |
 
 Python: `tests/dr_voice.py`, `tests/passive_live.py`, `tests/*235*.py`. Visual check: headless Edge 1900×1000, one

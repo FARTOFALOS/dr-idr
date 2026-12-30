@@ -6870,6 +6870,13 @@
     };
     if (out.X[0] + out.R[0]) shares(0, NAR ? 26 : 18, 'top');
     if (out.X[1] + out.R[1]) shares(1, A_.h - 3, 'bottom');
+    // operator 30.12: a window in force whose few sessions make no place of its own (tp-bands-4) left the chart empty, as if
+    // its clusters were late; the column says so in two short lines, only then
+    if (F._tp && F._tp.w && F._tp.why !== 'none' && F.zones.R && !F.zones.R.zones.length) {
+      const y = (NAR ? 26 : 18) + (out.X[0] + out.R[0] ? 11 : 0);
+      c.font = (NAR ? '600 9px ' : '600 10px ') + FONT; c.textBaseline = 'top'; c.fillStyle = tpWindowColor(F, ctx, F._tp.w);
+      c.fillText(TP_NAME[F._tp.w] + ' мало', A_.x + (NAR ? 3 : 5), y); c.fillText('сессий: ' + F.N, A_.x + (NAR ? 3 : 5), y + 10);
+    }
     c.restore();
   }
   function drawProj(c, ctx) {
@@ -7553,6 +7560,7 @@
       void et;
       dom('apibar').innerHTML = A.error ? '<span class="feed"><b class="err">' + esc(A.error) + '</b></span>' : x && x.status !== 'ok' ? '<span class="feed">' + esc(x.message || 'загружаю…') + '</span>' : '';
     } else dom('apibar').innerHTML = A.error ? '<b class="err">' + esc(A.error) + '</b>' : x && x.status !== 'ok' ? '<span class="feed">' + esc(x.message || '') + '</span>' : '';
+    if (FR.note) dom('apibar').insertAdjacentHTML('beforeend', frBar());
     const hd = A.src === 'hist' && A.date ? A.date.split('-').reverse().join('.') : '';
     dom('dayb').textContent = A.src === 'hist' ? 'История · ' + hd : 'История';
     dom('dayb').classList.toggle('hs', A.src === 'hist');
@@ -10303,6 +10311,7 @@
       (G.zones.R || { zones: [] }).zones.forEach((z, i) => {
         if (!zoneHeld(G, 'R', i)) when += '<div class="ir">место <span style="color:' + cfg.R + '">' + z.label + '</span> ' + band(z.price_low, z.price_high) + ' SD · семьи<b>' + ppTxt(tpMassPlace(F, h.id, z)) + '</b></div>';
       });
+      if (G.zones.R && !G.zones.R.zones.length) when += '<div class="il">Своих кластеров нет: сессий в окне — ' + G.N + ', а место отката собирается от ' + tp.need + '. В колонке цены — откаты именно этих сессий.</div>';
     }
     return '<div class="ih">' + TP_NAME[h.id] + ' · ' + clk(F.f + 15 * W[0]) + '–' + clk(F.f + 15 * W[1]) + '</div>' + sentence(p) + when +
       (TP.pin === h.id ? '<div class="il" style="color:#F0F5FF">🔒 Закреплено щелчком. Щелчок ещё раз — снять.' + (P.auto && P.auto !== h.id ? ' TradingView и голос держат ' + TP_NAME[P.auto] + '.' : '') + '</div>' : '') +
@@ -11319,7 +11328,7 @@
     lastInput: 0, idle: false, ptr: { in: false, x: -1, y: -1, el: null }, hov: null, hovGrace: 0, opens: new Map(),
     pending: null, base: null, baseHover: null, gest: null, wheel: null, stroke: null, avail: new Set(), ctxKey: '', inactive: 'hidden', started: false
   };
-  const BUILD235 = '7c9e76750be9';
+  const BUILD235 = 'cb507233c42d';
   // the split screen (operator 02.12): each window keeps its own queue (one shared queue would be overwritten by the others)
   const UQ = 'drlab.usage235.q' + (WIN ? '.w' + WIN : ''), UOFF = 'drlab.usage235.off', HOVER_MS = 800, IDLE_MS = 30000, TICK = 150, QMAX = 4000;
   try { if (localStorage.getItem(UOFF) === '1') USG.on = false; } catch (e) { /* optional */ }
@@ -14541,6 +14550,69 @@
     annotationCommit235({ id: annotationNewId235(), type: 'ray', a: { t: V.T(0), p }, b: { t: V.T(0), p } });
   }
 
+  // ---------- an open page takes a new build by itself (operator 30.12) ----------
+  // He heard «W 2 active» and still saw W1's clusters until the M5 closed: his tab, opened on 28.12, was running the build
+  // from before both fixes of 29 and 30.12, and nothing told it so. build.py writes the build's id to build.txt; the page
+  // looks at it every 20 s. A new id seen twice in a row (a pull writes the files one after another) and quiet hands (no
+  // drag, drawing, typing, open menu, no mouse or key for 4 s) = the page opens itself again exactly as it stood: the
+  // instrument, session, zoom, pressed window, area, layers, replay. While it cannot (history, replay, a single page in full screen,
+  // busy hands for 20 s), a button in the bar asks for it. One try per build, so a mismatch never loops. In the split
+  // screen every window reloads alone; the frame page around them keeps its build (and the full screen) until F5.
+  const FR = { key: 'drlab.d235.fresh.' + WIN, seen: null, want: null, since: 0, input: 0, note: false };
+  const frGet = k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
+  const FR_SKIP = ['hover', 'drag', 'mx', 'my', 'tool', 'menu', 'navHover', 'detOver'];
+  for (const k of ['pointermove', 'pointerdown', 'wheel', 'keydown']) addEventListener(k, () => { FR.input = Date.now(); }, { capture: true, passive: true });
+  function frBusy() {
+    const a = document.activeElement, open = id => { const e = dom(id); return !!e && !e.hidden; };
+    return !!(st.drag || st.tool || annotation235.drag || annotation235.edit || annotation235.dialog || annotation235.tool !== 'select' ||
+      (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox') || ['menu', 'cfgp', 'dayp', 'winmenu', 'alplus-menu', 'draw235-menu'].some(open) || Date.now() - FR.input < 4000);
+  }
+  function frReload() {
+    const s = {};
+    for (const k of Object.keys(st)) if (!FR_SKIP.includes(k)) s[k] = st[k];
+    try {
+      sessionStorage.setItem(FR.key, JSON.stringify({ at: Date.now(), inst: A.inst, src: A.src, date: A.date, st: s, pin: TP.pin, ant: ANT.on, sound: !!AC }));
+      sessionStorage.setItem(FR.key + '.tried', FR.want);
+    } catch (e) { return; }                                          // nowhere to keep the view: only his own F5
+    location.reload();
+  }
+  async function frCheck() {
+    let id = null;
+    try { const r = await fetch('build.txt', { cache: 'no-store', signal: AbortSignal.timeout(8000) }); if (r.ok) id = (await r.text()).trim(); } catch (e) { return; }
+    if (!/^[0-9a-f]{12}$/.test(id || '')) return;
+    if (id === BUILD235) { FR.seen = FR.want = null; }
+    else if (id === FR.seen) { if (FR.want !== id) { FR.want = id; FR.since = Date.now(); } }
+    else { FR.seen = id; FR.want = null; }
+  }
+  function frStep() {
+    const single = !WIN && !!document.fullscreenElement, tried = FR.want && frGet(FR.key + '.tried') === FR.want;
+    if (FR.want && !tried && A.src === 'live' && st.rp == null && !single && !A.busy && A.day && !frBusy()) return frReload();
+    const note = !!FR.want && (tried || Date.now() - FR.since > 20000);
+    if (note !== FR.note) { FR.note = note; toolbar(cur()); }
+  }
+  const frBar = () => FR.note ? '<button type="button" id="fresh235" title="Экран обновлён: эта страница открыта на прежней версии. Нажать — откроется новая, вид останется как есть">Новая версия ↻</button>' : '';
+  // the state kept by frReload: the choice at the start (frBoot), the view once the day is loaded, for loading fits it anew (frRestore)
+  let FR_BACK = null;
+  function frBoot() {
+    try { FR_BACK = JSON.parse(sessionStorage.getItem(FR.key)); sessionStorage.removeItem(FR.key); } catch (e) { FR_BACK = null; }
+    if (!FR_BACK || !(Date.now() - FR_BACK.at < 60000) || !INSTS.includes(FR_BACK.inst) || FR_BACK.src !== (A.src === 'hist' ? 'hist' : 'live') || !SESS[FR_BACK.st && FR_BACK.st.session]) { FR_BACK = null; return; }
+    A.inst = FR_BACK.inst; st.session = FR_BACK.st.session; st.userSession = FR_BACK.st.userSession; TP.pin = FR_BACK.pin; ANT.on = FR_BACK.ant;
+    if (A.src === 'hist') st.rpWanted = FR_BACK.st.rp;
+    if (FR_BACK.sound) audioOn();                                    // the chime of the alerts was allowed by his click before
+  }
+  function frRestore() {
+    if (!FR_BACK || !A.day || A.day.status !== 'ok') return;
+    const s = FR_BACK.st; FR_BACK = null;
+    // the session is his only when he chose it: otherwise the day's own (sessionNow) stands, and its view with it
+    if (s.session !== st.session) { st.L = Object.assign(st.L, s.L); return; }
+    Object.assign(st, s, { L: Object.assign({}, st.L, s.L) });
+  }
+  function frStart() {
+    root.addEventListener('click', e => { if (e.target.id === 'fresh235') { FR.want = FR.want || 'F5'; frReload(); } });
+    setInterval(frCheck, 20000); setInterval(frStep, 1000); setTimeout(frCheck, 3000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') frCheck(); });
+  }
+
   // an area from a drag on the chart: price cells x 15-minute cells, snapped to the grid of the distributions
   function areaFromDrag(F, x0, y0, x1, y1) {
     const ka = F.cellOfP(V.P(y0)), kb = F.cellOfP(V.P(y1)), clampB = b => clamp(b, 0, F.nb - 1);
@@ -14924,7 +14996,18 @@
     const now = Date.now(), hidden = document.visibilityState !== 'visible', m0 = now - now % 60000;
     const marks = hidden ? [2200] : [2200, 4500, 7200, 12200, 17200, 22200, 27200, 32200, 37200, 42200, 47200, 52200, 57200];
     const next = [...marks.map(x => m0 + x), m0 + 60000 + marks[0]].find(t => t > now + 500);
-    const wait = next - now;
+    // operator 30.12 («говорит W2 active, а кластеры ещё W1»): a read that landed just after a fixed mark waited for the next
+    // one, up to 5.7 s behind the voice. While the server's reads come every 5 s the page follows them instead: the next look
+    // is 0.4 s after the next read is due; an answer that has not moved is asked again in 1.2 s, at most twice. The two
+    // looks after a minute's close stay; the other marks serve when the reads are late. The number of looks is the same.
+    const got = A.day && A.day.fetched_at || '', due = Date.parse(got) + 5400;
+    A.again = got === A.gotAt ? (A.again || 0) + 1 : 0; A.gotAt = got;
+    let at = next;
+    if (!hidden && now - due < 10000 && A.again <= 2) {
+      const near = [m0 + marks[0], m0 + marks[1], m0 + 60000 + marks[0]].find(t => t > now + 500);
+      at = Math.min(near, Math.max(due, now + 1200));
+    }
+    const wait = at - now;
     A.timer = setTimeout(() => loadDay(false), A.error ? Math.max(5000, wait) : wait);
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && A.auto && A.src === 'live' && !A.busy) loadDay(false); });
@@ -14992,6 +15075,7 @@
         }
       }
     } catch (e) { if (seq !== A.daySeq) return; A.error = 'Локальный сервер не ответил'; }
+    frRestore();                                                     // the view kept over a reload to a new build (fresh235.js)
     A.busy = false;
     freshScene();
     render(true);
@@ -15160,6 +15244,6 @@
     cfgPanel();
     if (/^\d{4}-\d\d-\d\d$/.test(q.get('date') || '')) { A.src = 'hist'; A.date = q.get('date'); A.jump = true; st.rpWanted = at; }
     else if (at != null) { st.rp = at; st.session = sessOf(at) || st.session; st.userSession = true; fitSession(st.session); }
-    render(true); loadDay(false);
+    frBoot(); render(true); loadDay(false); frStart();
   }
 })();
